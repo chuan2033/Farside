@@ -43,9 +43,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import hook.HyperBackscreen.BuildConfig
 import hook.HyperBackscreen.R
 import top.yukonga.miuix.kmp.basic.Card
@@ -163,8 +161,7 @@ internal fun HomeStatusCard(
                                     ActivationState.CHECKING -> R.string.home_status_checking
                                 }
                             ),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Medium
+                            style = MiuixTheme.textStyles.title3
                         )
                     }
                     // 作用域状态是异步读到的：淡入出现，不在读到的那一帧突然蹦出来。
@@ -198,7 +195,7 @@ internal fun HomeStatusCard(
                             ActivationState.CHECKING -> stringResource(R.string.home_status_checking_summary)
                         },
                         modifier = Modifier.padding(top = 3.dp),
-                        fontSize = 15.sp,
+                        style = MiuixTheme.textStyles.body2,
                         color = contentColor.copy(alpha = 0.78f),
                         maxLines = 2
                     )
@@ -291,7 +288,7 @@ private fun ScopeStatusRow(
                 ScopeDot(item.state, contentColor)
                 Text(
                     text = label,
-                    fontSize = 12.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = contentColor.copy(alpha = 0.78f),
                     maxLines = 1
                 )

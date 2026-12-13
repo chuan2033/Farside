@@ -7,15 +7,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.ui.theme.currentTopBarBlur
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -28,44 +27,26 @@ import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 /** 顶栏右侧多个按钮之间的间距。 */
 private val TopBarActionSpacing = 8.dp
 
+/** 页面顶栏的滚动行为：miuix 原生的 [MiuixScrollBehavior]。 */
+@Composable
+internal fun rememberPageScrollBehavior(): ScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+
 /**
- * 顶栏的滚动行为。在 miuix 原生行为之外补一件事：把顶栏自身的折叠位移也计进 contentOffset。
- *
- * miuix 的 contentOffset 只累计列表自己吃掉的滚动，而原生渐进模糊和按钮阴影都按它淡入。
- * 内容很短的页面整段拖动都被顶栏折叠吃掉、列表本身不动，顶栏折起来了玻璃底却一直是透明的。
- * 顶栏折叠时内容区的上边距也跟着移动，内容确实已经滑到顶栏下面，所以这段位移同样算「已滚动」。
- *
- * 另外按 [listState] 的真实位置校正：列表回到最顶、顶栏完全展开时，顶栏下面没有任何内容，
- * contentOffset 必须是 0。原生只在惯性滑到顶时清零，拖回顶部、被横滑切页手势打断等情况会留下残值，
- * 停在顶部时按钮阴影和渐进模糊带就会露出来（灰色圆影、横向条纹）。
+ * 页面列表的回弹与顶栏联动，按 miuix 文档的接法：回弹位移写进顶栏状态的 overscrollOffset，
+ * 玻璃顶栏在回弹过程中也会激活按钮材质；顶栏的 nestedScroll 连接放在回弹之后。
+ * 用了它的列表要把 `overscrollEffect` 设成 null，避免和主题默认的回弹叠加。
  */
 @Composable
-internal fun rememberPageScrollBehavior(listState: LazyListState? = null): ScrollBehavior {
-    val state = rememberTopAppBarState()
-    val behavior = MiuixScrollBehavior(state)
-    if (listState != null) {
-        LaunchedEffect(state, listState) {
-            snapshotFlow {
-                // 顶栏收回的弹簧动画可能停在离 0 不到 1px 的地方，也算展开。
-                !listState.canScrollBackward && state.heightOffset > -1f && state.contentOffset < 0f
-            }.collect { stale -> if (stale) state.contentOffset = 0f }
-        }
-    }
-    LaunchedEffect(state) {
-        var previous = state.heightOffset
-        // 页面恢复时顶栏可能已经是折叠的。
-        state.contentOffset = minOf(state.contentOffset, previous)
-        snapshotFlow { state.heightOffset }.collect { height ->
-            val delta = height - previous
-            previous = height
-            if (delta != 0f) state.contentOffset = (state.contentOffset + delta).coerceAtMost(0f)
-        }
-    }
-    return behavior
+internal fun Modifier.pageOverscroll(scrollBehavior: ScrollBehavior): Modifier {
+    val state = scrollBehavior.state
+    val onOffsetChanged: (Float) -> Unit = remember(state) { { state.overscrollOffset = it } }
+    return overScrollVertical(onOffsetChanged = onOffsetChanged)
+        .nestedScroll(scrollBehavior.nestedScrollConnection)
 }
 
 /**

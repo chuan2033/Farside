@@ -51,11 +51,15 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
+/**
+ * 列表分组卡片。默认没有按压反馈（与 miuix [Card] 默认一致）：miuix 的按压反馈不依赖 onClick，
+ * 静态卡片带上 Tilt 会在按到卡片里任何一行时整张倾斜。只有整张卡片可点（传了 [onClick]）时才需要 Tilt / Sink。
+ */
 @Composable
 internal fun CardBlock(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    pressFeedbackType: PressFeedbackType = PressFeedbackType.Tilt,
+    pressFeedbackType: PressFeedbackType = PressFeedbackType.None,
     translucent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -74,7 +78,7 @@ internal fun CardBlock(
             contentColor = MiuixTheme.colorScheme.onSurfaceContainer
         ),
         pressFeedbackType = pressFeedbackType,
-        showIndication = pressFeedbackType != PressFeedbackType.None,
+        showIndication = onClick != null,
         holdDownState = false,
         onClick = onClick,
         onLongPress = null

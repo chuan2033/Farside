@@ -24,8 +24,10 @@ import hook.HyperBackscreen.bridge.RearCastClient
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.common.RearCastPolicy
 import hook.HyperBackscreen.common.RearDesktopPolicy
+import hook.HyperBackscreen.ui.components.AppDialog
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import hook.HyperBackscreen.ui.components.CardBlock
+import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
@@ -37,6 +39,8 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonDefaults
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -52,6 +56,7 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
     var castDensity by remember { mutableStateOf(PrefsBridge.readRearCastDensityForUi(context)) }
     var avoidCamera by remember { mutableStateOf(PrefsBridge.readRearAvoidCameraForUi(context)) }
     var resetting by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     DetailPageScaffold(
         title = stringResource(R.string.rear_apps_title),
@@ -118,16 +123,9 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
                     title = stringResource(R.string.rear_display_reset_title),
                     summary = stringResource(R.string.rear_display_reset_summary),
                     bottomAction = {
+                        // 会结束背屏上的应用并重启背屏中心：先弹确认，和「重启作用域」「恢复配置」一致。
                         Button(
-                            onClick = {
-                                if (!resetting) {
-                                    resetting = true
-                                    resetRearDisplay(context) { message ->
-                                        resetting = false
-                                        feedback?.show(message)
-                                    }
-                                }
-                            },
+                            onClick = { if (!resetting) showResetConfirm = true },
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp),
                             enabled = !resetting,
                             colors = ButtonDefaults.buttonColors(
@@ -153,6 +151,30 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
             SectionTitle(text = stringResource(R.string.rear_record_title))
             RearRecordControls()
         }
+    }
+
+    AppDialog(
+        show = showResetConfirm,
+        title = stringResource(R.string.rear_display_reset_title),
+        summary = stringResource(R.string.rear_display_reset_summary),
+        onDismissRequest = { showResetConfirm = false }
+    ) {
+        DialogButtonRow(
+            secondaryText = stringResource(R.string.common_cancel),
+            onSecondary = { showResetConfirm = false },
+            primaryText = stringResource(R.string.rear_display_reset_action),
+            primaryColors = GlassDialogButtonDefaults.buttonColors(GlassDialogButtonRole.Destructive),
+            onPrimary = {
+                showResetConfirm = false
+                if (!resetting) {
+                    resetting = true
+                    resetRearDisplay(context) { message ->
+                        resetting = false
+                        feedback?.show(message)
+                    }
+                }
+            }
+        )
     }
 }
 

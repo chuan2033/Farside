@@ -1,8 +1,10 @@
 package hook.HyperBackscreen.ui.about
 
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
+import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import hook.HyperBackscreen.ui.components.TopBarTabs
 import hook.HyperBackscreen.ui.theme.currentAppColors
 import hook.HyperBackscreen.ui.theme.HomeUiTokens
@@ -17,30 +19,27 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import hook.HyperBackscreen.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
@@ -61,8 +60,9 @@ internal fun DonatePage(onBack: () -> Unit) {
         stringResource(R.string.about_donate_alipay)
     )
     var selectedIndex by rememberSaveable { mutableStateOf(0) }
-    var saveMessage by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val feedback = LocalUiFeedback.current
     val scope = rememberCoroutineScope()
 
     val isWeChat = selectedIndex == 0
@@ -78,7 +78,12 @@ internal fun DonatePage(onBack: () -> Unit) {
             val saved = withContext(Dispatchers.IO) {
                 QrActions.saveToGallery(context, res, fileName)
             }
-            saveMessage = if (saved) R.string.about_donate_saved else R.string.about_donate_save_failed
+            // 和其它页面一样用底部 Snackbar 报结果。
+            val message = resources.getString(
+                if (saved) R.string.about_donate_saved else R.string.about_donate_save_failed
+            )
+            if (feedback != null) feedback.show(message)
+            else Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -90,10 +95,7 @@ internal fun DonatePage(onBack: () -> Unit) {
             TopBarTabs(
                 tabs = tabs,
                 selectedIndex = selectedIndex,
-                onSelect = {
-                    selectedIndex = it
-                    saveMessage = null
-                },
+                onSelect = { selectedIndex = it },
             )
         },
     ) {
@@ -101,6 +103,8 @@ internal fun DonatePage(onBack: () -> Unit) {
             DonationCard(
                 topColor = cardTop,
                 bottomColor = cardBottom,
+                contentColor = colors.onDonateBrand,
+                qrBackground = colors.qrBackground,
                 qrRes = donateQrRes(selectedIndex),
                 name = stringResource(R.string.about_donate_name)
             )
@@ -112,39 +116,27 @@ internal fun DonatePage(onBack: () -> Unit) {
             DonateButton(
                 label = stringResource(R.string.about_donate_save_qr),
                 containerColor = cardTop,
-                contentColor = Color.White,
+                contentColor = colors.onDonateBrand,
                 onClick = { saveQr() }
             )
-        }
-        item {
-            val message = saveMessage
-            if (message != null) {
-                Text(
-                    text = stringResource(message),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 14.dp),
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
 }
 
-/** 赞赏卡片：渐变底、白色二维码块、署名。 */
+/** 赞赏卡片：渐变底、白色二维码块、署名。轮廓与 miuix 卡片相同的平滑圆角。 */
 @Composable
 private fun DonationCard(
     topColor: Color,
     bottomColor: Color,
+    contentColor: Color,
+    qrBackground: Color,
     qrRes: Int,
     name: String
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(CardCornerRadius))
+            .squircleClip(CardCornerRadius)
             .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
             .padding(horizontal = 20.dp, vertical = 22.dp)
     ) {
@@ -153,8 +145,8 @@ private fun DonationCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(QrBlockCornerRadius))
-                    .background(Color.White)
+                    .squircleClip(QrBlockCornerRadius)
+                    .background(qrBackground)
                     .padding(18.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -171,9 +163,8 @@ private fun DonationCard(
             Text(
                 text = name,
                 modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                style = MiuixTheme.textStyles.title3,
                 textAlign = TextAlign.Center
             )
         }
@@ -187,7 +178,7 @@ private fun DonateButton(
     contentColor: Color,
     onClick: () -> Unit
 ) {
-    // 用 miuix Button：自带按压反馈与 Button 语义，颜色沿用当前收款方式的品牌色。
+    // 用 miuix Button：自带按压反馈与 Button 语义，颜色沿用当前收款方式的品牌色；文字颜色由按钮下发。
     Button(
         onClick = onClick,
         modifier = Modifier
@@ -199,11 +190,6 @@ private fun DonateButton(
             contentColor = contentColor
         )
     ) {
-        Text(
-            text = label,
-            color = contentColor,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Text(text = label, style = MiuixTheme.textStyles.button)
     }
 }

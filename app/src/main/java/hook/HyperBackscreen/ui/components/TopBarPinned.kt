@@ -52,7 +52,7 @@ private fun Modifier.pinnedPadding(): Modifier = padding(
  * 并进顶栏玻璃里的标签栏：放在 [DetailPageScaffold] 的 `topBarBottom` 里，列表从它下面滑过。
  *
  * 用原生连体分段标签 [GlassSegmentedTabRow]，采样页面列表层；它的玻璃材质跟顶栏玻璃底同一套动画淡入
- * （停在顶部时只剩静止态的底色）。没有采样源（关掉顶栏模糊 / 不支持 RuntimeShader）时退回 [AppGlassTabRow]。
+ * （停在顶部时只剩静止态的底色）。没有采样源（关掉顶栏模糊 / 不支持 RuntimeShader）时退回 [FallbackSegmentedTabRow]。
  */
 @Composable
 internal fun TopBarTabs(
@@ -74,12 +74,11 @@ internal fun TopBarTabs(
             modifier = rowModifier,
         )
     } else {
-        AppGlassTabRow(
+        FallbackSegmentedTabRow(
             tabs = tabs,
             selectedIndex = selectedIndex,
             onSelect = onSelect,
             backgroundColor = MiuixTheme.colorScheme.surface,
-            segmented = true,
             modifier = rowModifier,
         )
     }

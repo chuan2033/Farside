@@ -4,19 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import android.content.Context
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -24,10 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,6 +33,7 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -182,9 +171,9 @@ private fun UpdateStatusCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (checking) {
-                    LoadingRing(
-                        modifier = Modifier.size(20.dp),
-                        color = MiuixTheme.colorScheme.primary
+                    InfiniteProgressIndicator(
+                        color = MiuixTheme.colorScheme.primary,
+                        size = 20.dp
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -208,7 +197,7 @@ private fun UpdateStatusCard(
                 } else {
                     stringResource(R.string.about_update_never_checked)
                 },
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.body2
             )
             Spacer(Modifier.height(16.dp))
@@ -228,27 +217,6 @@ private fun UpdateStatusCard(
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun LoadingRing(modifier: Modifier = Modifier, color: Color) {
-    val transition = rememberInfiniteTransition(label = "updateLoading")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
-        label = "updateLoadingAngle"
-    )
-    Canvas(modifier = modifier.rotate(angle)) {
-        val stroke = 2.5.dp.toPx()
-        drawArc(
-            color = color,
-            startAngle = -90f,
-            sweepAngle = 270f,
-            useCenter = false,
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
     }
 }
 

@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.common.AppPickerFilter
@@ -222,6 +221,7 @@ internal fun AppPickerPage(
                             text = stringResource(if (loadFailed) R.string.app_picker_load_failed else R.string.app_picker_unavailable),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.body2,
                         )
                         TextButton(
                             text = stringResource(R.string.common_retry),
@@ -274,7 +274,8 @@ private fun MessageCard(text: String) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.body2
         )
     }
 }
@@ -314,7 +315,7 @@ private fun AppIcon(app: InstalledAppItem) {
         } else {
             Text(
                 text = app.label.take(1),
-                fontSize = 15.sp,
+                style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         }

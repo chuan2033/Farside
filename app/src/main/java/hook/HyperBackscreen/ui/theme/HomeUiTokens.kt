@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.dp
 
 object HomeUiTokens {
     val ListHorizontalPadding = 16.dp
-    val InfoRowHeight = 56.dp
 
     /*
      * 圆角四档。新加的 UI 只从这四档里取，不要再写零散的数值：

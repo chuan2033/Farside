@@ -17,7 +17,6 @@ import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.util.ThemeMode
 import hook.HyperBackscreen.ui.util.ThemePrefs
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
@@ -96,17 +95,18 @@ internal class ThemeState(context: Context) {
     }
 
     /**
-     * 按当前设置算出 miuix 色板。
+     * 按当前设置生成 miuix 的 [ThemeController]，直接交给 `MiuixTheme(controller = …)`：
+     * 色板和配色模式由它一起下发，`MiuixTheme.isDynamicColor` 自然跟随 Monet 开关。
      * 非 Monet 时就是 miuix 默认的浅色 / 深色；Monet 且没指定强调色时取系统壁纸色；
      * 指定了强调色就按色彩风格和色彩标准从种子色生成。
      */
     @Composable
-    fun baseColors(isDark: Boolean): Colors {
+    fun rememberController(isDark: Boolean): ThemeController {
         val mode = themeMode
         val seed = keyColor.takeIf { mode.usesDynamicColors && it != 0 }?.let(::Color)
         val style = paletteStyle
         val spec = colorSpec
-        val controller = remember(mode, seed, style, spec, isDark) {
+        return remember(mode, seed, style, spec, isDark) {
             ThemeController(
                 colorSchemeMode = when (mode) {
                     ThemeMode.SYSTEM -> ColorSchemeMode.System
@@ -122,7 +122,6 @@ internal class ThemeState(context: Context) {
                 isDark = isDark,
             )
         }
-        return controller.currentColors()
     }
 }
 

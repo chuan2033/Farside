@@ -4,9 +4,8 @@ import hook.HyperBackscreen.ui.components.AppDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
-import hook.HyperBackscreen.ui.components.AppGlassTabRow
+import hook.HyperBackscreen.ui.components.CardTabRow
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +23,6 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun RearScreenTimingPage(
     rearScreenOffTimeout: RearScreenOffTimeout,
@@ -98,7 +96,7 @@ internal fun RearScreenTimingPage(
                     BasicComponent(
                         title = stringResource(R.string.rear_screen_schedule_mode_title),
                         bottomAction = {
-                            AppGlassTabRow(
+                            CardTabRow(
                                 tabs = RearScreenScheduleMode.entries.map { stringResource(it.labelRes) },
                                 selectedIndex = rearScreenSchedule.scheduleMode.ordinal,
                                 onSelect = { index ->
@@ -107,9 +105,7 @@ internal fun RearScreenTimingPage(
                                             onRearScreenScheduleChange(rearScreenSchedule.withMode(mode))
                                         }
                                 },
-                                backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                                segmented = true,
+                                modifier = Modifier.padding(top = 10.dp),
                             )
                         }
                     )

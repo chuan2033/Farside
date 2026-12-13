@@ -14,7 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.theme.LocalAppColors
-import hook.HyperBackscreen.ui.theme.AppMiuixTheme
+import androidx.compose.runtime.derivedStateOf
 import hook.HyperBackscreen.ui.theme.LocalThemeState
 import hook.HyperBackscreen.ui.theme.ThemeState
 import androidx.compose.ui.platform.LocalDensity
@@ -408,8 +408,7 @@ internal fun RearScreenApp() {
         }
     }
 
-    val baseColors = themeState.baseColors(isDark)
-    val appColors = baseColors
+    val themeController = themeState.rememberController(isDark)
 
     /**
      * 恢复配置只写了偏好；按「恢复前后有变化的键」补上与逐项切换时相同的副作用，
@@ -506,9 +505,13 @@ internal fun RearScreenApp() {
             applyRestoreSideEffects(before, after)
         }
     }
-    AppMiuixTheme(colors = appColors, dynamicColor = themeMode.usesDynamicColors, isDark = isDark) {
-      val projectColors = remember(appColors, themeMode.usesDynamicColors) {
-          appColors(appColors, themeMode.usesDynamicColors)
+    MiuixTheme(controller = themeController) {
+      // miuix 的 Colors 实例在主题内保持不变、各色值是快照状态：用 derivedStateOf 跟踪读到的色值，
+      // 换主题、切明暗时项目颜色跟着重算。
+      val scheme = MiuixTheme.colorScheme
+      val dynamicColor = MiuixTheme.isDynamicColor
+      val projectColors by remember(scheme, dynamicColor) {
+          derivedStateOf { appColors(scheme, dynamicColor) }
       }
       // 页面缩放：和 KernelSU 一样直接缩放 Compose 的 density，字体缩放保持系统设置。
       val systemDensity = LocalDensity.current

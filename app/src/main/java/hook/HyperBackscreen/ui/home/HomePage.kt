@@ -13,8 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import androidx.compose.runtime.collectAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,6 @@ import hook.HyperBackscreen.R
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.ui.about.LocalLogShareOperation
 import hook.HyperBackscreen.ui.components.CardBlock
-import hook.HyperBackscreen.ui.components.InfoRow
 import hook.HyperBackscreen.ui.util.currentDeviceName
 import hook.HyperBackscreen.ui.util.currentHyperOSVersion
 import hook.HyperBackscreen.ui.util.currentPackageVersion
@@ -58,8 +58,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
 import hook.HyperBackscreen.app.ModuleApp
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -151,37 +153,41 @@ internal fun HomePage(
             fadeOut(tween(180, easing = FastOutSlowInEasing))
     ) {
         // errorContainer 底色：提醒但不刺眼；右侧给一个就地重试，授权完不用切页面再回来。
-        Row(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp)
-                .background(
-                    MiuixTheme.colorScheme.errorContainer,
-                    RoundedCornerShape(HomeUiTokens.CornerCard)
-                )
-                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalAlignment = Alignment.CenterVertically
+            cornerRadius = HomeUiTokens.CornerCard,
+            colors = CardDefaults.defaultColors(
+                color = MiuixTheme.colorScheme.errorContainer,
+                contentColor = MiuixTheme.colorScheme.onErrorContainer
+            )
         ) {
-            Text(
-                text = stringResource(R.string.home_root_permission_required),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 6.dp),
-                color = MiuixTheme.colorScheme.onErrorContainer,
-                style = MiuixTheme.textStyles.body2
-            )
-            Text(
-                text = stringResource(
-                    if (rootChecking) R.string.home_root_checking else R.string.home_root_recheck
-                ),
-                modifier = Modifier
-                    .clickable(enabled = !rootChecking) { rootCheckRequest++ }
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                color = MiuixTheme.colorScheme.onErrorContainer,
-                style = MiuixTheme.textStyles.body2,
-                fontWeight = FontWeight.Medium
-            )
+            Row(
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.home_root_permission_required),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 6.dp),
+                    color = MiuixTheme.colorScheme.onErrorContainer,
+                    style = MiuixTheme.textStyles.body2
+                )
+                Text(
+                    text = stringResource(
+                        if (rootChecking) R.string.home_root_checking else R.string.home_root_recheck
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(enabled = !rootChecking, role = Role.Button) { rootCheckRequest++ }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    color = MiuixTheme.colorScheme.onErrorContainer,
+                    style = MiuixTheme.textStyles.body2
+                )
+            }
         }
     }
 
@@ -253,16 +259,16 @@ internal fun HomePage(
         }
     }
     CardBlock {
-        InfoRow(label = stringResource(R.string.home_device), value = deviceName)
-        InfoRow(label = stringResource(R.string.home_system_version), value = hyperOsVersion)
-        InfoRow(label = stringResource(R.string.home_android_version), value = systemVersion)
-        InfoRow(
-            label = stringResource(R.string.home_theme_store_version),
-            value = themeStoreVersion ?: "—"
+        BasicComponent(title = stringResource(R.string.home_device), summary = deviceName)
+        BasicComponent(title = stringResource(R.string.home_system_version), summary = hyperOsVersion)
+        BasicComponent(title = stringResource(R.string.home_android_version), summary = systemVersion)
+        BasicComponent(
+            title = stringResource(R.string.home_theme_store_version),
+            summary = themeStoreVersion ?: "—"
         )
-        InfoRow(
-            label = stringResource(R.string.home_backscreen_version),
-            value = backscreenVersion ?: "—"
+        BasicComponent(
+            title = stringResource(R.string.home_backscreen_version),
+            summary = backscreenVersion ?: "—"
         )
     }
 

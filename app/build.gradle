@@ -168,6 +168,10 @@ dependencies {
     implementation "top.yukonga.miuix.kmp:miuix-material-android:${miuixVersion}"
     implementation "top.yukonga.miuix.kmp:miuix-nav-android:${miuixVersion}"
     implementation "top.yukonga.miuix.kmp:miuix-glass-android:${miuixVersion}"
+    // 平滑圆角：底栏模糊、渐变卡片等需要和 miuix 卡片同一轮廓的地方直接用。
+    implementation "top.yukonga.miuix.kmp:miuix-squircle-android:${miuixVersion}"
+    // 更新说明的 Markdown 解析（JetBrains markdown，GFM 方言），界面只负责把语法树映射成 miuix 文字样式。
+    implementation 'org.jetbrains:markdown:0.7.18'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     compileOnly "io.github.libxposed:api:${libxposedApiVersion}"

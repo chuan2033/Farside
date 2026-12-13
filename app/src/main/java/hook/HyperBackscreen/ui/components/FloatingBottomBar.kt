@@ -69,11 +69,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import hook.HyperBackscreen.ui.animation.DampedDragAnimation
 import hook.HyperBackscreen.ui.animation.InteractiveHighlight
@@ -369,9 +367,8 @@ internal fun FloatingBottomBar(
                 }
                 Text(
                     text = item.label,
-                    // 11sp：10sp 在悬浮底栏上偏小，11sp 仍能在 56dp 高的胶囊里放下图标 + 文字。
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
+                    // miuix footnote2（11sp）：56dp 高的胶囊里刚好放下图标 + 文字。
+                    style = MiuixTheme.textStyles.footnote2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

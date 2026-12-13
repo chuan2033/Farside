@@ -3,7 +3,6 @@ package hook.HyperBackscreen.ui.config
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,8 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
-import hook.HyperBackscreen.ui.components.AppGlassTabRow
 import hook.HyperBackscreen.ui.components.CardBlock
+import hook.HyperBackscreen.ui.components.CardTabRow
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.theme.LocalThemeState
@@ -30,10 +29,8 @@ import hook.HyperBackscreen.ui.theme.keyColorOptions
 import hook.HyperBackscreen.ui.theme.labelRes
 import hook.HyperBackscreen.ui.theme.supportsSpec2025
 import hook.HyperBackscreen.ui.util.ThemePrefs
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -64,17 +61,18 @@ internal fun ThemePage(
         onBack = onBack,
     ) {
         item(key = "brightness") {
-            AppGlassTabRow(
-                tabs = listOf(
-                    stringResource(R.string.config_theme_mode_system),
-                    stringResource(R.string.config_theme_mode_light),
-                    stringResource(R.string.config_theme_mode_dark),
-                ),
-                selectedIndex = state.themeMode.brightnessIndex,
-                onSelect = state::updateBrightness,
-                backgroundColor = MiuixTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            )
+            CardBlock {
+                CardTabRow(
+                    tabs = listOf(
+                        stringResource(R.string.config_theme_mode_system),
+                        stringResource(R.string.config_theme_mode_light),
+                        stringResource(R.string.config_theme_mode_dark),
+                    ),
+                    selectedIndex = state.themeMode.brightnessIndex,
+                    onSelect = state::updateBrightness,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         }
         item(key = "color") { ColorCard(state) }
         item(key = "bars") {
@@ -228,27 +226,18 @@ private fun InteractionCard(state: ThemeState) {
         )
         // 拖动时只改显示的百分比，松手才写入：缩放会让整页重新排版，边拖边生效滑块自己也会跟着跳。
         var sliderValue by remember(state.pageScale) { mutableFloatStateOf(state.pageScale) }
-        BasicComponent(
+        SliderPreference(
+            value = sliderValue,
+            onValueChange = { sliderValue = it },
             title = stringResource(R.string.theme_page_scale_title),
             summary = stringResource(R.string.theme_page_scale_summary),
-            endActions = {
-                Text(
-                    text = "${(sliderValue * 100).roundToInt()}%",
-                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                )
-            },
-            bottomAction = {
-                Slider(
-                    value = sliderValue,
-                    onValueChange = { sliderValue = it },
-                    onValueChangeFinished = { state.updatePageScale(sliderValue) },
-                    valueRange = ThemePrefs.PAGE_SCALE_MIN..ThemePrefs.PAGE_SCALE_MAX,
-                    showKeyPoints = true,
-                    keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
-                    magnetThreshold = 0.01f,
-                    hapticEffect = SliderDefaults.SliderHapticEffect.Step,
-                )
-            },
+            valueText = "${(sliderValue * 100).roundToInt()}%",
+            onValueChangeFinished = { state.updatePageScale(sliderValue) },
+            valueRange = ThemePrefs.PAGE_SCALE_MIN..ThemePrefs.PAGE_SCALE_MAX,
+            showKeyPoints = true,
+            keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
+            magnetThreshold = 0.01f,
+            hapticEffect = SliderDefaults.SliderHapticEffect.Step,
         )
     }
 }

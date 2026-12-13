@@ -62,7 +62,7 @@
 | Cast apps to the rear screen | — | The "Cast to rear" Control Center tile or the quick panel's cast card moves the current app between the main and rear screens |
 | Rear density | 280 dpi | Unchanged / 320 / 280 / 240 / 220 / 200 dpi; lower values give wider layouts, restored when the app leaves the rear screen |
 | Apply rear density to cast apps | On | Apps cast to the rear screen also use the rear density, restored when pulled back |
-| Restore stock rear density | Button | Closes or moves back the apps open on the rear screen, clears any custom rear density (including values set with `wm density`) and restarts the rear screen center |
+| Restore stock rear density | Button | After confirmation, closes or moves back the apps open on the rear screen, clears any custom rear density (including values set with `wm density`) and restarts the rear screen center |
 | Keep rear apps clear of the camera | Off | Full-screen videos, games and other apps no longer extend under the camera; usable width becomes narrower. Reboot once after updating the module |
 | Rear screen recording | — | Requires root, can pause, saves to `Movies/Farside` |
 
@@ -87,7 +87,7 @@ Changing "18 Pro features" requests a force-stop of Rear Screen Center, Theme Ma
 
 The battery ring is calibrated for the 976 x 596 popsicle rear display. It starts at the bottom center and passes the right, top and left centers before closing at 100%. Colors come from SystemUI battery resources when available. The battery progress line is drawn over the existing wallpaper. Changing the switch refreshes Rear Screen Center. The drawing layer is released when leaving the rear launcher, and transitions stop while its window is hidden.
 
-The Functions tab shows the number of enabled functions by default and hides the badge when all functions are off. Hide it through Settings → Appearance → Show enabled function count. All three navigation styles support the badge.
+The Functions tab shows the number of enabled functions by default and hides the badge when all functions are off. Hide it through Settings → Appearance → Show enabled function count. All four navigation styles show it as a badge on the icon.
 
 Open the quick panel through the stock Farside card; swipe up from its bottom to close it. Its three switches control long press, wallpaper limits and app-card limits; failed writes roll back. Offline changes in the module app remain pending until the LSPosed service reconnects. Pending does not mean applied in the host.
 
@@ -187,4 +187,5 @@ The table below lists major sources. The app's Open Source Licenses page groups 
 | [AndroidX](https://developer.android.com/jetpack/androidx) | Apache-2.0 | Activity, Compose and lifecycle |
 | [Modern Xposed](https://central.sonatype.com/artifact/io.github.libxposed/api/102.0.0) | Apache-2.0 | Hook API |
 | [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) | Apache-2.0 | Source for local glass effects |
+| [JetBrains Markdown](https://github.com/JetBrains/markdown) | Apache-2.0 | Markdown parsing for release notes |
 | [KernelSU](https://github.com/tiann/KernelSU) | GPL-3.0 | Floating navigation reference |

@@ -6,8 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -32,15 +30,14 @@ import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.TopBarSearchField
+import hook.HyperBackscreen.ui.theme.HomeUiTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -159,7 +156,7 @@ private fun WidgetPreview(bitmap: ImageBitmap?) {
     Image(
         bitmap = bitmap,
         contentDescription = null,
-        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(HomeUiTokens.CornerSmall))
     )
 }
 
@@ -188,23 +185,13 @@ internal fun RearWidgetSettings(onAddClick: () -> Unit) {
                     ?: if (options != null) stringResource(R.string.rear_widgets_uninstalled) else null,
                 startAction = { WidgetPreview(option?.preview) },
                 endActions = {
-                    val buttonBackdrop = rememberLayerBackdrop()
-                    Box {
-                        Box(
-                            Modifier.matchParentSize()
-                                .layerBackdrop(buttonBackdrop)
-                                .background(MiuixTheme.colorScheme.surfaceContainer)
+                    // 卡片是不透明底，行尾操作用 miuix 普通 IconButton。
+                    IconButton(onClick = { RearWidgetSelection.remove(context, flat) }) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                            contentDescription = stringResource(R.string.rear_widgets_remove),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                         )
-                        GlassIconButton(
-                            onClick = { RearWidgetSelection.remove(context, flat) },
-                            backdrop = buttonBackdrop,
-                        ) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete, defaultSize = 28.dp),
-                                contentDescription = stringResource(R.string.rear_widgets_remove),
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions
-                            )
-                        }
                     }
                 }
             )

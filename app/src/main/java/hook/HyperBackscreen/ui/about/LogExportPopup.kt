@@ -5,8 +5,9 @@ import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.AppDialog
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
+import hook.HyperBackscreen.ui.theme.HomeUiTokens
+import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
+import top.yukonga.miuix.kmp.squircle.squircleBackground
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -116,12 +116,13 @@ internal fun LogExportPopup(
             if (savedFile != null && savedDirectory != null) {
                 val context = LocalContext.current
                 var copied by remember(savedFile) { mutableStateOf(false) }
+                // 底色与弹窗里的玻璃输入框相同，形状取 miuix 卡片的平滑圆角。
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                            RoundedCornerShape(16.dp),
+                        .squircleBackground(
+                            color = GlassTextFieldDefaults.textFieldColors().backgroundColor,
+                            cornerRadius = HomeUiTokens.CornerCard,
                         )
                         .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -155,7 +156,7 @@ internal fun LogExportPopup(
             if (running) {
                 GlassDialogButton(
                     onClick = onCancel,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.common_cancel), style = MiuixTheme.textStyles.button) }
             } else {
                 val ready = state is LogExportState.Ready && !fileMissing
@@ -174,7 +175,7 @@ internal fun LogExportPopup(
                                 Toast.makeText(context, R.string.log_report_issue_failed, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.log_report_issue), style = MiuixTheme.textStyles.button) }
                 }
                 DialogButtonRow(

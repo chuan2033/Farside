@@ -22,8 +22,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import hook.HyperBackscreen.ui.components.pageOverscroll
+import hook.HyperBackscreen.ui.components.rememberSquircleShape
 import hook.HyperBackscreen.ui.theme.BottomBarMetrics
 import hook.HyperBackscreen.ui.theme.BottomBarStyle
 import hook.HyperBackscreen.ui.components.DialogButtonRow
@@ -41,7 +48,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,9 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -148,7 +152,6 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransitionScope
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -568,6 +571,7 @@ internal fun HomeScreen(
         }
     }
         if (feedback != null) {
+            val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             SnackbarHost(
                 state = feedback.host,
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -576,6 +580,7 @@ internal fun HomeScreen(
                         bottom = BottomBarMetrics.snackbarBottomPadding(
                             onMainPage = backStack.lastOrNull() == HomeRoute.Main,
                             style = bottomBarStyle,
+                            navigationInset = navigationInset,
                         )
                     )
             )
@@ -645,7 +650,7 @@ private fun MainTabPage(
     onRestartClick: () -> Unit,
     onSettingsClick: () -> Unit,
 ) {
-    val scrollBehavior = rememberPageScrollBehavior(listState)
+    val scrollBehavior = rememberPageScrollBehavior()
     val isContentScrolled by rememberContentScrolled(scrollBehavior, listState)
     val surfaceColor = MiuixTheme.colorScheme.surface
     // Each retained pager page must own its capture layer and coordinates. Sharing one
@@ -684,7 +689,7 @@ private fun MainTabPage(
                                 HomeNavigationPolicy.TopAction.RESTART -> R.string.restart_scope
                                 HomeNavigationPolicy.TopAction.SETTINGS -> R.string.settings_title
                             }),
-                            tint = MiuixTheme.colorScheme.onSurface
+                            tint = MiuixTheme.colorScheme.onBackground
                         )
                     }
                 },
@@ -719,8 +724,8 @@ private fun MainTabPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .scrollEndHaptic()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    .pageOverscroll(scrollBehavior),
+                overscrollEffect = null,
                 // 左右留白放进 contentPadding：给列表本身加 padding 会把卡片阴影在两侧裁出竖直灰边。
                 contentPadding = PaddingValues(
                     start = 12.dp,
@@ -797,7 +802,6 @@ private fun MainContent(
     )
 
     var showRestartDialog by remember { mutableStateOf(false) }
-    val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val checkedItems = remember { mutableStateMapOf<String, Boolean>() }
     val selectedPage = navItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = selectedPage) { navItems.size }
@@ -823,6 +827,11 @@ private fun MainContent(
         { FunctionCountBadge(enabledFunctionCount) }
     } else null
     fun selectPage(index: Int) { pageRequest = TabPageRequest(index) }
+    // miuix 文档给的配法：未选中沿用默认的 onSurfaceContainer，选中项用主题色。
+    val navItemColors = NavigationBarDefaults.navigationBarItemColors(
+        unselectedContentColor = MiuixTheme.colorScheme.onSurfaceContainer,
+        selectedContentColor = MiuixTheme.colorScheme.primary
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         HorizontalPager(
@@ -898,10 +907,7 @@ private fun MainContent(
                             icon = item.icon,
                             label = stringResource(item.labelRes),
                             badge = if (item.tab == HomeNavigationPolicy.Tab.FUNCTION) functionBadge else null,
-                            colors = NavigationBarDefaults.navigationBarItemColors(
-                                unselectedContentColor = MiuixTheme.colorScheme.onSurface,
-                                selectedContentColor = MiuixTheme.colorScheme.primary
-                            )
+                            colors = navItemColors
                         )
                     }
                 }
@@ -934,20 +940,13 @@ private fun MainContent(
 
             if (bottomBarStyle == BottomBarStyle.GLASS) {
                 val labels = navItems.map { stringResource(it.labelRes) }
-                val countText = if (showFunctionCount && enabledFunctionCount > 0) {
-                    pluralStringResource(R.plurals.enabled_function_count, enabledFunctionCount, enabledFunctionCount)
-                } else null
-                val countedDescription = countText?.let {
-                    stringResource(R.string.nav_label_with_count, stringResource(R.string.nav_function), it)
-                }
-                // GlassNavigationItem 没有角标位，计数只能写进标签；读屏用完整的一句话，不读括号。
-                val glassItems = remember(labels, countText, countedDescription, enabledFunctionCount) {
+                // 计数和另外三种底栏一样放在图标角标上；角标自带「已开启 N 项」的读屏描述。
+                val glassItems = remember(labels, functionBadge != null, enabledFunctionCount) {
                     navItems.mapIndexed { index, item ->
-                        val counted = countText != null && item.tab == HomeNavigationPolicy.Tab.FUNCTION
                         GlassNavigationItem(
                             icon = item.icon,
-                            label = if (counted) "${labels[index]} ($enabledFunctionCount)" else labels[index],
-                            contentDescription = if (counted) countedDescription else null,
+                            label = labels[index],
+                            badge = if (item.tab == HomeNavigationPolicy.Tab.FUNCTION) functionBadge else null,
                         )
                     }
                 }
@@ -972,15 +971,21 @@ private fun MainContent(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        // miuix 悬浮底栏自己处理导航栏 inset，这里只把它的固定留白折算成统一间距。
-                        .offset(y = BottomBarMetrics.miuixFloatingBarOffset(navigationInset))
+                        // 关掉 miuix 自带的底部留白，和液态 / Glass 底栏一样离导航栏 FloatingGap。
+                        .windowInsetsPadding(
+                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
+                                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        )
+                        .padding(bottom = BottomBarMetrics.FloatingGap)
                 ) {
+                    // 模糊区域用和底色相同的平滑圆角，四角不会多出一圈没有底色的模糊。
+                    val barShape = rememberSquircleShape(HomeUiTokens.CornerPage)
                     FloatingNavigationBar(
                         modifier = Modifier.then(
                             if (bottomBarBlur) {
                                 Modifier.textureBlur(
                                     backdrop = bottomBarBackdrop,
-                                    shape = RoundedCornerShape(HomeUiTokens.CornerPage),
+                                    shape = barShape,
                                     blurRadius = 20f,
                                     colors = glassBlurColors
                                 )
@@ -995,7 +1000,8 @@ private fun MainContent(
                         },
                         cornerRadius = HomeUiTokens.CornerPage,
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        showDivider = false
+                        showDivider = false,
+                        defaultWindowInsetsPadding = false
                     ) {
                         navItems.forEach { item ->
                             FloatingNavigationBarItem(
@@ -1004,10 +1010,7 @@ private fun MainContent(
                                 icon = item.icon,
                                 label = stringResource(item.labelRes),
                                 badge = if (item.tab == HomeNavigationPolicy.Tab.FUNCTION) functionBadge else null,
-                                colors = NavigationBarDefaults.navigationBarItemColors(
-                                    unselectedContentColor = MiuixTheme.colorScheme.onSurface,
-                                    selectedContentColor = MiuixTheme.colorScheme.primary
-                                )
+                                colors = navItemColors
                             )
                         }
                     }

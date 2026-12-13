@@ -36,13 +36,13 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.components.AppDialog
 import hook.HyperBackscreen.ui.components.DialogButtonRow
+import hook.HyperBackscreen.ui.components.TagLabel
+import hook.HyperBackscreen.ui.theme.HomeUiTokens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -112,7 +112,7 @@ internal fun NoticeLaunchDialog(
                     val muted = current.id in mutedIds
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(HomeUiTokens.CornerSmall))
                             .clickable(role = Role.Checkbox) { onSetMuted(current.id, !muted) }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -176,7 +176,6 @@ private fun NoticePage(notice: AegisNotice) {
                 text = notice.title,
                 color = MiuixTheme.colorScheme.onSurface,
                 style = MiuixTheme.textStyles.title4,
-                fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -209,15 +208,10 @@ private fun NoticeMeta(notice: AegisNotice) {
             } else {
                 MiuixTheme.colorScheme.primary
             }
-            Text(
+            TagLabel(
                 text = levelLabel,
-                modifier = Modifier
-                    .padding(end = 8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(accent.copy(alpha = 0.12f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
                 color = accent,
-                fontSize = 11.sp,
+                modifier = Modifier.padding(end = 8.dp),
             )
         }
         Text(

@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,7 +44,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
@@ -76,7 +74,7 @@ internal fun DetailPageScaffold(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val scrollBehavior = rememberPageScrollBehavior(listState)
+    val scrollBehavior = rememberPageScrollBehavior()
     val isContentScrolled by rememberContentScrolled(scrollBehavior, listState)
     val surfaceColor = MiuixTheme.colorScheme.surface
     // 顶栏采样列表内容，顶栏本身处于采样范围之外。
@@ -120,8 +118,8 @@ internal fun DetailPageScaffold(
                     .fillMaxWidth()
                     .weight(1f)
                     .scrollEndHaptic()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    .pageOverscroll(scrollBehavior),
+                overscrollEffect = null,
                 // 左右留白放进 contentPadding 而不是给列表本身加 padding：列表边界会裁掉卡片阴影，
                 // 留白在列表外时卡片阴影左右两侧会被切成一条竖直的灰边。
                 contentPadding = PaddingValues(
@@ -193,12 +191,12 @@ internal fun DialogButtonRow(
         if (secondaryText != null) {
             GlassDialogButton(
                 onClick = onSecondary,
-                modifier = Modifier.weight(1f).height(48.dp)
+                modifier = Modifier.weight(1f)
             ) { Text(secondaryText, style = MiuixTheme.textStyles.button) }
         }
         GlassDialogButton(
             onClick = onPrimary,
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f),
             enabled = primaryEnabled,
             role = GlassDialogButtonRole.Primary,
             colors = primaryColors,

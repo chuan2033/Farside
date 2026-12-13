@@ -27,7 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
-import hook.HyperBackscreen.ui.components.AppGlassTabRow
+import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
+import hook.HyperBackscreen.ui.components.CardTabRow
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import top.yukonga.miuix.kmp.basic.Button
@@ -100,7 +101,8 @@ import top.yukonga.miuix.kmp.basic.ColorPicker
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -305,7 +307,7 @@ internal fun BatteryColorPage(
                     // 线条样式：绕模组一整圈的连体轮廓，或上下各一圈的双环。
                     // 摆法与颜色那格一致，两个选项落在同一条底色上；样式只换绘制轨道，
                     // 下面的尺寸参数两种样式共用，切过去不用重调粗细。
-                    AppGlassTabRow(
+                    CardTabRow(
                         tabs = BatteryRingStyle.entries.map { stringResource(it.labelRes) },
                         selectedIndex = draft.ringStyle.ordinal,
                         onSelect = { index ->
@@ -315,9 +317,7 @@ internal fun BatteryColorPage(
                                 onLayoutCommit(next)
                             }
                         },
-                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                        segmented = true,
-                        modifier = Modifier.fillMaxWidth().padding(
+                        modifier = Modifier.padding(
                             start = 16.dp,
                             end = 16.dp,
                             top = BatteryColorTabRowVerticalMargin,
@@ -368,10 +368,8 @@ internal fun BatteryColorPage(
                         },
                         title = stringResource(R.string.battery_percent_show_title)
                     )
-                    AnimatedVisibility(visible = percentShown) {
-                        // AnimatedVisibility 只有一个内容槽，多行要自己包一层。
-                        Column {
-                            AppGlassTabRow(
+                    AnimatedPreferenceVisibility(visible = percentShown) {
+                            CardTabRow(
                                 tabs = BatteryPercentPositionTabs.map {
                                     stringResource(it.labelRes)
                                 },
@@ -382,9 +380,7 @@ internal fun BatteryColorPage(
                                     BatteryPercentPositionTabs.getOrNull(index)
                                         ?.let { position -> applyPosition(position) }
                                 },
-                                backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                                segmented = true,
-                                modifier = Modifier.fillMaxWidth().padding(
+                                modifier = Modifier.padding(
                                     start = 16.dp,
                                     end = 16.dp,
                                     top = BatteryColorTabRowVerticalMargin,
@@ -402,7 +398,6 @@ internal fun BatteryColorPage(
                                     inputVisible = true
                                 }
                             )
-                        }
                     }
                 }
             }
@@ -413,35 +408,31 @@ internal fun BatteryColorPage(
                 // 顶到屏幕外，想调数字位置得先划过整块调色区。放末尾就不挡事。
                 // 「选哪个状态」本身就是「给谁上色」，跟调色盘是一件事，所以状态
                 // 颜色状态选项与色盘放在同一张卡片，展开时可以直接看到当前编辑的状态。
-                // 玻璃分段条使用滑动指示器，左右缩进与卡片内容一致。
+                // 分段条左右缩进与卡片内容一致。
                 CollapsibleFunctionGroup(
                     title = stringResource(R.string.battery_color_custom_title)
                 ) {
                     // 先选给谁上色（环 / 数字），再选哪个状态：两排分段条同一种样式，从上往下读。
-                    AppGlassTabRow(
+                    CardTabRow(
                         tabs = BatteryColorTarget.entries.map { stringResource(it.labelRes) },
                         selectedIndex = colorTarget.ordinal,
                         onSelect = { index ->
                             BatteryColorTarget.entries.getOrNull(index)?.let { colorTarget = it }
                         },
-                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                        segmented = true,
-                        modifier = Modifier.fillMaxWidth().padding(
+                        modifier = Modifier.padding(
                             start = 16.dp,
                             end = 16.dp,
                             top = BatteryColorTabRowVerticalMargin,
                             bottom = BatteryColorTabRowVerticalMargin
                         )
                     )
-                    AppGlassTabRow(
+                    CardTabRow(
                         tabs = BatteryColorSlot.entries.map { stringResource(it.labelRes) },
                         selectedIndex = selected.ordinal,
                         onSelect = { index ->
                             BatteryColorSlot.entries.getOrNull(index)?.let { previewSlot(it) }
                         },
-                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                        segmented = true,
-                        modifier = Modifier.fillMaxWidth().padding(
+                        modifier = Modifier.padding(
                             start = 16.dp,
                             end = 16.dp,
                             top = BatteryColorTabRowVerticalMargin,
@@ -1126,15 +1117,16 @@ private fun ColumnScope.BatteryColorEditor(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        GlassTextField(
+        // 卡片是不透明底，用 miuix 普通输入框；GlassTextField 只用在玻璃弹窗里。
+        TextField(
             state = hexState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
             colors = if (hexInvalid) {
-                GlassTextFieldDefaults.textFieldColors(borderColor = MiuixTheme.colorScheme.error)
+                TextFieldDefaults.textFieldColors(borderColor = MiuixTheme.colorScheme.error)
             } else {
-                GlassTextFieldDefaults.textFieldColors()
+                TextFieldDefaults.textFieldColors()
             }
         )
         TextButton(

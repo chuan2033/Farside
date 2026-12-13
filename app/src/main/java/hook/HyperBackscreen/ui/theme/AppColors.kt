@@ -44,6 +44,10 @@ internal data class AppColors(
     val weChatBottom: Color,
     val alipayTop: Color,
     val alipayBottom: Color,
+    /** 捐赠卡渐变与品牌色按钮上的文字。 */
+    val onDonateBrand: Color,
+    /** 二维码底板：扫码要求白底，任何主题下都不变。 */
+    val qrBackground: Color,
 )
 
 private val ActiveContainerLight = Color(0xFFDFFAE4)
@@ -79,6 +83,8 @@ internal fun appColors(scheme: Colors, dynamic: Boolean): AppColors {
         weChatBottom = lerp(WeChatBottom, Color.Black, brandDim),
         alipayTop = lerp(AlipayTop, Color.Black, brandDim),
         alipayBottom = lerp(AlipayBottom, Color.Black, brandDim),
+        onDonateBrand = Color.White,
+        qrBackground = Color.White,
     )
 }
 

@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import hook.HyperBackscreen.BuildConfig
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -48,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
@@ -56,8 +54,10 @@ import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.updater.UpdateChecker
 import hook.HyperBackscreen.ui.aegis.parseNoticeTime
 import hook.HyperBackscreen.ui.updater.UpdateInfo
-import hook.HyperBackscreen.ui.updater.releaseNotesText
+import hook.HyperBackscreen.ui.updater.ReleaseNotesContent
+import hook.HyperBackscreen.ui.updater.ReleaseNotesMarkdown
 import hook.HyperBackscreen.ui.theme.currentAppColors
+import hook.HyperBackscreen.ui.components.TagLabel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -179,38 +179,25 @@ private fun ReleaseCard(info: UpdateInfo) {
                 )
                 // 标出当前安装的版本，翻历史时能知道自己落后了几个版本。
                 if (info.versionCode == BuildConfig.VERSION_CODE.toLong()) {
-                    Text(
+                    TagLabel(
                         text = stringResource(R.string.about_version_history_current),
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
                         color = MiuixTheme.colorScheme.primary,
-                        fontSize = 11.sp
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = formatReleaseDate(info.publishedAt),
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.body2
                 )
             }
             Spacer(Modifier.height(8.dp))
-            // 同一个 Text 只换内容和行数，高度由 animateContentSize 平滑过渡，
-            // 不再是两个 AnimatedVisibility 一出一进导致卡片高度先缩后涨。
             // 有 Markdown 原文时跳过小标题取前两条正文；服务端的 summary 会把「修复」「新增」这类
             // 小标题拼进正文开头，只在只有 HTML 说明时用它。
             val preview = remember(info) {
-                AnnotatedString(
-                    if (info.notes.markdown.isNotBlank()) notesPreview(info.notes.markdown) else info.notes.summary
-                )
-            }
-            val codeBackground = currentAppColors.codeBackground
-            val linkColor = MiuixTheme.colorScheme.primary
-            val full = remember(info, codeBackground, linkColor) {
-                releaseNotesText(info.notes, codeBackground, linkColor)
+                if (info.notes.markdown.isNotBlank()) ReleaseNotesMarkdown.preview(info.notes.markdown)
+                else info.notes.summary
             }
             // 摘要与全文交叉淡入淡出，高度同时平滑过渡：新文字随卡片长高逐渐显出来，
             // 不再是先整段换成全文、再把被裁掉的部分撑开。
@@ -226,14 +213,23 @@ private fun ReleaseCard(info: UpdateInfo) {
                 },
                 label = "releaseNotesExpand"
             ) { showFull ->
-                Text(
-                    text = if (showFull) full else preview,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = if (showFull) 0.85f else 0.7f),
-                    style = MiuixTheme.textStyles.body2,
-                    maxLines = if (showFull) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (showFull) {
+                    ReleaseNotesContent(
+                        notes = info.notes,
+                        textStyle = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(
+                        text = preview,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.body2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Row(
                 modifier = Modifier
@@ -253,22 +249,6 @@ private fun ReleaseCard(info: UpdateInfo) {
             }
         }
     }
-}
-
-/** 默认预览：取更新说明的前两条非空行，去掉列表符号与行内标记。 */
-private fun notesPreview(markdown: String): String {
-    val lines = markdown.lineSequence()
-        .map { it.trim() }
-        .filter { it.isNotEmpty() && !it.startsWith("#") }
-        .map { line ->
-            line.removePrefix("- ").removePrefix("* ").removePrefix("•  ")
-                .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
-                .replace(Regex("`([^`]+)`"), "$1")
-                .replace(Regex("\\*([^*]+)\\*"), "$1")
-        }
-        .take(2)
-        .toList()
-    return lines.joinToString("\n").ifEmpty { markdown.trim().take(60) }
 }
 
 /** 加载占位卡片：四条流光灰条，布局对齐真实的版本卡片。 */

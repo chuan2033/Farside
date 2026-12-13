@@ -62,7 +62,7 @@
 | 应用投放到背屏 | — | 控制中心「投到背屏」磁贴或快捷面板的「投放」卡片，把当前应用在主屏和背屏之间切换 |
 | 背屏密度 | 280 dpi | 不调整 / 320 / 280 / 240 / 220 / 200 dpi，越小布局越宽，应用离开背屏后恢复 |
 | 投到背屏时也调整密度 | 开 | 投到背屏的应用也按背屏密度显示，拉回主屏后恢复 |
-| 恢复背屏官方密度 | 按钮 | 关闭或移回背屏上打开的应用，清除背屏的自定义密度（包括 `wm density` 设置的值），并重启背屏中心 |
+| 恢复背屏官方密度 | 按钮 | 确认后关闭或移回背屏上打开的应用，清除背屏的自定义密度（包括 `wm density` 设置的值），并重启背屏中心 |
 | 背屏应用避开摄像头 | 关 | 全屏视频、游戏等应用不再显示到摄像头下方，可用宽度变窄；更新模块后重启一次手机 |
 | 背屏录屏 | — | 需要 root，可暂停，视频保存到 `Movies/Farside` |
 
@@ -81,7 +81,7 @@
 
 小米 17 Pro Max 从 OS4.0.10.0 内测起系统自带 18 Pro 系列背屏功能。Farside 检测到后，「开启18pro系列背屏新功能」和「修复人脸录入兼容」置灰，相关功能交给系统；旧系统上照常由模块开启。
 
-外观支持系统/浅色/深色、动态取色、普通/悬浮底栏、液态玻璃（后两者默认关）。功能页角标显示已开启数量，可在设置里隐藏。
+外观支持系统/浅色/深色、动态取色、普通/悬浮底栏、液态玻璃（后两者默认关）。功能页角标显示已开启数量，四种底栏都以图标角标显示，可在设置里隐藏。
 
 电量环按 popsicle 的 976 × 596 校准，颜色优先读 SystemUI 电池资源；离开背屏桌面释放绘制层。18 Pro 总开关切换会请求重启背屏、主题商店和智能助理。
 
@@ -169,4 +169,5 @@ ksu-module/                  背屏附加资源模块（KernelSU / Magisk）
 | [AndroidX](https://developer.android.com/jetpack/androidx) | Apache-2.0 | Activity、Compose、生命周期 |
 | [Modern Xposed](https://central.sonatype.com/artifact/io.github.libxposed/api/102.0.0) | Apache-2.0 | Hook API |
 | [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) | Apache-2.0 | 本地玻璃效果来源 |
+| [JetBrains Markdown](https://github.com/JetBrains/markdown) | Apache-2.0 | 更新说明的 Markdown 解析 |
 | [KernelSU](https://github.com/tiann/KernelSU) | GPL-3.0 | 悬浮底栏实现参考 |

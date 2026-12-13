@@ -19,9 +19,9 @@ private data class LicenseItem(
 // Group artifacts from the same project; Gradle/compiler/test tools are not app dependencies.
 private val licenses = listOf(
     LicenseItem(
-        // Core / Squircle / Window come in transitively. The about-page BgEffect background
+        // Core and Window come in transitively. The about-page BgEffect background
         // (ui/components/effect) is copied from the miuix example app and keeps its headers.
-        name = "Miuix (UI / Preference / Symbol Icons / Glass / Blur / Material / Navigation / BgEffect)",
+        name = "Miuix (UI / Preference / Symbol Icons / Glass / Blur / Material / Squircle / Navigation / BgEffect)",
         license = "Apache-2.0",
         url = "https://github.com/compose-miuix-ui/miuix"
     ),
@@ -68,6 +68,12 @@ private val licenses = listOf(
         // root MIT license / published POM does not replace that module license.
         license = "Apache-2.0",
         url = "https://github.com/jordond/MaterialKolor#license"
+    ),
+    LicenseItem(
+        // 更新说明与版本历史的 Markdown 解析（GFM 方言）。
+        name = "JetBrains Markdown",
+        license = "Apache-2.0",
+        url = "https://github.com/JetBrains/markdown"
     ),
     LicenseItem(
         name = "Poko Annotations",

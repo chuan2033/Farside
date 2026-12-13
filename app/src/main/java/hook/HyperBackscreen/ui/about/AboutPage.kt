@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -102,9 +100,7 @@ internal fun AboutPage(
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                     contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.tint(
-                        if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color.Black
-                    )
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onBackground)
                 )
             }
         )
@@ -116,7 +112,7 @@ internal fun AboutPage(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Update),
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
-                    tint = MiuixTheme.colorScheme.onSurface
+                    tint = MiuixTheme.colorScheme.onBackground
                 )
             },
             onClick = onAppUpdateClick

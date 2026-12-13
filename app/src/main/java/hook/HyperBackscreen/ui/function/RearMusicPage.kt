@@ -18,10 +18,11 @@ import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import androidx.compose.foundation.lazy.LazyListScope
-import hook.HyperBackscreen.ui.components.SettingsInfoRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -100,17 +101,24 @@ private fun ColumnScope.SuperLyricStatusRow(active: Boolean) {
             }
         }
     }
-    SettingsInfoRow(
-        label = stringResource(R.string.rear_lyric_status_label),
-        value = stringResource(
-            when (status) {
-                null -> R.string.rear_lyric_status_checking
-                SuperLyricAvailability.V4 -> R.string.rear_lyric_status_v4
-                SuperLyricAvailability.LEGACY -> R.string.rear_lyric_status_legacy
-                SuperLyricAvailability.SERVICE_UNAVAILABLE -> R.string.rear_lyric_status_unavailable
-                SuperLyricAvailability.NOT_INSTALLED -> R.string.rear_lyric_status_not_installed
-            }
-        )
+    BasicComponent(
+        title = stringResource(R.string.rear_lyric_status_label),
+        endActions = {
+            // 与 miuix 偏好行尾部数值同一种样式（SliderPreference 的 valueText）。
+            Text(
+                text = stringResource(
+                    when (status) {
+                        null -> R.string.rear_lyric_status_checking
+                        SuperLyricAvailability.V4 -> R.string.rear_lyric_status_v4
+                        SuperLyricAvailability.LEGACY -> R.string.rear_lyric_status_legacy
+                        SuperLyricAvailability.SERVICE_UNAVAILABLE -> R.string.rear_lyric_status_unavailable
+                        SuperLyricAvailability.NOT_INSTALLED -> R.string.rear_lyric_status_not_installed
+                    }
+                ),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions
+            )
+        }
     )
     val needsSetup = status == SuperLyricAvailability.SERVICE_UNAVAILABLE ||
         status == SuperLyricAvailability.NOT_INSTALLED

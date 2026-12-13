@@ -116,7 +116,6 @@
     <!-- Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_function">Functions</string>
-    <string name="nav_label_with_count">%1$s, %2$s</string>
     <string name="nav_about">About</string>
     <string name="settings_title">Settings</string>
 

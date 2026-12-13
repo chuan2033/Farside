@@ -3,7 +3,6 @@ package hook.HyperBackscreen.ui.updater
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,25 +25,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.ParagraphStyle
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.fromHtml
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextIndent
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,7 +37,7 @@ import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.aegis.parseNoticeTime
 import hook.HyperBackscreen.ui.components.AppDialog
 import hook.HyperBackscreen.ui.components.DialogButtonRow
-import hook.HyperBackscreen.ui.theme.currentAppColors
+import hook.HyperBackscreen.ui.components.TagLabel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -174,7 +158,6 @@ private fun ReleaseHeadline(info: UpdateInfo) {
                 modifier = Modifier.weight(1f, fill = false),
                 color = MiuixTheme.colorScheme.onSurface,
                 style = MiuixTheme.textStyles.title3,
-                fontWeight = FontWeight.Medium,
             )
             UpdateTypeBadge(info.type)
         }
@@ -192,7 +175,7 @@ private fun ReleaseHeadline(info: UpdateInfo) {
 private fun MetaLabel(text: String) {
     Text(
         text = text,
-        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         style = MiuixTheme.textStyles.footnote1,
     )
 }
@@ -203,37 +186,29 @@ private fun UpdateTypeBadge(type: UpdateType) {
     if (type == UpdateType.OPTIONAL) return
     val force = type == UpdateType.FORCE
     val color = if (force) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary
-    Text(
+    TagLabel(
         text = stringResource(if (force) R.string.update_type_force else R.string.update_type_recommended),
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
         color = color,
-        fontSize = 11.sp,
     )
 }
 
 /** 一个版本的更新说明。什么都没写时显示一行占位，不留一块空白。 */
 @Composable
 private fun NotesText(notes: ReleaseNotes) {
-    val codeBackground = currentAppColors.codeBackground
-    val linkColor = MiuixTheme.colorScheme.primary
     val empty = notes.markdown.isBlank() && notes.html.isBlank() && notes.summary.isBlank()
     if (empty) {
         Text(
             text = stringResource(R.string.update_notes_empty),
-            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             style = MiuixTheme.textStyles.body2,
         )
         return
     }
-    val text = remember(notes, codeBackground, linkColor) { releaseNotesText(notes, codeBackground, linkColor) }
-    Text(
-        text = text,
-        modifier = Modifier.fillMaxWidth(),
+    ReleaseNotesContent(
+        notes = notes,
+        textStyle = MiuixTheme.textStyles.body1,
         color = MiuixTheme.colorScheme.onSurface,
-        style = MiuixTheme.textStyles.body1,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -347,7 +322,7 @@ private fun StatusText(text: String, error: Boolean) {
     Text(
         text = text,
         modifier = Modifier.padding(top = 12.dp),
-        color = if (error) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+        color = if (error) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
         style = MiuixTheme.textStyles.body2,
     )
 }
@@ -366,117 +341,3 @@ private fun releaseTimeText(raw: String): String? {
     }
 }
 
-/**
- * 一个版本的更新说明：有 Markdown 原文时按它排版；只有 HTML（富文本编辑器写的）时交给
- * Compose 的 HTML 转换；都没有就显示摘要。
- */
-internal fun releaseNotesText(notes: ReleaseNotes, codeBackground: Color, linkColor: Color): AnnotatedString = when {
-    notes.markdown.isNotBlank() -> updateNotes(notes.markdown, codeBackground)
-    notes.html.isNotBlank() -> AnnotatedString.fromHtml(
-        htmlString = notes.html,
-        linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor)),
-    )
-    else -> AnnotatedString(notes.summary)
-}
-
-private val HEADING = Regex("^(#{1,6})\\s+(.*)$")
-private val BULLET = Regex("^[-*]\\s+(.*)$")
-private val ORDERED = Regex("^(\\d+)[.)]\\s+(.*)$")
-private val HORIZONTAL_RULE = Regex("^\\s*(-{3,}|\\*{3,}|_{3,})\\s*$")
-private val QUOTE = Regex("^>\\s?(.*)$")
-private val TABLE_ROW = Regex("^\\|(.+)\\|$")
-private val LINK = Regex("\\[([^\\]]+)]\\([^)]*\\)")
-private val INLINE = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`|(?<!\\*)\\*([^*]+)\\*(?!\\*)")
-
-/** 列表项的悬挂缩进：折行后与文字对齐，不让第二行顶到圆点下面。 */
-private fun listParagraphStyle() = ParagraphStyle(
-    textIndent = TextIndent(firstLine = 0.sp, restLine = 24.sp),
-    lineHeight = 21.sp
-)
-
-/** 空行只做段落分隔，压到半行高，否则标题上下会空出一大片。 */
-private val SpacerLine = ParagraphStyle(lineHeight = 8.sp)
-
-/** 逐行转换 Markdown：标题、列表、引用、分隔线、表格与行内样式。 */
-internal fun updateNotes(markdown: String, codeBackground: Color): AnnotatedString = buildAnnotatedString {
-    var first = true
-    var lastWasBlank = false
-    markdown.lineSequence().forEach { raw ->
-        val line = LINK.replace(raw.trim(), "$1")
-        val blank = line.isEmpty()
-        // 连续空行按 Markdown 语义只算一个段落分隔，不然空行会叠出一大片。
-        if (blank && lastWasBlank) return@forEach
-        if (!first) append('\n')
-        first = false
-        lastWasBlank = blank
-        when {
-            blank -> withStyle(SpacerLine) { append(" ") }
-            HORIZONTAL_RULE.matches(line) -> withStyle(ParagraphStyle(lineHeight = 20.sp)) {
-                append("────────────────────")
-            }
-            else -> {
-                val heading = HEADING.find(line)
-                val bullet = BULLET.matchEntire(line)
-                val ordered = ORDERED.matchEntire(line)
-                val quote = QUOTE.matchEntire(line)
-                when {
-                    heading != null -> withStyle(ParagraphStyle(lineHeight = 26.sp)) {
-                        withStyle(headingStyle(heading.groupValues[1].length)) {
-                            appendInline(heading.groupValues[2], codeBackground)
-                        }
-                    }
-                    bullet != null -> withStyle(listParagraphStyle()) {
-                        append("•  ")
-                        appendInline(bullet.groupValues[1], codeBackground)
-                    }
-                    ordered != null -> withStyle(listParagraphStyle()) {
-                        append(ordered.groupValues[1])
-                        append(".  ")
-                        appendInline(ordered.groupValues[2], codeBackground)
-                    }
-                    quote != null -> withStyle(listParagraphStyle()) {
-                        append("│ ")
-                        appendInline(quote.groupValues[1], codeBackground)
-                    }
-                    TABLE_ROW.matches(line) -> withStyle(listParagraphStyle()) {
-                        appendInline(line.trim('|').replace("|", "   "), codeBackground)
-                    }
-                    else -> withStyle(ParagraphStyle(lineHeight = 21.sp)) { appendInline(line, codeBackground) }
-                }
-            }
-        }
-    }
-}
-
-private fun headingStyle(level: Int) = SpanStyle(
-    fontWeight = FontWeight.Bold,
-    fontSize = when (level) {
-        1 -> 19.sp
-        2 -> 17.sp
-        else -> 17.sp
-    }
-)
-
-/** 行内样式：**加粗**、`代码`、*斜体*；其余原样。 */
-private fun AnnotatedString.Builder.appendInline(text: String, codeBackground: Color) {
-    var cursor = 0
-    for (match in INLINE.findAll(text)) {
-        if (match.range.first > cursor) append(text.substring(cursor, match.range.first))
-        val bold = match.groupValues[1]
-        val code = match.groupValues[2]
-        val italic = match.groupValues[3]
-        when {
-            bold.isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
-            code.isNotEmpty() -> withStyle(
-                SpanStyle(
-                    fontFamily = FontFamily.Monospace,
-                    // 底色来自 AppColors（onSurface 派生），深浅色和 Monet 下都协调。
-                    background = codeBackground
-                )
-            ) { append(code) }
-            italic.isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(italic) }
-        }
-        cursor = match.range.last + 1
-    }
-    if (cursor < text.length) append(text.substring(cursor))
-}
