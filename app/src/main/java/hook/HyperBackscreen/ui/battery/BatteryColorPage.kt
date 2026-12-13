@@ -29,8 +29,6 @@ import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
 import hook.HyperBackscreen.ui.components.CardTabRow
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
 import top.yukonga.miuix.kmp.basic.Button
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import android.content.Context
@@ -734,18 +732,11 @@ private fun BatteryLayoutInputDialog(
             modifier = Modifier.fillMaxWidth(),
             inputTransformation = LayoutInputTransformation
         )
-        // 「恢复默认」是次要操作，降成输入框下方的文字链接，和取消 / 确认分开。
-        Text(
-            text = stringResource(R.string.battery_layout_reset_to, field.format(defaultValue)),
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .clickable(role = Role.Button) { onApply(defaultValue) }
-                .padding(horizontal = 4.dp, vertical = 10.dp),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.primary
-        )
+        // 三颗按钮从左到右：恢复默认（直接写入默认值，默认值写在弹窗说明里）、取消、确定。
         DialogButtonRow(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 12.dp),
+            tertiaryText = stringResource(R.string.common_reset_default),
+            onTertiary = { onApply(defaultValue) },
             secondaryText = stringResource(R.string.common_cancel),
             onSecondary = onCancel,
             primaryText = stringResource(R.string.common_confirm),

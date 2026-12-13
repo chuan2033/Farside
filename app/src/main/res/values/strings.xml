@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="battery_enable_title">Battery display</string>
-    <string name="function_group_system">System Framework</string>
-    <string name="function_group_subscreen">Rear Screen</string>
-    <string name="function_group_theme">Themes</string>
     <string name="function_battery_color_title">Battery customization</string>
     <string name="auto_wallpaper_interval_title">Rotate rear-screen wallpaper</string>
     <string name="auto_wallpaper_interval_off">Off</string>
@@ -107,6 +104,7 @@
     <string name="common_select_all">Select All</string>
     <string name="common_confirm">Confirm</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_reset_default">Reset</string>
     <string name="common_clear">Clear</string>
     <string name="common_version">Version %1$s</string>
     <string name="about_version">Version %1$s (%2$d)</string>
@@ -144,13 +142,9 @@
     <!-- Config Page -->
     <string name="config_module_settings_title">Module Settings</string>
     <string name="config_appearance_title">Interface</string>
-    <string name="config_theme_mode_title">Color mode</string>
     <string name="config_theme_mode_system">Follow system</string>
     <string name="config_theme_mode_light">Light</string>
     <string name="config_theme_mode_dark">Dark</string>
-    <string name="config_theme_mode_monet_system">Monet (follow system)</string>
-    <string name="config_theme_mode_monet_light">Monet (light)</string>
-    <string name="config_theme_mode_monet_dark">Monet (dark)</string>
     <string name="config_module_entry_title">Module entry</string>
     <string name="config_module_entry_disabled">Disabled</string>
     <string name="config_module_entry_theme_settings">Rear screen settings</string>
@@ -323,7 +317,6 @@
     <string name="battery_preview_percent_title">Preview level</string>
     <string name="battery_preview_charging_title">Preview charging</string>
     <string name="battery_layout_reset_done">Defaults restored</string>
-    <string name="battery_layout_reset_to">Reset to default (%1$s)</string>
     <string name="battery_low_threshold_title">Low battery threshold</string>
     <string name="keep_rear_screen_on_in_game_unavailable">Only available when rear screen timeout is System default</string>
     <string name="log_copy_path">Copy path</string>
@@ -358,11 +351,6 @@
     <string name="settings_saved_pending">Saved on this device; it will sync once the module service connects</string>
     <!-- 按应用禁用背屏双击熄屏 -->
     <string name="double_tap_sleep_title">Double-tap sleep blocklist</string>
-    <string name="double_tap_sleep_summary_none">No apps selected, feature off</string>
-    <plurals name="double_tap_sleep_summary_count">
-        <item quantity="one">Active for %1$d app</item>
-        <item quantity="other">Active for %1$d apps</item>
-    </plurals>
     <!-- 背屏音乐控件白名单 -->
     <string name="music_widget_whitelist_title">Rear music widget apps</string>
     <string name="music_widget_whitelist_summary_none">No apps added, using the built-in list</string>
@@ -393,12 +381,8 @@
     <string name="rear_record_failed_save">Could not save to the gallery</string>
     <string name="rear_record_notification_title">Recording the rear screen</string>
     <string name="rear_record_tile_start_blocked">Open Rear screen apps under Functions to start recording</string>
-    <string name="rear_double_tap_title">Rear double-tap</string>
-    <string name="rear_double_tap_summary_none">No apps selected, feature off</string>
-    <string name="rear_double_tap_summary_counts">Wake blocked for %1$d · sleep blocked for %2$d</string>
     <string name="rear_double_tap_wake_section">Block double-tap wake · Main-screen app</string>
     <string name="rear_double_tap_sleep_section">Block double-tap sleep · Rear-screen app</string>
-    <string name="rear_double_tap_choose_apps">Choose apps</string>
     <string name="rear_video_resume_title">Resume video wallpaper when the screen wakes</string>
     <string name="rear_video_unlock_limits_title">Remove video wallpaper limits</string>
     <string name="rear_video_unlock_limits_summary">Use the original video instead of trimming to 6 s at 30 fps / 1080p</string>
@@ -417,11 +401,8 @@
     <string name="rear_lyric_status_unavailable">Service inactive</string>
     <string name="rear_lyric_status_not_installed">Not installed</string>
     <string name="rear_lyric_setup_hint">In LSPosed, enable SuperLyric for System Framework and your music apps, then reboot</string>
-    <string name="rear_music_title">Rear music</string>
     <string name="rear_music_section_card">Music card</string>
     <string name="rear_music_section_lyric">Live lyrics</string>
-    <string name="rear_music_summary_lyric_on">Live lyrics on</string>
-    <string name="rear_music_summary_lyric_off">Live lyrics off</string>
     <string name="rear_live_update_title">Rear screen live updates</string>
     <string name="rear_live_update_checking">Checking rear screen support…</string>
     <string name="rear_live_update_unavailable">This rear screen center version does not provide live updates</string>
@@ -460,16 +441,10 @@
     <string name="rear_cast_toast_to_rear">Moved to the rear screen: %1$s</string>
     <string name="rear_cast_toast_to_main">Moved back to the main screen: %1$s</string>
     <string name="rear_cast_title">Cast apps to the rear screen</string>
-    <string name="rear_cast_section_usage">How to use</string>
     <string name="rear_cast_tile_usage_title">Control Center tile</string>
     <string name="rear_cast_tile_usage_summary">Add the \"Cast to rear\" tile. Tap it to move the current app between screens.</string>
     <string name="rear_cast_panel_usage_title">Rear quick panel</string>
     <string name="rear_cast_panel_usage_summary">Tap the \"Cast\" card to move the current app to the rear screen or back to the main screen.</string>
-    <string name="rear_cast_section_notes">Notes</string>
-    <string name="rear_cast_note_reboot">Runs in the system framework: enable the System Framework scope in LSPosed and reboot the phone before first use. The panel card also needs the rear screen center scope. No extra switch is needed.</string>
-    <string name="rear_cast_note_running_only">Only apps that are already running can be moved. Apps cannot be launched directly on the rear screen. While the phone is locked, apps are not moved to the rear screen.</string>
-    <string name="rear_cast_note_compat">Some apps may look wrong on the rear screen (layout, touch, or a black screen). Moving them back to the main screen restores them.</string>
-    <string name="rear_cast_note_timeout">The rear screen turns off after 10 seconds of inactivity by default. Make it longer here.</string>
     <string name="theme_title">Theme</string>
     <string name="theme_monet_short">Monet</string>
     <string name="theme_monet_title">Monet colors</string>
@@ -524,12 +499,6 @@
     <string name="about_version_history_failed">Couldn\'t load releases. Check your connection and try again.</string>
     <!-- Rear screen widgets -->
     <string name="rear_widgets_title">Rear screen widgets</string>
-    <string name="rear_widgets_summary_none">Put home screen widgets on the rear screen</string>
-    <plurals name="rear_widgets_summary_count">
-        <item quantity="one">%1$d widget added</item>
-        <item quantity="other">%1$d widgets added</item>
-    </plurals>
-    <string name="rear_widgets_section_added">Added</string>
     <string name="rear_widgets_empty">No widgets added yet</string>
     <string name="rear_widgets_uninstalled">App uninstalled; will not be shown</string>
     <string name="rear_widgets_remove">Remove</string>
@@ -543,8 +512,6 @@
     <string name="rear_widgets_search_empty">No matching widgets</string>
     <string name="rear_widgets_already_added">Added</string>
     <!-- 背屏桌面 -->
-    <string name="rear_desktop_title">Rear desktop</string>
-    <string name="rear_desktop_entry_summary">Open apps on the rear screen from the quick panel</string>
     <string name="rear_desktop_density_title">Rear screen density</string>
     <string name="rear_desktop_density_summary">Lower is wider. Restored when the app leaves the rear screen</string>
     <string name="rear_desktop_density_unchanged">Unchanged</string>
@@ -559,11 +526,6 @@
     <string name="rear_display_reset_failed">Restore failed. Restart the phone and try again</string>
     <string name="rear_avoid_camera_title">Keep rear apps clear of the camera</string>
     <string name="rear_avoid_camera_summary">Full-screen videos, games and similar apps no longer draw under the camera, leaving a narrower usable width. Restart the phone once after updating the module</string>
-    <string name="rear_desktop_note_entry">Open the Farside card on the rear screen. Tap an app to launch it or hold it to pin it.</string>
-    <string name="rear_desktop_note_reboot">Needs the System Framework and rear screen center scopes, then a reboot.</string>
-    <string name="rear_desktop_note_locked">Unlock the main screen first. The system only allows its built-in apps on the rear screen while locked.</string>
-    <string name="rear_desktop_note_compat">Some apps may not display correctly on the rear screen.</string>
-    <string name="rear_desktop_note_timeout">The rear screen follows the sleep timer. Choose \"Always on\" to keep it on.</string>
     <string name="panel_tab_apps">Apps</string>
     <string name="panel_tab_settings">Settings</string>
     <string name="panel_section_system_settings">System settings</string>

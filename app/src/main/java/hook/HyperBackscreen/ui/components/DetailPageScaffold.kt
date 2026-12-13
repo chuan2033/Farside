@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
@@ -173,7 +174,10 @@ internal fun Modifier.onBoundsInOverlay(onBounds: (Rect) -> Unit): Modifier {
     }
 }
 
-/** 弹窗底部的玻璃材质按钮行。 */
+/**
+ * 弹窗底部的玻璃材质按钮行，从左到右：[tertiaryText]（可选，例如「恢复默认」）、[secondaryText]（可选，通常是「取消」）、
+ * 主按钮。三颗按钮时收窄按钮左右内边距，文字保持一行。
+ */
 @Composable
 internal fun DialogButtonRow(
     primaryText: String,
@@ -181,18 +185,29 @@ internal fun DialogButtonRow(
     modifier: Modifier = Modifier,
     secondaryText: String? = null,
     onSecondary: () -> Unit = {},
+    tertiaryText: String? = null,
+    onTertiary: () -> Unit = {},
     primaryEnabled: Boolean = true,
     primaryColors: ButtonColors = GlassDialogButtonDefaults.buttonColors(GlassDialogButtonRole.Primary),
 ) {
+    val insideMargin = if (tertiaryText != null) CompactDialogButtonMargin else GlassDialogButtonDefaults.InsideMargin
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
     ) {
+        if (tertiaryText != null) {
+            GlassDialogButton(
+                onClick = onTertiary,
+                modifier = Modifier.weight(1f),
+                insideMargin = insideMargin,
+            ) { DialogButtonText(tertiaryText) }
+        }
         if (secondaryText != null) {
             GlassDialogButton(
                 onClick = onSecondary,
-                modifier = Modifier.weight(1f)
-            ) { Text(secondaryText, style = MiuixTheme.textStyles.button) }
+                modifier = Modifier.weight(1f),
+                insideMargin = insideMargin,
+            ) { DialogButtonText(secondaryText) }
         }
         GlassDialogButton(
             onClick = onPrimary,
@@ -200,6 +215,15 @@ internal fun DialogButtonRow(
             enabled = primaryEnabled,
             role = GlassDialogButtonRole.Primary,
             colors = primaryColors,
-        ) { Text(primaryText, style = MiuixTheme.textStyles.button) }
+            insideMargin = insideMargin,
+        ) { DialogButtonText(primaryText) }
     }
+}
+
+/** 三颗按钮并排时的左右内边距：默认的 24dp 会让三等分后的按钮放不下四个字。 */
+private val CompactDialogButtonMargin = PaddingValues(horizontal = 8.dp)
+
+@Composable
+private fun DialogButtonText(text: String) {
+    Text(text, style = MiuixTheme.textStyles.button, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
