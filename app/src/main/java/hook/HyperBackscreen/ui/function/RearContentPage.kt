@@ -1,7 +1,10 @@
 package hook.HyperBackscreen.ui.function
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.lyric.LyricSourceMode
 import hook.HyperBackscreen.ui.components.CardBlock
@@ -31,17 +34,20 @@ internal fun RearContentPage(
         item(key = "content_options") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.REMOVE_APP_CARD_LIMIT),
                     checked = removeAppCardLimit,
                     onCheckedChange = onRemoveAppCardLimitChange,
                     title = stringResource(R.string.home_remove_app_card_limit_title)
                 )
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.DISABLE_REAR_COVER),
                     checked = disableRearScreenCover,
                     onCheckedChange = onDisableRearScreenCoverChange,
                     title = stringResource(R.string.config_disable_rear_cover_title)
                 )
                 // 系统已原生支持 18 Pro 背屏功能时，AI 伙伴的人脸检查由系统自己读到录入数，开关置灰。
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.FACE_ENROLLMENT_COMPAT),
                     checked = faceEnrollmentCompat && !native18ProFeatures,
                     onCheckedChange = onFaceEnrollmentCompatChange,
                     title = stringResource(R.string.face_enrollment_compat_title),

@@ -1,7 +1,10 @@
 package hook.HyperBackscreen.ui.config
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import androidx.compose.ui.res.stringResource
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.components.CardBlock
@@ -37,6 +40,7 @@ internal fun ConfigPage(
         // 模块入口只选一处：妙享背屏里的入口，或系统「设置」首页的顶部 / 中部 / 底部。
         val entryPositions = listOf("top", "middle", "bottom")
         AppDropdownPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.MODULE_ENTRY),
             items = listOf(
                 stringResource(R.string.config_module_entry_disabled),
                 stringResource(R.string.config_module_entry_theme_settings),
@@ -57,16 +61,19 @@ internal fun ConfigPage(
             }
         )
         ArrowPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.APP_CARD_ENTRY),
             title = stringResource(R.string.config_enable_app_card_title),
             summary = stringResource(R.string.config_enable_app_card_summary),
             onClick = { onEnableAppCardChange(true) }
         )
         SwitchPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.HIDE_LAUNCHER_ICON),
             checked = launcherIconHidden,
             onCheckedChange = onLauncherIconHiddenChange,
             title = stringResource(R.string.config_hide_launcher_icon)
         )
         AppDropdownPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.LANGUAGE),
             items = listOf(
                 stringResource(R.string.config_language_default),
                 stringResource(R.string.config_language_chinese),
@@ -93,11 +100,13 @@ internal fun ConfigPage(
     SectionTitle(text = stringResource(R.string.config_backup_title))
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
         ArrowPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.BACKUP),
             title = stringResource(R.string.config_backup_action_title),
             summary = stringResource(R.string.config_backup_action_summary, PreferencesBackup.FILE_NAME),
             onClick = onBackupPreferences
         )
         ArrowPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.RESTORE),
             title = stringResource(R.string.config_restore_action_title),
             summary = stringResource(R.string.config_restore_action_summary),
             onClick = onRestorePreferences

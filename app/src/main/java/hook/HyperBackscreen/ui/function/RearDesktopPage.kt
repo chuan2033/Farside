@@ -32,6 +32,8 @@ import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import hook.HyperBackscreen.ui.recorder.RearRecordControls
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +69,7 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 val labels = RearDesktopPolicy.DENSITY_OPTIONS.map { densityLabel(context, it) }
                 AppDropdownPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.DESKTOP_DENSITY),
                     items = labels,
                     selectedIndex = RearDesktopPolicy.DENSITY_OPTIONS.indexOf(density).coerceAtLeast(0),
                     title = stringResource(R.string.rear_desktop_density_title),
@@ -87,6 +90,7 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
                     }
                 )
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.CAST_DENSITY),
                     checked = castDensity,
                     onCheckedChange = { enabled ->
                         castDensity = enabled
@@ -105,6 +109,7 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
                     summary = stringResource(R.string.rear_cast_density_summary)
                 )
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.AVOID_CAMERA),
                     checked = avoidCamera,
                     onCheckedChange = { enabled ->
                         avoidCamera = enabled
@@ -120,6 +125,7 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
                 )
                 // 与背屏录屏同样的排版：标题、说明，下面一个整行按钮；会结束背屏上的应用并重启背屏中心，按钮用错误色。
                 BasicComponent(
+                    modifier = Modifier.searchAnchor(SearchTarget.DISPLAY_RESET),
                     title = stringResource(R.string.rear_display_reset_title),
                     summary = stringResource(R.string.rear_display_reset_summary),
                     bottomAction = {
@@ -148,7 +154,10 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
         }
         rearCastSettings()
         item(key = "recording") {
-            SectionTitle(text = stringResource(R.string.rear_record_title))
+            SectionTitle(
+                text = stringResource(R.string.rear_record_title),
+                modifier = Modifier.searchAnchor(SearchTarget.REAR_RECORD),
+            )
             RearRecordControls()
         }
     }

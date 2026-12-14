@@ -98,6 +98,31 @@ internal object RearDesktopPanel {
      * 后续的启动失败经状态通知提示。
      */
     fun launch(activity: Activity, component: ComponentName, onDone: (String?) -> Unit) {
+        start(activity, Constants.REAR_CAST_OP_PANEL_LAUNCH, component, null, onDone)
+    }
+
+    /** 把主屏最近使用里的任务移到背屏；回调约定同 [launch]。 */
+    fun moveTask(activity: Activity, taskId: Int, component: ComponentName, onDone: (String?) -> Unit) {
+        start(activity, Constants.REAR_CAST_OP_PANEL_MOVE_TASK, component, taskId, onDone)
+    }
+
+    /** 主屏最近使用的应用任务：(任务编号, 包名)，按最近顺序；查询失败或主屏锁定时为空。在主线程回调。 */
+    fun queryRecents(context: Context, done: (List<Pair<Int, String>>) -> Unit) {
+        val extras = Bundle().apply {
+            putInt(Constants.EXTRA_REAR_DESKTOP_PROTOCOL, Constants.REAR_DESKTOP_PROTOCOL_VERSION)
+        }
+        RearCastClient.send(context, Constants.REAR_CAST_OP_PANEL_RECENTS, extras) { outcome, _, result ->
+            val ids = result?.getIntArray(Constants.EXTRA_REAR_DESKTOP_TASK_IDS)
+            val packages = result?.getStringArray(Constants.EXTRA_REAR_DESKTOP_TASK_PACKAGES)
+            if (outcome != RearCastPolicy.Outcome.DONE || ids == null || packages == null || ids.size != packages.size) {
+                done(emptyList())
+            } else {
+                done(ids.indices.map { ids[it] to packages[it] })
+            }
+        }
+    }
+
+    private fun start(activity: Activity, op: String, component: ComponentName, taskId: Int?, onDone: (String?) -> Unit) {
         if (launchInFlight) return
         launchInFlight = true
         pendingRecentComponent = component
@@ -108,11 +133,13 @@ internal object RearDesktopPanel {
             putInt(Constants.EXTRA_REAR_DESKTOP_PROTOCOL, Constants.REAR_DESKTOP_PROTOCOL_VERSION)
             putString(Constants.EXTRA_REAR_DESKTOP_REQUEST_ID, requestId)
             putString(Constants.EXTRA_REAR_DESKTOP_COMPONENT, component.flattenToString())
+            if (taskId != null) putInt(Constants.EXTRA_REAR_DESKTOP_TASK_ID, taskId)
         }
         val app = activity.applicationContext
-        RearCastClient.send(activity, Constants.REAR_CAST_OP_PANEL_LAUNCH, extras) { outcome, _, result ->
+        RearCastClient.send(activity, op, extras) { outcome, _, result ->
             DiagnosticLogStore.recordRemoteAsync(app,
-                "rear_desktop launch request=$requestId component=${component.flattenToShortString()} outcome=$outcome")
+                "rear_desktop $op request=$requestId component=${component.flattenToShortString()}" +
+                    (if (taskId != null) " task=$taskId" else "") + " outcome=$outcome")
             if (outcome == RearCastPolicy.Outcome.TIMEOUT) {
                 // 系统可能已经受理：先查询状态，查询返回后才允许再次点选。
                 query(app) {

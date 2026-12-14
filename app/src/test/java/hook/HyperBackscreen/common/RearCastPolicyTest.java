@@ -29,6 +29,67 @@ public class RearCastPolicyTest {
         return new TaskEntry(id, pkg, type, mode, visible);
     }
 
+    // ---- 主屏最近使用 ----
+
+    @Test
+    public void recentMainTasksKeepOrderAndOneTaskPerApp() {
+        TaskEntry wechat = task(10, "com.tencent.mm", STANDARD, FULLSCREEN, true);
+        TaskEntry music = task(11, "com.netease.cloudmusic", STANDARD, FULLSCREEN, false);
+        TaskEntry undefinedMode = task(13, "com.example.reader", STANDARD, 0, false);
+        List<TaskEntry> main = Arrays.asList(
+                wechat,
+                task(1, Constants.MAIN_LAUNCHER_PACKAGE, HOME, FULLSCREEN, false),
+                music,
+                task(12, "com.tencent.mm", STANDARD, FULLSCREEN, false),
+                undefinedMode);
+        assertEquals("压在下面的任务也算，同一个应用只取最上面的任务",
+                Arrays.asList(wechat, music, undefinedMode), RearCastPolicy.recentMainTasks(main, 6));
+        assertEquals(Arrays.asList(wechat, music), RearCastPolicy.recentMainTasks(main, 2));
+    }
+
+    @Test
+    public void recentMainTasksSkipMultiWindowNonStandardAndExcludedPackages() {
+        TaskEntry app = task(20, "com.example.app", STANDARD, FULLSCREEN, false);
+        List<TaskEntry> main = Arrays.asList(
+                task(2, "com.miui.home", RECENTS, FULLSCREEN, true),
+                task(3, "com.example.split", STANDARD, MULTI_WINDOW, true),
+                task(4, "com.example.floating", STANDARD, FREEFORM, true),
+                task(5, Constants.MODULE_PACKAGE, STANDARD, FULLSCREEN, false),
+                task(6, Constants.TARGET_PACKAGE, STANDARD, FULLSCREEN, false),
+                task(7, null, STANDARD, FULLSCREEN, false),
+                app);
+        assertEquals(Collections.singletonList(app), RearCastPolicy.recentMainTasks(main, 6));
+        assertEquals(Collections.emptyList(), RearCastPolicy.recentMainTasks(null, 6));
+        assertEquals(Collections.emptyList(), RearCastPolicy.recentMainTasks(main, 0));
+    }
+
+    @Test
+    public void findRecentMainTaskOnlyAcceptsListedTasks() {
+        TaskEntry top = task(30, "com.example.top", STANDARD, FULLSCREEN, true);
+        TaskEntry older = task(31, "com.example.top", STANDARD, FULLSCREEN, false);
+        TaskEntry other = task(32, "com.example.other", STANDARD, FULLSCREEN, false);
+        List<TaskEntry> main = Arrays.asList(top, older, other,
+                task(33, "com.example.split", STANDARD, MULTI_WINDOW, true));
+        assertSame(top, RearCastPolicy.findRecentMainTask(main, 30));
+        assertSame("列表上限之外的任务同样可以移动", other, RearCastPolicy.findRecentMainTask(main, 32));
+        assertNull("同一应用压在下面的任务不在列表里", RearCastPolicy.findRecentMainTask(main, 31));
+        assertNull(RearCastPolicy.findRecentMainTask(main, 33));
+        assertNull("已经不在主屏", RearCastPolicy.findRecentMainTask(main, 99));
+    }
+
+    @Test
+    public void recentOpsArePanelOnly() {
+        assertSame(Op.PANEL_RECENTS, Op.fromExtra(Constants.REAR_CAST_OP_PANEL_RECENTS));
+        assertSame(Op.PANEL_MOVE_TASK, Op.fromExtra(Constants.REAR_CAST_OP_PANEL_MOVE_TASK));
+        for (Op op : new Op[]{Op.PANEL_RECENTS, Op.PANEL_MOVE_TASK}) {
+            assertTrue(op.isPanelOp());
+            assertTrue(op.isDesktopOp());
+            assertFalse(op.isSessionControl());
+            assertTrue(RearCastPolicy.isAllowedSenderFor(op, Constants.TARGET_PACKAGE));
+            assertFalse(RearCastPolicy.isAllowedSenderFor(op, Constants.MODULE_PACKAGE));
+        }
+    }
+
     // ---- 主屏 → 背屏 ----
 
     @Test

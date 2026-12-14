@@ -3,8 +3,11 @@ package hook.HyperBackscreen.common;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 「应用投放到背屏 / 拉回主屏」与背屏桌面会话的纯逻辑：解析请求、按操作检查来源、
@@ -58,6 +61,8 @@ public final class RearCastPolicy {
         TO_REAR, TO_MAIN, TOGGLE, QUERY,
         /** 背屏桌面会话：启动、查询与四个控制动作，只接受背屏中心。 */
         PANEL_LAUNCH, PANEL_QUERY, PANEL_BACK, PANEL_HOME, PANEL_TO_MAIN, PANEL_EXIT,
+        /** 背屏桌面的主屏最近使用：列出与移到背屏，只接受背屏中心。 */
+        PANEL_RECENTS, PANEL_MOVE_TASK,
         /** 密度档位同步后刷新会话密度，只接受模块 App。 */
         DENSITY_REFRESH,
         /** 恢复背屏官方密度，只接受模块 App。 */
@@ -76,7 +81,8 @@ public final class RearCastPolicy {
         }
 
         public boolean isPanelOp() {
-            return this == PANEL_LAUNCH || this == PANEL_QUERY || isSessionControl();
+            return this == PANEL_LAUNCH || this == PANEL_QUERY || this == PANEL_RECENTS || this == PANEL_MOVE_TASK
+                    || isSessionControl();
         }
 
         /** 只对当前会话任务生效的控制动作。 */
@@ -114,6 +120,10 @@ public final class RearCastPolicy {
                     return PANEL_TO_MAIN;
                 case Constants.REAR_CAST_OP_PANEL_EXIT:
                     return PANEL_EXIT;
+                case Constants.REAR_CAST_OP_PANEL_RECENTS:
+                    return PANEL_RECENTS;
+                case Constants.REAR_CAST_OP_PANEL_MOVE_TASK:
+                    return PANEL_MOVE_TASK;
                 case Constants.REAR_CAST_OP_DENSITY_REFRESH:
                     return DENSITY_REFRESH;
                 case Constants.REAR_CAST_OP_DISPLAY_RESET:
@@ -320,6 +330,37 @@ public final class RearCastPolicy {
             if (entry.windowingMode > WINDOWING_MODE_FULLSCREEN) continue;
             if (isExcludedPackage(entry.packageName)) continue;
             return entry;
+        }
+        return null;
+    }
+
+    /** 背屏桌面「主屏最近使用」最多显示的应用数。 */
+    public static final int MAX_MAIN_RECENTS = 6;
+
+    /**
+     * 主屏最近使用的应用任务：按 z 序（越靠上越近）取普通类型、全屏的应用任务，每个包只取最上面的一个，
+     * 跳过排除名单里的包；不要求可见，压在下面的任务也算。
+     */
+    @NonNull
+    public static List<TaskEntry> recentMainTasks(@Nullable List<TaskEntry> topFirst, int limit) {
+        List<TaskEntry> result = new ArrayList<>();
+        if (topFirst == null || limit <= 0) return result;
+        Set<String> packages = new HashSet<>();
+        for (TaskEntry entry : topFirst) {
+            if (entry == null || entry.activityType != ACTIVITY_TYPE_STANDARD) continue;
+            if (entry.windowingMode > WINDOWING_MODE_FULLSCREEN) continue;
+            if (isExcludedPackage(entry.packageName) || !packages.add(entry.packageName)) continue;
+            result.add(entry);
+            if (result.size() >= limit) break;
+        }
+        return result;
+    }
+
+    /** 在主屏最近使用的任务里找指定任务；不在其中（已结束、换了屏、属于排除的包）时返回 null。 */
+    @Nullable
+    public static TaskEntry findRecentMainTask(@Nullable List<TaskEntry> topFirst, int rootTaskId) {
+        for (TaskEntry entry : recentMainTasks(topFirst, Integer.MAX_VALUE)) {
+            if (entry.rootTaskId == rootTaskId) return entry;
         }
         return null;
     }

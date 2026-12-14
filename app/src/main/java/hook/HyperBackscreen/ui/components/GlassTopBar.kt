@@ -92,6 +92,8 @@ internal fun AppGlassTopAppBar(
     backdrop: Backdrop,
     scrollBehavior: ScrollBehavior,
     modifier: Modifier = Modifier,
+    /** 作用于顶栏内容（不含玻璃底）的修饰符，例如进入搜索模式时的 `glassSearchBarTransition`。 */
+    contentModifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: (@Composable () -> Unit)? = null,
@@ -108,6 +110,7 @@ internal fun AppGlassTopAppBar(
         largeTitle = title,
         isContentScrolled = isContentScrolled,
         modifier = modifier,
+        contentModifier = contentModifier,
         progressiveBlur = true,
         backdrop = barBackdrop,
         scrollBehavior = scrollBehavior,

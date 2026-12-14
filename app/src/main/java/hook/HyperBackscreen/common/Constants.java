@@ -142,6 +142,8 @@ public final class Constants {
     public static final String KEY_REAR_LYRIC_APPS = "rear_lyric_apps";
     /** Farside 音乐卡片：背屏自带音乐卡片的画面由模块绘制（模糊封面、流动背景、逐字歌词），卡片的创建与播放控制仍由宿主负责。 */
     public static final String KEY_REAR_MUSIC_CARD = "rear_music_card";
+    /** 按场景自动切换的规则，JSON 数组，列表顺序就是优先级，见 SceneRules。 */
+    public static final String KEY_SCENE_RULES = "scene_rules";
     public static final String PANEL_PREFERENCE_AUTHORITY = MODULE_PACKAGE + ".PanelPreferences";
     public static final String PANEL_PREFERENCE_METHOD_SET = "set_panel_preference";
     /** 模块 → 宿主同步广播的签名级权限：宿主注册接收器时要求发送方持有，挡住第三方应用。 */
@@ -169,6 +171,16 @@ public final class Constants {
      */
     public static final String ACTION_SYNC_REAR_LYRIC =
             MODULE_PACKAGE + ".action.SYNC_REAR_LYRIC";
+    /**
+     * 场景规则变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新的规则 JSON。背屏中心与 system_server 都接收，
+     * 记下这个值后重新计算场景。
+     */
+    public static final String ACTION_SYNC_SCENES =
+            MODULE_PACKAGE + ".action.SYNC_SCENES";
+    /** 背屏中心向模块报告背屏壁纸列表：extras 为壁纸 id 数组（按列表顺序）与当前壁纸 id。 */
+    public static final String PANEL_WALLPAPER_METHOD_REPORT = "report_rear_wallpapers";
+    public static final String EXTRA_REAR_WALLPAPER_IDS = "rear_wallpaper_ids";
+    public static final String EXTRA_REAR_WALLPAPER_CURRENT = "rear_wallpaper_current";
     /** 背屏小部件列表变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新的列表串，背屏中心即时重排页面。 */
     public static final String ACTION_SYNC_REAR_WIDGETS =
             MODULE_PACKAGE + ".action.SYNC_REAR_WIDGETS";
@@ -237,6 +249,10 @@ public final class Constants {
     public static final String REAR_CAST_OP_PANEL_HOME = "panel_home";
     public static final String REAR_CAST_OP_PANEL_TO_MAIN = "panel_to_main";
     public static final String REAR_CAST_OP_PANEL_EXIT = "panel_exit";
+    /** 列出主屏最近使用的应用任务：结果 extras 带任务编号与包名两个数组，主屏锁定时为空。 */
+    public static final String REAR_CAST_OP_PANEL_RECENTS = "panel_recents";
+    /** 把主屏上的一个应用任务移到背屏，作为一次背屏桌面会话：extra 为任务编号、组件、请求编号与协议版本。 */
+    public static final String REAR_CAST_OP_PANEL_MOVE_TASK = "panel_move_task";
     /** 模块 App 的密度档位同步完成后请求 system_server 重新读取远程偏好。 */
     public static final String REAR_CAST_OP_DENSITY_REFRESH = "density_refresh";
     /** 模块 App 请求恢复背屏官方密度：结束会话与投放，清除背屏强制密度与恢复记录，重启背屏中心。 */
@@ -260,6 +276,9 @@ public final class Constants {
     public static final String EXTRA_REAR_DESKTOP_STATE = "rear_desktop_state";
     public static final String EXTRA_REAR_DESKTOP_REASON = "rear_desktop_reason";
     public static final String EXTRA_REAR_DESKTOP_RESULT = "rear_desktop_result";
+    public static final String EXTRA_REAR_DESKTOP_TASK_ID = "rear_desktop_task_id";
+    public static final String EXTRA_REAR_DESKTOP_TASK_IDS = "rear_desktop_task_ids";
+    public static final String EXTRA_REAR_DESKTOP_TASK_PACKAGES = "rear_desktop_task_packages";
     /**
      * system_server → 背屏中心的会话状态通知：setPackage 背屏中心、按会话用户发送；
      * 背屏中心以 RECEIVER_NOT_EXPORTED 注册，并核对发送方 uid 为 system。

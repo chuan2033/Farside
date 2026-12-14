@@ -35,6 +35,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 
 /** 背屏实时通知的短时演示。 */
 @Composable
@@ -80,7 +82,10 @@ internal fun RearLiveUpdateSettings() {
         if (it) postDemo() else feedback?.show(resources.getString(R.string.rear_live_update_demo_permission))
     }
 
-    SectionTitle(text = stringResource(R.string.rear_live_update_title))
+    SectionTitle(
+        text = stringResource(R.string.rear_live_update_title),
+        modifier = Modifier.searchAnchor(SearchTarget.LIVE_UPDATE),
+    )
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
         BasicComponent(
             title = stringResource(R.string.rear_live_update_demo_title),

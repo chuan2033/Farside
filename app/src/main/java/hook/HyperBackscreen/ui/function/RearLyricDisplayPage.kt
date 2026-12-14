@@ -39,6 +39,8 @@ import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import hook.HyperBackscreen.ui.components.SectionTitle
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import hook.HyperBackscreen.ui.sendRearLyricStringSync
 import hook.HyperBackscreen.ui.theme.HomeUiTokens
 import java.util.Locale
@@ -102,6 +104,7 @@ internal fun RearLyricDisplayPage(
             SectionTitle(text = stringResource(R.string.rear_lyric_style_section))
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 AppDropdownPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.LYRIC_SUBTITLE),
                     items = listOf(
                         stringResource(R.string.rear_lyric_source_auto),
                         stringResource(R.string.rear_lyric_subtitle_translation),
@@ -120,6 +123,7 @@ internal fun RearLyricDisplayPage(
                 )
                 val size = draftSize ?: current.sizePercent
                 SliderPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.LYRIC_SIZE),
                     value = size.toFloat(),
                     onValueChange = { draftSize = LyricStyle.normalizeSize(it.roundToInt()) },
                     title = stringResource(R.string.rear_lyric_size_title),
@@ -133,6 +137,7 @@ internal fun RearLyricDisplayPage(
                     }
                 )
                 AppDropdownPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.LYRIC_ALIGN),
                     items = listOf(
                         stringResource(R.string.rear_lyric_align_start),
                         stringResource(R.string.rear_lyric_align_center),
@@ -145,6 +150,7 @@ internal fun RearLyricDisplayPage(
                     }
                 )
                 AppDropdownPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.LYRIC_EMPTY),
                     items = listOf(
                         stringResource(R.string.rear_lyric_empty_cover),
                         stringResource(R.string.rear_lyric_empty_hint),
@@ -168,6 +174,7 @@ internal fun RearLyricDisplayPage(
             SectionTitle(text = stringResource(R.string.rear_lyric_apps_section))
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 ArrowPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.LYRIC_APPS),
                     title = stringResource(R.string.rear_lyric_apps_choose),
                     summary = if (apps.isEmpty()) {
                         stringResource(R.string.rear_lyric_apps_summary_none)

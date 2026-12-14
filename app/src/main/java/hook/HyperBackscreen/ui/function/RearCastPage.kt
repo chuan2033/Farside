@@ -1,8 +1,11 @@
 package hook.HyperBackscreen.ui.function
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import hook.HyperBackscreen.R
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -10,7 +13,10 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 internal fun LazyListScope.rearCastSettings() {
     item(key = "cast_usage") {
-        SectionTitle(text = stringResource(R.string.rear_cast_title))
+        SectionTitle(
+            text = stringResource(R.string.rear_cast_title),
+            modifier = Modifier.searchAnchor(SearchTarget.REAR_CAST),
+        )
         CardBlock(pressFeedbackType = PressFeedbackType.None) {
             BasicComponent(
                 title = stringResource(R.string.rear_cast_tile_usage_title),

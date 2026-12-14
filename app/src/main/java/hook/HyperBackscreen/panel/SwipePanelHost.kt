@@ -932,10 +932,23 @@ object SwipePanelHost {
         val iconPx = dp(activity, APP_ICON_DP).toInt()
         val available = activity.resources.displayMetrics.widthPixels - safeLeft - dp(activity, 24)
         val columns = max(3, (available / dp(activity, APP_CELL_MIN_DP)).toInt())
+        // 应用列表与主屏最近使用分别异步返回，哪个先到都先排一次，另一个到了再重排。
+        var loadedApps: List<PanelApp>? = null
+        var mainRecents: List<Pair<Int, String>> = emptyList()
+        fun refill() {
+            val apps = loadedApps ?: return
+            fillAppGrid(activity, grid, palette, strings, apps, columns, status, mainRecents)
+        }
         requestApps(activity, iconPx) { apps ->
             if (generation != showGeneration || activity.isDestroyed) return@requestApps
-            fillAppGrid(activity, grid, palette, strings, apps, columns, status)
+            loadedApps = apps
+            refill()
             Log.d(TAG, "Panel apps shown: ${apps.size}")
+        }
+        RearDesktopPanel.queryRecents(activity) { recents ->
+            if (generation != showGeneration || activity.isDestroyed || recents == mainRecents) return@queryRecents
+            mainRecents = recents
+            refill()
         }
         return scroll
     }
@@ -1052,6 +1065,7 @@ object SwipePanelHost {
         apps: List<PanelApp>,
         columns: Int,
         status: TextView,
+        mainRecents: List<Pair<Int, String>>,
         favoritesOverride: String? = null,
     ) {
         grid.removeAllViews()
@@ -1071,16 +1085,25 @@ object SwipePanelHost {
             RearDesktopAppList.MAX_FAVORITES,
         ).mapNotNull(byComponent::get)
         val favoriteKeys = favorites.mapTo(mutableSetOf()) { it.component.flattenToString() }
+        // 主屏最近使用：按包找到桌面入口（同一个包有多个入口时取排序最前的），每个应用只出现在一组里，
+        // 顺序为常用、主屏最近使用、最近从背屏打开、全部。
+        val firstByPackage = LinkedHashMap<String, PanelApp>()
+        apps.forEach { firstByPackage.putIfAbsent(it.component.packageName, it) }
+        val mainTasks = mainRecents.mapNotNull { (taskId, packageName) ->
+            firstByPackage[packageName]?.takeIf { it.component.flattenToString() !in favoriteKeys }?.let { taskId to it }
+        }
+        val mainTaskKeys = mainTasks.mapTo(mutableSetOf()) { it.second.component.flattenToString() }
         val recents = RearDesktopAppList.parse(
             PrefsBridge.readRearDesktopRecentsForRemote(), RearDesktopAppList.MAX_RECENTS,
-        ).filterNot { it in favoriteKeys }.mapNotNull(byComponent::get)
+        ).filterNot { it in favoriteKeys || it in mainTaskKeys }.mapNotNull(byComponent::get)
         val recentKeys = recents.mapTo(mutableSetOf()) { it.component.flattenToString() }
         val remaining = apps.filterNot { it.component.flattenToString() in favoriteKeys ||
-            it.component.flattenToString() in recentKeys }
-        val sections = listOf(
-            strings.appsFavorites to favorites,
-            strings.appsRecents to recents,
-            strings.appsAll to remaining,
+            it.component.flattenToString() in mainTaskKeys || it.component.flattenToString() in recentKeys }
+        val sections: List<Pair<String, List<Pair<PanelApp, Int?>>>> = listOf(
+            strings.appsFavorites to favorites.map { it to null },
+            strings.appsMainRecents to mainTasks.map { (taskId, app) -> app to taskId },
+            strings.appsRecents to recents.map { it to null },
+            strings.appsAll to remaining.map { it to null },
         )
         sections.forEach { (title, items) ->
             if (items.isEmpty()) return@forEach
@@ -1093,10 +1116,11 @@ object SwipePanelHost {
             items.chunked(columns).forEachIndexed { index, rowApps ->
                 val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
                 for (i in 0 until columns) {
-                    val app = rowApps.getOrNull(i)
-                    val cell = if (app == null) Space(activity) else appCell(
-                        activity, palette, strings, app, grid, status, apps, columns,
-                        app.component.flattenToString() in favoriteKeys,
+                    val item = rowApps.getOrNull(i)
+                    val cell = if (item == null) Space(activity) else appCell(
+                        activity, palette, strings, item.first, item.second, grid, status, apps, columns,
+                        mainRecents,
+                        item.first.component.flattenToString() in favoriteKeys,
                         favoriteKeys.size,
                     )
                     row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -1109,7 +1133,10 @@ object SwipePanelHost {
 
     private fun appCell(
         activity: Activity, palette: PanelPalette, strings: PanelStrings, app: PanelApp,
+        /** 主屏最近使用里的任务编号；点按时把这个任务移到背屏。其它组为 null，点按时在背屏打开应用。 */
+        mainTaskId: Int?,
         grid: LinearLayout, status: TextView, apps: List<PanelApp>, columns: Int,
+        mainRecents: List<Pair<Int, String>>,
         pinned: Boolean, favoriteCount: Int,
     ): View {
         val iconPx = dp(activity, APP_ICON_DP).toInt()
@@ -1118,7 +1145,9 @@ object SwipePanelHost {
             gravity = Gravity.CENTER_HORIZONTAL
             val padding = dp(activity, 4).toInt()
             setPadding(padding, padding, padding, padding)
-            contentDescription = app.label + ", " + if (pinned) strings.appsUnpinHint else strings.appsPinHint
+            contentDescription = app.label + ", " +
+                (if (mainTaskId != null) strings.appsMainRecentHint + ", " else "") +
+                if (pinned) strings.appsUnpinHint else strings.appsPinHint
             accessibilityDelegate = buttonDelegate()
             addView(ImageView(activity).apply {
                 if (app.icon != null) setImageBitmap(app.icon)
@@ -1148,9 +1177,14 @@ object SwipePanelHost {
             if (RearDesktopPanel.isLaunchInFlight()) return@setOnClickListener
             cell.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             grid.alpha = 0.6f
-            RearDesktopPanel.launch(activity, app.component) { message ->
+            val done: (String?) -> Unit = { message ->
                 grid.alpha = 1f
                 if (message != null) showStatus(status, message)
+            }
+            if (mainTaskId != null) {
+                RearDesktopPanel.moveTask(activity, mainTaskId, app.component, done)
+            } else {
+                RearDesktopPanel.launch(activity, app.component, done)
             }
         }
         cell.setOnLongClickListener {
@@ -1166,7 +1200,7 @@ object SwipePanelHost {
                     val nowPinned = RearDesktopAppList.parse(updated, RearDesktopAppList.MAX_FAVORITES)
                         .contains(app.component.flattenToString())
                     showStatus(status, if (nowPinned) strings.appsPinned else strings.appsUnpinned)
-                    fillAppGrid(activity, grid, palette, strings, apps, columns, status, updated)
+                    fillAppGrid(activity, grid, palette, strings, apps, columns, status, mainRecents, updated)
                 }
             }
             true
@@ -2089,6 +2123,8 @@ object SwipePanelHost {
         val appsEmpty = get(R.string.panel_apps_empty, "没有应用", "No apps")
         val appsFavorites = get(R.string.panel_apps_favorites, "常用应用", "Favorites")
         val appsRecents = get(R.string.panel_apps_recents, "最近从背屏打开", "Recently opened on rear")
+        val appsMainRecents = get(R.string.panel_apps_main_recents, "主屏最近使用", "Recent on main screen")
+        val appsMainRecentHint = get(R.string.panel_apps_main_recent_hint, "移到背屏继续使用", "Continue on the rear screen")
         val appsAll = get(R.string.panel_apps_all, "全部应用 · 长按置顶", "All apps · hold to pin")
         val appsPinHint = get(R.string.panel_apps_pin_hint, "长按置顶", "Hold to pin")
         val appsUnpinHint = get(R.string.panel_apps_unpin_hint, "长按取消置顶", "Hold to unpin")

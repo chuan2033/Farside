@@ -33,6 +33,8 @@ import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
@@ -94,6 +96,7 @@ internal fun ThemePage(
 private fun ColorCard(state: ThemeState) {
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
         SwitchPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.MONET),
             checked = state.monet,
             onCheckedChange = state::updateMonet,
             title = stringResource(R.string.theme_monet_title),
@@ -104,6 +107,7 @@ private fun ColorCard(state: ThemeState) {
             val labels = listOf(stringResource(R.string.theme_key_color_default)) +
                 keyColorOptions.map { stringResource(it.labelRes) }
             AppDropdownPreference(
+                modifier = Modifier.searchAnchor(SearchTarget.KEY_COLOR),
                 items = labels,
                 selectedIndex = values.indexOf(state.keyColor).coerceAtLeast(0),
                 title = stringResource(R.string.theme_key_color_title),
@@ -174,12 +178,14 @@ private fun BarsCard(
     SectionTitle(text = stringResource(R.string.theme_bars_title))
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
         SwitchPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.TOP_BAR_BLUR),
             checked = state.topBarBlur,
             onCheckedChange = state::updateTopBarBlur,
             title = stringResource(R.string.theme_top_bar_blur_title),
             summary = stringResource(R.string.theme_top_bar_blur_summary),
         )
         AppDropdownPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.BOTTOM_BAR_STYLE),
             items = listOf(
                 stringResource(R.string.config_bottom_bar_style_standard),
                 stringResource(R.string.config_bottom_bar_style_floating),
@@ -193,6 +199,7 @@ private fun BarsCard(
             },
         )
         SwitchPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.BOTTOM_BAR_BLUR),
             checked = bottomBarBlur,
             onCheckedChange = onBottomBarBlurChange,
             title = stringResource(R.string.config_bottom_bar_blur_title),
@@ -206,6 +213,7 @@ private fun BarsCard(
             ),
         )
         SwitchPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.FUNCTION_COUNT),
             checked = showFunctionCount,
             onCheckedChange = onShowFunctionCountChange,
             title = stringResource(R.string.config_show_function_count_title),
@@ -219,6 +227,7 @@ private fun InteractionCard(state: ThemeState) {
     SectionTitle(text = stringResource(R.string.theme_interaction_title))
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
         SwitchPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.SWIPE_BACK),
             checked = state.swipeBack,
             onCheckedChange = state::updateSwipeBack,
             title = stringResource(R.string.theme_swipe_back_title),
@@ -227,6 +236,7 @@ private fun InteractionCard(state: ThemeState) {
         // 拖动时只改显示的百分比，松手才写入：缩放会让整页重新排版，边拖边生效滑块自己也会跟着跳。
         var sliderValue by remember(state.pageScale) { mutableFloatStateOf(state.pageScale) }
         SliderPreference(
+            modifier = Modifier.searchAnchor(SearchTarget.PAGE_SCALE),
             value = sliderValue,
             onValueChange = { sliderValue = it },
             title = stringResource(R.string.theme_page_scale_title),

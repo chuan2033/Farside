@@ -3,8 +3,11 @@ package hook.HyperBackscreen.ui.function
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import hook.HyperBackscreen.R
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import hook.HyperBackscreen.batteryring.BatteryRingGeometry
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.navigation.HomeRoute
@@ -23,6 +26,7 @@ internal fun FunctionPage(
         CardBlock(pressFeedbackType = PressFeedbackType.None) {
             // 系统已原生支持时模块不再解锁：开关显示为关闭并置灰，保存的值留给旧系统使用。
             SwitchPreference(
+                modifier = Modifier.searchAnchor(SearchTarget.ENABLE_18_PRO),
                 checked = enable18ProFeatures && !native18ProFeatures,
                 onCheckedChange = onEnable18ProFeaturesChange,
                 title = stringResource(R.string.home_enable_18_pro_features_title),
@@ -52,6 +56,11 @@ internal fun FunctionPage(
                 title = stringResource(R.string.rear_apps_title),
                 summary = stringResource(R.string.rear_apps_summary),
                 onClick = { onOpen(HomeRoute.RearDesktop) }
+            )
+            ArrowPreference(
+                title = stringResource(R.string.scene_title),
+                summary = stringResource(R.string.scene_summary),
+                onClick = { onOpen(HomeRoute.RearScene) }
             )
             if (BatteryRingGeometry.isCalibratedDevice(Build.DEVICE)) {
                 ArrowPreference(

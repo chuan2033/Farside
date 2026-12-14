@@ -448,6 +448,9 @@ internal fun RearScreenApp() {
         if (after.rearLyricApps != before.rearLyricApps) {
             sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_APPS, after.rearLyricApps)
         }
+        if (after.sceneRules != before.sceneRules) {
+            sendSceneRulesSync(context, after.sceneRules)
+        }
         if (after.rearMusicCard != before.rearMusicCard) {
             sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD, after.rearMusicCard)
         }
@@ -1093,6 +1096,17 @@ internal fun sendRearLyricStringSync(context: Context, key: String, value: Strin
             .putExtra(Constants.EXTRA_PREFERENCE_KEY, key)
             .putExtra(Constants.EXTRA_PREFERENCE_VALUE, value)
     )
+}
+
+/** 场景规则变化：背屏中心（电量环、音乐卡片、壁纸）与 system_server（背屏息屏时间）各自重新计算场景。 */
+internal fun sendSceneRulesSync(context: Context, value: String) {
+    for (target in arrayOf(Constants.TARGET_PACKAGE, Constants.SYSTEM_FRAMEWORK_PACKAGE)) {
+        context.sendBroadcast(
+            Intent(Constants.ACTION_SYNC_SCENES)
+                .setPackage(target)
+                .putExtra(Constants.EXTRA_PREFERENCE_VALUE, value)
+        )
+    }
 }
 
 private fun rearMediaOf(values: ModulePreferencesSnapshot) = RearMediaSwitches(

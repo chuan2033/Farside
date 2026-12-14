@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import hook.HyperBackscreen.BuildConfig
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.Constants
+import hook.HyperBackscreen.scene.SceneRuntime
 import io.github.libxposed.api.XposedModule
 import java.lang.ref.WeakReference
 
@@ -29,7 +30,7 @@ object BatteryRingHost {
     fun show(activity: Activity, module: XposedModule) {
         ensureSyncReceiver(activity)
         removeRing(activity)
-        if (!PrefsBridge.shouldEnableBatteryRing(module)) return
+        if (!SceneRuntime.batteryRing(PrefsBridge.shouldEnableBatteryRing(module))) return
         showEnabled(
             activity = activity,
             colors = {
@@ -63,6 +64,15 @@ object BatteryRingHost {
         setEnabled(activity, PrefsBridge.readEnableBatteryRingForRemote())
     }
 
+    /** 场景替换的电量环开关变了：背屏桌面在前台时按新值重新挂载，否则下次回到背屏桌面时生效。 */
+    @JvmStatic
+    fun refreshForScene() {
+        val activity = syncReceiverActivity ?: return
+        if (activity.isDestroyed || activity.isFinishing) return
+        setEnabled(activity, PrefsBridge.readEnableBatteryRingForRemote())
+    }
+
+    /** [enabled] 是设置里的开关；场景替换了这一项时按场景的值显示。 */
     @JvmStatic
     fun setEnabled(activity: Activity, enabled: Boolean) {
         // 面板保存回调可能在 Activity 已经暂停销毁之后才回来；这时再注册接收器、挂 View 就泄漏了。
@@ -73,7 +83,7 @@ object BatteryRingHost {
         ensureSyncReceiver(activity)
         removeRing(activity)
         PrefsBridge.setRemoteBooleanOverride(Constants.KEY_ENABLE_BATTERY_RING, enabled)
-        if (!enabled) return
+        if (!SceneRuntime.batteryRing(enabled)) return
         showEnabled(
             activity = activity,
             colors = {

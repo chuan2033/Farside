@@ -23,6 +23,8 @@ import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.DialogButtonRow
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -55,11 +57,13 @@ internal fun RearWallpaperPage(
         item(key = "wallpaper") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.DISABLE_LONG_PRESS),
                     checked = disableLongPress,
                     onCheckedChange = onDisableLongPressChange,
                     title = stringResource(R.string.home_disable_long_press_title)
                 )
                 AppDropdownPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.AUTO_WALLPAPER),
                     items = AutoWallpaperInterval.entries.map { stringResource(it.labelRes) } +
                         if (customInterval != null) {
                             stringResource(R.string.auto_wallpaper_interval_custom_value, customInterval)
@@ -93,11 +97,13 @@ internal fun RearWallpaperPage(
                     )
                 }
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.REMOVE_WALLPAPER_LIMIT),
                     checked = removeWallpaperLimit,
                     onCheckedChange = onRemoveWallpaperLimitChange,
                     title = stringResource(R.string.home_remove_wallpaper_limit_title)
                 )
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.FIX_APPLY),
                     checked = fixRearScreenApply,
                     onCheckedChange = onFixRearScreenApplyChange,
                     title = stringResource(R.string.home_fix_apply_title)
@@ -108,17 +114,20 @@ internal fun RearWallpaperPage(
             SectionTitle(text = stringResource(R.string.video_wallpaper_title))
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.VIDEO_RESUME),
                     checked = rearMedia.videoResume,
                     onCheckedChange = { onRearMediaChange(RearMediaSwitch.VIDEO_RESUME, it) },
                     title = stringResource(R.string.rear_video_resume_title)
                 )
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.VIDEO_UNLOCK_LIMITS),
                     checked = rearMedia.videoUnlockLimits,
                     onCheckedChange = { onRearMediaChange(RearMediaSwitch.VIDEO_UNLOCK_LIMITS, it) },
                     title = stringResource(R.string.rear_video_unlock_limits_title),
                     summary = stringResource(R.string.rear_video_unlock_limits_summary)
                 )
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.VIDEO_KEEP_AUDIO),
                     checked = rearMedia.videoKeepAudio,
                     onCheckedChange = { onRearMediaChange(RearMediaSwitch.VIDEO_KEEP_AUDIO, it) },
                     title = stringResource(R.string.rear_video_keep_audio_title),

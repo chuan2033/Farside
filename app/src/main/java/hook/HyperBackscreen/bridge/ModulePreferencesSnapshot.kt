@@ -61,6 +61,7 @@ internal data class ModulePreferencesSnapshot(
     val rearLyricStyle: String = PrefsBridge.DEFAULT_REAR_LYRIC_STYLE,
     val rearLyricApps: String = PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
     val rearMusicCard: Boolean = PrefsBridge.DEFAULT_REAR_MUSIC_CARD,
+    val sceneRules: String = PrefsBridge.DEFAULT_SCENE_RULES,
 ) {
     companion object {
         private val keys = setOf(
@@ -118,6 +119,7 @@ internal data class ModulePreferencesSnapshot(
             Constants.KEY_REAR_LYRIC_STYLE,
             Constants.KEY_REAR_LYRIC_APPS,
             Constants.KEY_REAR_MUSIC_CARD,
+            Constants.KEY_SCENE_RULES,
         )
 
         /** One in-memory snapshot, with no Binder call or cache write during observation. */
@@ -234,6 +236,7 @@ internal data class ModulePreferencesSnapshot(
                 rearLyricApps = value(Constants.KEY_REAR_LYRIC_APPS) as? String
                     ?: PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
                 rearMusicCard = boolean(Constants.KEY_REAR_MUSIC_CARD, PrefsBridge.DEFAULT_REAR_MUSIC_CARD),
+                sceneRules = value(Constants.KEY_SCENE_RULES) as? String ?: PrefsBridge.DEFAULT_SCENE_RULES,
             )
         }
 

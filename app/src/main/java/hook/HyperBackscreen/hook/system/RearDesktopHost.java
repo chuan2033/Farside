@@ -28,6 +28,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -364,6 +365,10 @@ final class RearDesktopHost {
                     return launch(intent, sender);
                 case PANEL_QUERY:
                     return reply(Constants.REAR_CAST_RESULT_DONE, sender);
+                case PANEL_RECENTS:
+                    return recents();
+                case PANEL_MOVE_TASK:
+                    return moveTask(intent, sender);
                 case PANEL_BACK:
                 case PANEL_HOME:
                 case PANEL_TO_MAIN:
@@ -437,6 +442,86 @@ final class RearDesktopHost {
                 }
                 return reply(decision.resultCode, sender);
         }
+    }
+
+    /**
+     * 主屏最近使用的应用任务（{@link RearCastPolicy#recentMainTasks}）。主屏锁定时返回空列表：
+     * 背屏不显示锁屏之下主屏用过什么。
+     */
+    @NonNull
+    private static RearCastHost.Reply recents() {
+        Bundle extras = new Bundle();
+        List<TaskEntry> recent = new ArrayList<>();
+        String missing = SystemApi.resolveTaskApi();
+        if (missing != null) {
+            log(Log.WARN, missing, null);
+            return RearCastHost.Reply.of(Constants.REAR_CAST_RESULT_API_UNAVAILABLE);
+        }
+        if (!keyguardLocked()) {
+            try {
+                recent = RearCastPolicy.recentMainTasks(SystemApi.readRootTasks(Constants.SYSTEM_MAIN_DISPLAY_ID),
+                        RearCastPolicy.MAX_MAIN_RECENTS);
+            } catch (SystemApi.TaskApiException error) {
+                log(Log.WARN, "recent tasks unavailable", error);
+                return RearCastHost.Reply.of(Constants.REAR_CAST_RESULT_API_UNAVAILABLE);
+            }
+        }
+        int[] ids = new int[recent.size()];
+        String[] packages = new String[recent.size()];
+        for (int i = 0; i < recent.size(); i++) {
+            ids[i] = recent.get(i).rootTaskId;
+            packages[i] = recent.get(i).packageName;
+        }
+        extras.putIntArray(Constants.EXTRA_REAR_DESKTOP_TASK_IDS, ids);
+        extras.putStringArray(Constants.EXTRA_REAR_DESKTOP_TASK_PACKAGES, packages);
+        return new RearCastHost.Reply(Constants.REAR_CAST_RESULT_DONE, null, extras);
+    }
+
+    /**
+     * 把主屏最近使用里的一个任务移到背屏：任务必须仍在主屏最近使用里，组件属于该任务的包并且是可启动的桌面入口。
+     * 之后与面板启动一样是一次会话；任务在会话之前就存在，会话不持有它，结束时移回主屏。
+     */
+    @NonNull
+    private static RearCastHost.Reply moveTask(@NonNull Intent intent, @NonNull RearCastHost.Sender sender) {
+        String requestId = intent.getStringExtra(Constants.EXTRA_REAR_DESKTOP_REQUEST_ID);
+        String flattened = intent.getStringExtra(Constants.EXTRA_REAR_DESKTOP_COMPONENT);
+        ComponentName component = flattened == null ? null : ComponentName.unflattenFromString(flattened);
+        int taskId = intent.getIntExtra(Constants.EXTRA_REAR_DESKTOP_TASK_ID, RearCastPolicy.UNKNOWN);
+        if (component == null || requestId == null || requestId.isEmpty() || taskId < 0) {
+            return RearCastHost.Reply.of(Constants.REAR_CAST_RESULT_BAD_REQUEST);
+        }
+        String missing = SystemApi.resolveTaskApi();
+        if (missing != null) {
+            log(Log.WARN, missing, null);
+            return RearCastHost.Reply.of(Constants.REAR_CAST_RESULT_API_UNAVAILABLE);
+        }
+        TaskEntry task;
+        try {
+            task = RearCastPolicy.findRecentMainTask(SystemApi.readRootTasks(Constants.SYSTEM_MAIN_DISPLAY_ID), taskId);
+        } catch (SystemApi.TaskApiException error) {
+            log(Log.WARN, "recent tasks unavailable", error);
+            return RearCastHost.Reply.of(Constants.REAR_CAST_RESULT_API_UNAVAILABLE);
+        }
+        if (task == null || !component.getPackageName().equals(task.packageName)
+                || resolveLaunchTarget(component, sender) == null) {
+            log(Log.INFO, "move task rejected, task=" + taskId + " component=" + component.flattenToShortString()
+                    + " found=" + (task != null), null);
+            return reply(Constants.REAR_CAST_RESULT_BAD_COMPONENT, sender);
+        }
+        boolean locked = keyguardLocked();
+        // 移动已有任务没有认证后再启动的路径：锁屏时直接拒绝。
+        Decision decision = SESSION.onLaunchRequest(requestId, sender.userId, component.flattenToString(),
+                component.getPackageName(), locked, false, SystemClock.elapsedRealtime());
+        RuntimeStateReporter.report(module, "rear_desktop.last_launch", "decision=" + decision.kind
+                + " code=" + decision.resultCode + " package=" + component.getPackageName() + " task=" + taskId
+                + " locked=" + locked);
+        if (decision.kind == Decision.Kind.LAUNCH) {
+            log(Log.INFO, "move task requested session=" + decision.sessionId + " request=" + requestId
+                    + " task=" + taskId + " package=" + task.packageName + " user=" + sender.userId, null);
+            beginMove(task, sender.userId, decision.sessionId);
+            return reply(Constants.REAR_CAST_RESULT_ACCEPTED, sender);
+        }
+        return reply(decision.resultCode, sender);
     }
 
     /**
@@ -515,6 +600,46 @@ final class RearDesktopHost {
     }
 
     private static void beginLaunch(@NonNull ComponentName component, int userId, int sessionId) {
+        beginSession(component.getPackageName(), userId, sessionId);
+        Intent launch = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setComponent(component)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        Bundle options = ActivityOptions.makeBasic()
+                .setLaunchDisplayId(Constants.SYSTEM_SECONDARY_DISPLAY_ID)
+                .toBundle();
+        try {
+            SystemApi.startActivityAsUser(context, launch, options, userId);
+        } catch (Throwable error) {
+            log(Log.WARN, "start " + component.flattenToShortString() + " failed", error);
+            apply(SESSION.onLaunchFailed(sessionId, EndReason.LAUNCH_FAILED));
+            return;
+        }
+        awaitLaunch(sessionId);
+    }
+
+    /** 把主屏的已有任务移到背屏：先按会话调整背屏显示参数，再移动根任务（与「投到背屏」同一个系统接口）。 */
+    private static void beginMove(@NonNull TaskEntry task, int userId, int sessionId) {
+        beginSession(task.packageName, userId, sessionId);
+        try {
+            SystemApi.moveRootTask(task.rootTaskId, Constants.SYSTEM_SECONDARY_DISPLAY_ID);
+        } catch (Throwable error) {
+            log(Log.WARN, "move " + task + " to rear failed", error);
+            apply(SESSION.onLaunchFailed(sessionId, EndReason.LAUNCH_FAILED));
+            return;
+        }
+        awaitLaunch(sessionId);
+    }
+
+    /** 启动或移动之后：点亮背屏，限时等待任务出现在背屏最上层。 */
+    private static void awaitLaunch(int sessionId) {
+        if (module != null) RearScreenScheduleHost.requestRearWake(module, "FarsideRearDesktop", LOG_LABEL);
+        postAt(() -> apply(SESSION.onTimeout(sessionId, SystemClock.elapsedRealtime())), SESSION.deadline());
+        scheduleCheck(TRANSITION_POLL_MS);
+    }
+
+    /** 会话开始：调整背屏显示参数，记下启动前已有的任务与主屏最上层任务，ROM 判定对这个包放行。 */
+    private static void beginSession(@NonNull String packageName, int userId, int sessionId) {
         sessionActive = true;
         prepareDisplay(userId);
         preexistingTasks.clear();
@@ -531,27 +656,10 @@ final class RearDesktopHost {
         }
         sessionUserId = userId;
         sessionAllowLogged = false;
-        sessionPackage = component.getPackageName();
-        diagnosticPackage = component.getPackageName();
+        sessionPackage = packageName;
+        diagnosticPackage = packageName;
         diagnosticSessionId = sessionId;
         diagnosticUntil = SystemClock.elapsedRealtime() + RearDesktopSession.LAUNCH_TIMEOUT_MS;
-        Intent launch = new Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(component)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        Bundle options = ActivityOptions.makeBasic()
-                .setLaunchDisplayId(Constants.SYSTEM_SECONDARY_DISPLAY_ID)
-                .toBundle();
-        try {
-            SystemApi.startActivityAsUser(context, launch, options, userId);
-        } catch (Throwable error) {
-            log(Log.WARN, "start " + component.flattenToShortString() + " failed", error);
-            apply(SESSION.onLaunchFailed(sessionId, EndReason.LAUNCH_FAILED));
-            return;
-        }
-        if (module != null) RearScreenScheduleHost.requestRearWake(module, "FarsideRearDesktop", LOG_LABEL);
-        postAt(() -> apply(SESSION.onTimeout(sessionId, SystemClock.elapsedRealtime())), SESSION.deadline());
-        scheduleCheck(TRANSITION_POLL_MS);
     }
 
     @NonNull

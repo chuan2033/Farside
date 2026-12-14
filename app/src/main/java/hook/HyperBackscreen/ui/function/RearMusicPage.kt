@@ -8,7 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import hook.HyperBackscreen.R
@@ -43,12 +46,14 @@ internal fun LazyListScope.rearMusicSettings(
         SectionTitle(text = stringResource(R.string.rear_music_section_card))
         CardBlock(pressFeedbackType = PressFeedbackType.None) {
             SwitchPreference(
+                modifier = Modifier.searchAnchor(SearchTarget.MUSIC_CARD),
                 checked = rearMedia.rearMusicCard,
                 onCheckedChange = { onRearMediaChange(RearMediaSwitch.REAR_MUSIC_CARD, it) },
                 title = stringResource(R.string.rear_music_card_title),
                 summary = stringResource(R.string.rear_music_card_summary)
             )
             ArrowPreference(
+                modifier = Modifier.searchAnchor(SearchTarget.MUSIC_WHITELIST),
                 title = stringResource(R.string.music_widget_whitelist_title),
                 summary = musicWhitelistSummary(musicWidgetWhitelistPackages),
                 onClick = onWhitelistClick
@@ -59,6 +64,7 @@ internal fun LazyListScope.rearMusicSettings(
         SectionTitle(text = stringResource(R.string.rear_music_section_lyric))
         CardBlock(pressFeedbackType = PressFeedbackType.None) {
             SwitchPreference(
+                modifier = Modifier.searchAnchor(SearchTarget.REAR_LYRIC),
                 checked = rearMedia.rearLyric,
                 onCheckedChange = { onRearMediaChange(RearMediaSwitch.REAR_LYRIC, it) },
                 title = stringResource(R.string.rear_lyric_title),
@@ -67,6 +73,7 @@ internal fun LazyListScope.rearMusicSettings(
             AnimatedPreferenceVisibility(visible = rearMedia.rearLyric) {
                 Column {
                     AppDropdownPreference(
+                        modifier = Modifier.searchAnchor(SearchTarget.LYRIC_SOURCE),
                         items = listOf(
                             stringResource(R.string.rear_lyric_source_auto),
                             stringResource(R.string.rear_lyric_status_label),
@@ -93,6 +100,7 @@ internal fun LazyListScope.rearMusicSettings(
                         onClick = onLyricDisplayClick
                     )
                     SwitchPreference(
+                        modifier = Modifier.searchAnchor(SearchTarget.LYRIC_IN_AOD),
                         checked = rearMedia.rearLyricInAod,
                         onCheckedChange = { onRearMediaChange(RearMediaSwitch.REAR_LYRIC_IN_AOD, it) },
                         title = stringResource(R.string.rear_lyric_in_aod_title),

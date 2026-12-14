@@ -130,6 +130,8 @@ public final class RearCastHost {
             RuntimeStateReporter.report(module, "rear_cast.receiver", "registered");
             // 会话管理：恢复上次没正常结束的背屏显示参数，注册用户、显示与屏幕状态监听。
             handler.post(() -> RearDesktopHost.start(module, context, handler));
+            // 场景：背屏息屏时间随条件切换，在同一条线程上计算。
+            handler.post(() -> SceneSystemHost.start(module, context, handler));
         }
     }
 
@@ -230,6 +232,7 @@ public final class RearCastHost {
             boolean quietQuery = reply.code == Constants.REAR_CAST_RESULT_REAR_HAS_APP
                     || reply.code == Constants.REAR_CAST_RESULT_REAR_EMPTY
                     || Constants.REAR_CAST_OP_PANEL_QUERY.equals(opValue)
+                    || Constants.REAR_CAST_OP_PANEL_RECENTS.equals(opValue)
                     || Constants.REAR_CAST_OP_SUPERLYRIC_BINDER.equals(opValue);
             if (!quietQuery) {
                 module.log(Log.INFO, TAG, LOG_LABEL + ": op=" + opValue + " from " + senderPackage

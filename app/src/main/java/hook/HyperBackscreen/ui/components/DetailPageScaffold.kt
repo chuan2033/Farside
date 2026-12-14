@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
+import hook.HyperBackscreen.ui.search.SearchScrollEffect
 import hook.HyperBackscreen.ui.theme.HomeUiTokens
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.Icon
@@ -75,6 +76,8 @@ internal fun DetailPageScaffold(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
+    // 从功能页搜索跳过来时，翻到要定位的那一行。
+    SearchScrollEffect(listState)
     val scrollBehavior = rememberPageScrollBehavior()
     val isContentScrolled by rememberContentScrolled(scrollBehavior, listState)
     val surfaceColor = MiuixTheme.colorScheme.surface

@@ -112,6 +112,9 @@ import hook.HyperBackscreen.ui.function.FunctionPage
 import hook.HyperBackscreen.ui.function.RearContentPage
 import hook.HyperBackscreen.ui.function.RearLyricDisplayPage
 import hook.HyperBackscreen.ui.function.rememberLyricAppsState
+import hook.HyperBackscreen.ui.function.RearSceneEditPage
+import hook.HyperBackscreen.ui.function.RearScenePage
+import hook.HyperBackscreen.ui.function.rememberSceneRulesState
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.ui.function.RearDesktopPage
 import hook.HyperBackscreen.ui.function.RearWallpaperPage
@@ -127,6 +130,14 @@ import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
+import hook.HyperBackscreen.ui.search.LocalPageRoute
+import hook.HyperBackscreen.ui.search.LocalSearchFocus
+import hook.HyperBackscreen.ui.search.SearchFocus
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.SettingsSearchEntry
+import hook.HyperBackscreen.ui.search.SettingsSearchOverlay
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -385,6 +396,13 @@ internal fun HomeScreen(
     LaunchedEffect(lyricDisplayOpen) {
         if (lyricDisplayOpen) lyricApps.load()
     }
+    // 场景规则：场景列表页和编辑页共用，进入场景列表页时从偏好读一次。
+    val sceneRules = rememberSceneRulesState()
+    var editingSceneId by rememberSaveable { mutableStateOf<String?>(null) }
+    val sceneOpen = HomeRoute.RearScene in backStack
+    LaunchedEffect(sceneOpen) {
+        if (sceneOpen) sceneRules.load()
+    }
     // Covered entries can remain composed in miuix-nav 0.9.4; release their input focus.
     LaunchedEffect(backStack.lastOrNull()) {
         focusManager.clearFocus()
@@ -402,6 +420,13 @@ internal fun HomeScreen(
     // 再点露出来的下层页面不会叠出 Main → A → B 这样的栈，也拦掉了同名重复入栈。
     fun openDetail(from: HomeRoute, route: HomeRoute) {
         if (backStack.lastOrNull() == from && from != route) backStack.add(route)
+    }
+    // 功能页搜索的结果：从主界面依次进入所在的页面，再由页面里的锚点定位到那一行。
+    val searchFocus = remember { SearchFocus() }
+    fun openSearchResult(target: SearchTarget) {
+        if (backStack.lastOrNull() != HomeRoute.Main) return
+        backStack.addAll(target.path)
+        searchFocus.focus(target)
     }
 
     val feedback = LocalUiFeedback.current
@@ -427,6 +452,7 @@ internal fun HomeScreen(
         else -> NavSwipeDirection.LeftToRight
     }
     Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalSearchFocus provides searchFocus) {
     NavDisplay(
         backStack = backStack,
         modifier = Modifier.fillMaxSize(),
@@ -441,6 +467,7 @@ internal fun HomeScreen(
                     if (page != backStack.lastOrNull()) Modifier.clearAndSetSemantics {} else Modifier
                 )
             ) {
+                CompositionLocalProvider(LocalPageRoute provides page) {
                 when (page) {
                     HomeRoute.Settings -> SettingsPage(
                         appLanguage = appLanguage,
@@ -540,6 +567,19 @@ internal fun HomeScreen(
                         onChooseApps = { openDetail(page, HomeRoute.RearLyricAppPicker) },
                         onBack = { navigateBackFrom(page) }
                     )
+                    HomeRoute.RearScene -> RearScenePage(
+                        state = sceneRules,
+                        onEdit = { id ->
+                            editingSceneId = id
+                            openDetail(page, HomeRoute.RearSceneEdit)
+                        },
+                        onBack = { navigateBackFrom(page) }
+                    )
+                    HomeRoute.RearSceneEdit -> RearSceneEditPage(
+                        state = sceneRules,
+                        ruleId = editingSceneId,
+                        onBack = { navigateBackFrom(page) }
+                    )
                     HomeRoute.RearLyricAppPicker -> AppPickerPage(
                         selectedPackages = lyricApps.encodedPackages(),
                         onSelectedPackagesChange = lyricApps::updatePackages,
@@ -590,10 +630,13 @@ internal fun HomeScreen(
                         onDonateClick = { openDetail(page, HomeRoute.Donate) },
                         onAppUpdateClick = { openDetail(page, HomeRoute.AppUpdate) },
                         onRestartScopes = onRestartScopes,
+                        onSearchResult = ::openSearchResult,
                     )
+                }
                 }
             }
         }
+    }
     }
         if (feedback != null) {
             val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -674,7 +717,13 @@ private fun MainTabPage(
     onAppUpdateClick: () -> Unit,
     onRestartClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    searchExpanded: Boolean,
+    onSearchClick: () -> Unit,
 ) {
+    // 只有功能页带搜索：进入搜索模式时它的顶栏缩小、模糊、淡出，页面随之淡出。
+    val searchable = tab == HomeNavigationPolicy.Tab.FUNCTION
+    val inSearch = searchable && searchExpanded
+    val searchBarAlpha = rememberGlassSearchBarAlpha(inSearch)
     val scrollBehavior = rememberPageScrollBehavior()
     val isContentScrolled by rememberContentScrolled(scrollBehavior, listState)
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -683,7 +732,9 @@ private fun MainTabPage(
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (searchable) Modifier.graphicsLayer { alpha = searchBarAlpha.value } else Modifier),
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
             val tabLabelRes = navItems.first { it.tab == tab }.labelRes
@@ -692,6 +743,11 @@ private fun MainTabPage(
                 isContentScrolled = isContentScrolled,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
+                contentModifier = if (searchable) {
+                    Modifier.glassSearchBarTransition(inSearch) { 1f }
+                } else {
+                    Modifier
+                },
                 actions = {
                     val topAction = HomeNavigationPolicy.topActionFor(tab)
                     TopBarIconButton(
@@ -767,6 +823,7 @@ private fun MainTabPage(
                         )
                     }
                     HomeNavigationPolicy.Tab.FUNCTION -> item {
+                        SettingsSearchEntry(onClick = onSearchClick)
                         FunctionPage(
                             onOpen = onFunctionOpen,
                             enable18ProFeatures = enable18ProFeatures,
@@ -815,7 +872,10 @@ private fun MainContent(
     onDonateClick: () -> Unit,
     onAppUpdateClick: () -> Unit,
     onRestartScopes: (List<String>) -> Unit,
+    onSearchResult: (SearchTarget) -> Unit,
 ) {
+    // 功能页的搜索模式：搜索层盖住整个主界面（含底栏），功能页顶栏缩小淡出。
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     val surfaceColor = MiuixTheme.colorScheme.surface
     val bottomBarBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val glassBlurColors = BlurDefaults.blurColors(
@@ -899,6 +959,8 @@ private fun MainContent(
                 onAppUpdateClick = onAppUpdateClick,
                 onRestartClick = { showRestartDialog = true },
                 onSettingsClick = onSettingsClick,
+                searchExpanded = searchExpanded,
+                onSearchClick = { searchExpanded = true },
             )
         }
 
@@ -1041,6 +1103,16 @@ private fun MainContent(
                     }
                 }
             }
+
+        SettingsSearchOverlay(
+            expanded = searchExpanded,
+            onDismissRequest = { searchExpanded = false },
+            showBatteryRing = remember { BatteryRingGeometry.isCalibratedDevice(Build.DEVICE) },
+            onResult = { target ->
+                searchExpanded = false
+                onSearchResult(target)
+            },
+        )
     }
 
     AppDialog(

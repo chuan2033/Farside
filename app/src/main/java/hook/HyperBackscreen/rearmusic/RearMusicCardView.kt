@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.CornerPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -150,6 +151,18 @@ internal class RearMusicCardView(
     private val rect = RectF()
     private val lerpRect = RectF()
     private val iconPath = Path()
+    private var iconCorner: CornerPathEffect? = null
+    private var iconCornerRadius = -1f
+
+    /** 图标三角形的圆角；按钮尺寸不变时复用同一个对象。 */
+    private fun iconCornerFor(size: Float): CornerPathEffect {
+        val radius = size * ICON_CORNER
+        iconCorner?.takeIf { iconCornerRadius == radius }?.let { return it }
+        return CornerPathEffect(radius).also {
+            iconCorner = it
+            iconCornerRadius = radius
+        }
+    }
 
     // ---- 歌词排版缓存 ----
     private var laidOutDocument: LyricDocument? = null
@@ -733,7 +746,9 @@ internal class RearMusicCardView(
             iconPath.lineTo(x + size * 0.52f, cy)
             iconPath.lineTo(x - size * 0.42f, cy + size / 2f)
             iconPath.close()
+            fillPaint.pathEffect = iconCornerFor(size)
             canvas.drawPath(iconPath, fillPaint)
+            fillPaint.pathEffect = null
         }
     }
 
@@ -776,20 +791,26 @@ internal class RearMusicCardView(
 
     /** 上一首 / 下一首：两个相连的三角形加一道竖条。 */
     private fun drawSkip(canvas: Canvas, cx: Float, cy: Float, size: Float, forward: Boolean) {
-        val dir = if (forward) 1f else -1f
-        val half = size * 0.38f
+        // 一个圆角三角形加一道竖条（▶|）。上一首是下一首的镜像。
+        val half = size * 0.36f
+        val triangleWidth = size * 0.56f
+        val gap = size * 0.07f
+        val barWidth = size * 0.14f
+        val left = cx - (triangleWidth + gap + barWidth) / 2f
+        canvas.save()
+        if (!forward) canvas.scale(-1f, 1f, cx, cy)
         iconPath.reset()
-        for (offset in floatArrayOf(-half, 0f)) {
-            val start = cx + dir * offset
-            iconPath.moveTo(start, cy - half)
-            iconPath.lineTo(start + dir * half, cy)
-            iconPath.lineTo(start, cy + half)
-            iconPath.close()
-        }
+        iconPath.moveTo(left, cy - half)
+        iconPath.lineTo(left + triangleWidth, cy)
+        iconPath.lineTo(left, cy + half)
+        iconPath.close()
+        fillPaint.pathEffect = iconCornerFor(size)
         canvas.drawPath(iconPath, fillPaint)
-        val barX = cx + dir * half
-        rect.set(min(barX, barX + dir * size * 0.11f), cy - half, max(barX, barX + dir * size * 0.11f), cy + half)
-        canvas.drawRoundRect(rect, size * 0.05f, size * 0.05f, fillPaint)
+        fillPaint.pathEffect = null
+        val barLeft = left + triangleWidth + gap
+        rect.set(barLeft, cy - half, barLeft + barWidth, cy + half)
+        canvas.drawRoundRect(rect, barWidth / 2f, barWidth / 2f, fillPaint)
+        canvas.restore()
     }
 
     /** [top] 是正常粗细时的上沿；[grow] 为 1 时（拖动中）以中线为准加粗到 [RearMusicGeometry.scrubProgressHeight]。 */
@@ -1652,6 +1673,8 @@ internal class RearMusicCardView(
         private const val DIM_ALPHA = 0.34f
         /** 「暂无歌词」提示的亮度，和非当前句差不多。 */
         private const val NO_LYRIC_ALPHA = 0.42f
+        /** 播放、切歌图标里三角形的圆角半径（相对图标尺寸）。 */
+        private const val ICON_CORNER = 0.08f
         private const val LIFT = 5f
         private const val LONG_WORD_MS = 1_000L
         private const val EMPHASIS_SCALE = 0.06f

@@ -58,6 +58,16 @@ public final class PreferenceBridgeProvider extends ContentProvider {
             return result;
         }
 
+        if (Constants.PANEL_WALLPAPER_METHOD_REPORT.equals(method)) {
+            boolean stored = context != null && extras != null && RearWallpaperList.store(
+                    context.getApplicationContext(),
+                    extras.getIntArray(Constants.EXTRA_REAR_WALLPAPER_IDS),
+                    extras.containsKey(Constants.EXTRA_REAR_WALLPAPER_CURRENT)
+                            ? extras.getInt(Constants.EXTRA_REAR_WALLPAPER_CURRENT) : null);
+            result.putBoolean(Constants.EXTRA_PREFERENCE_ACCEPTED, stored);
+            return result;
+        }
+
         if (Constants.PANEL_NETWORK_METHOD_QUERY.equals(method)
                 || Constants.PANEL_NETWORK_METHOD_TOGGLE.equals(method)) {
             Boolean enabled = context == null ? null

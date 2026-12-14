@@ -19,6 +19,8 @@ import hook.HyperBackscreen.model.RearScreenScheduleMode
 import hook.HyperBackscreen.model.RearScreenSchedulePrefs
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
 import hook.HyperBackscreen.ui.components.CardBlock
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
@@ -50,6 +52,7 @@ internal fun RearScreenTimingPage(
         item(key = "sleep") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 AppDropdownPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.SCREEN_OFF_TIMEOUT),
                     items = RearScreenOffTimeout.entries.map { stringResource(it.labelRes) },
                     selectedIndex = rearScreenOffTimeout.ordinal,
                     title = stringResource(R.string.rear_screen_off_timeout_title),
@@ -62,6 +65,7 @@ internal fun RearScreenTimingPage(
                 // 条件不满足时直接置灰并写明原因，而不是让用户开了却没效果。
                 val keepOnAvailable = rearScreenOffTimeout == RearScreenOffTimeout.SYSTEM
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.KEEP_ON_IN_GAME),
                     checked = keepRearScreenOnInGame,
                     onCheckedChange = onKeepRearScreenOnInGameChange,
                     title = stringResource(R.string.keep_rear_screen_on_in_game_title),
@@ -74,6 +78,7 @@ internal fun RearScreenTimingPage(
         item(key = "schedule") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 SwitchPreference(
+                    modifier = Modifier.searchAnchor(SearchTarget.SCREEN_SCHEDULE),
                     checked = rearScreenSchedule.enabled,
                     onCheckedChange = { enabled ->
                         onRearScreenScheduleChange(rearScreenSchedule.copy(enabled = enabled))

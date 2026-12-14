@@ -349,6 +349,8 @@
     <string name="feedback_issue_body">### Description\n\n\n### Steps to reproduce\n1. \n\n### Expected result\n\n\n### Environment\n- Module version: %1$s\n- Device: %2$s\n- System version: %3$s\n- Android version: %4$s\n- Rear Screen Center: %5$s\n- Theme Store: %6$s\n\n### Log\nLog archive: `%7$s` (in the phone storage root)\nPlease drag or attach this log archive here.\n</string>
     <string name="settings_save_failed">Could not save this setting</string>
     <string name="settings_saved_pending">Saved on this device; it will sync once the module service connects</string>
+    <string name="settings_search_hint">Search features and settings</string>
+    <string name="settings_search_empty">No matching settings</string>
     <!-- 按应用禁用背屏双击熄屏 -->
     <string name="double_tap_sleep_title">Double-tap sleep blocklist</string>
     <!-- 背屏音乐控件白名单 -->
@@ -570,6 +572,8 @@
     <string name="panel_apps_empty">No apps</string>
     <string name="panel_apps_favorites">Favorites</string>
     <string name="panel_apps_recents">Recently opened on rear</string>
+    <string name="panel_apps_main_recents">Recent on main screen</string>
+    <string name="panel_apps_main_recent_hint">Continue on the rear screen</string>
     <string name="panel_apps_all">All apps · hold to pin</string>
     <string name="panel_apps_pin_hint">Hold to pin</string>
     <string name="panel_apps_unpin_hint">Hold to unpin</string>
@@ -601,4 +605,47 @@
     <string name="notice_type_update">Update</string>
     <string name="notice_type_security">Security</string>
     <string name="update_force_hint">This update is required. Install it to keep using the app.</string>
+    <string name="scene_title">Scenes</string>
+    <string name="scene_summary">Switch rear-screen settings by time, charging, headphones and music</string>
+    <string name="scene_intro">While a scene\'s conditions are met, its settings temporarily replace yours and are restored afterwards. If several scenes match, the one higher in the list wins.</string>
+    <string name="scene_list_section">Scenes</string>
+    <string name="scene_add">Add scene</string>
+    <string name="scene_limit">Up to %d scenes</string>
+    <string name="scene_edit_title">Edit scene</string>
+    <string name="scene_enabled">Enable this scene</string>
+    <string name="scene_incomplete">Set at least one condition and one action for the scene to take effect</string>
+    <string name="scene_conditions">Conditions (all must match)</string>
+    <string name="scene_actions">Actions</string>
+    <string name="scene_condition_time">Time range</string>
+    <string name="scene_condition_time_start">Start time</string>
+    <string name="scene_condition_time_end">End time</string>
+    <string name="scene_condition_time_dialog_summary">A range that starts later than it ends continues past midnight; equal times mean all day</string>
+    <string name="scene_condition_charging">Charging</string>
+    <string name="scene_condition_audio">Headphones or Bluetooth audio connected</string>
+    <string name="scene_condition_music">Music playing</string>
+    <string name="scene_action_keep">No change</string>
+    <string name="scene_action_on">On</string>
+    <string name="scene_action_off">Off</string>
+    <string name="scene_action_wallpaper">Rear wallpaper</string>
+    <string name="scene_action_wallpaper_item">Wallpaper %d</string>
+    <string name="scene_action_wallpaper_missing">Selected wallpaper (not in the current list)</string>
+    <string name="scene_action_wallpaper_current">Wallpaper %d is in use now; the order matches the list shown when you long-press the rear screen</string>
+    <string name="scene_action_wallpaper_order">The order matches the list shown when you long-press the rear screen</string>
+    <string name="scene_action_wallpaper_unknown">Open the rear screen home once to choose</string>
+    <string name="scene_action_battery_ring">Rear-screen battery ring</string>
+    <string name="scene_move_up">Move up</string>
+    <string name="scene_move_down">Move down</string>
+    <string name="scene_delete">Delete scene</string>
+    <string name="scene_delete_confirm">Delete this scene?</string>
+    <string name="scene_untitled">No conditions</string>
+    <string name="scene_no_actions">No actions</string>
+    <string name="scene_disabled">Disabled</string>
+    <string name="scene_summary_wallpaper">Wallpaper %d</string>
+    <string name="scene_summary_wallpaper_missing">Wallpaper (not in the current list)</string>
+    <string name="scene_summary_timeout">Sleep timer %s</string>
+    <string name="scene_summary_ring_on">Battery ring on</string>
+    <string name="scene_summary_ring_off">Battery ring off</string>
+    <string name="scene_summary_card_on">Music card on</string>
+    <string name="scene_summary_card_off">Music card off</string>
+    <string name="scene_summary_separator">", "</string>
 </resources>

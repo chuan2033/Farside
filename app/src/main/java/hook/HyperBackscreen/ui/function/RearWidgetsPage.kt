@@ -41,6 +41,8 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import hook.HyperBackscreen.ui.search.SearchTarget
+import hook.HyperBackscreen.ui.search.searchAnchor
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -172,7 +174,10 @@ internal fun RearWidgetSettings(onAddClick: () -> Unit) {
                 .associateBy { it.component.flattenToString() }
         }
     }
-    SectionTitle(text = stringResource(R.string.rear_widgets_title))
+    SectionTitle(
+        text = stringResource(R.string.rear_widgets_title),
+        modifier = Modifier.searchAnchor(SearchTarget.REAR_WIDGETS),
+    )
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
         if (current.isEmpty()) {
             BasicComponent(summary = stringResource(R.string.rear_widgets_empty))
