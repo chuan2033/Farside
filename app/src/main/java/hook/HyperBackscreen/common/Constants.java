@@ -134,6 +134,8 @@ public final class Constants {
     public static final String KEY_ENABLE_REAR_LYRIC = "enable_rear_lyric";
     /** 背屏实时歌词在 AOD（背屏息屏显示）时也显示；关着时息屏恢复原歌手名。 */
     public static final String KEY_REAR_LYRIC_IN_AOD = "rear_lyric_in_aod";
+    /** 背屏实时歌词来源：auto 同时订阅 SuperLyric 与词幕并自动挑选，superlyric / lyricon 只订阅一家。 */
+    public static final String KEY_REAR_LYRIC_SOURCE = "rear_lyric_source";
     /** Farside 音乐卡片：背屏自带音乐卡片的画面由模块绘制（模糊封面、流动背景、逐字歌词），卡片的创建与播放控制仍由宿主负责。 */
     public static final String KEY_REAR_MUSIC_CARD = "rear_music_card";
     public static final String PANEL_PREFERENCE_AUTHORITY = MODULE_PACKAGE + ".PanelPreferences";
@@ -158,7 +160,8 @@ public final class Constants {
     /**
      * 背屏实时歌词开关变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新值，背屏中心即时生效。
      * {@link #EXTRA_PREFERENCE_KEY} 缺省为 {@link #KEY_ENABLE_REAR_LYRIC}（注册 / 注销订阅），
-     * 也可以是 {@link #KEY_REAR_LYRIC_IN_AOD} 或 {@link #KEY_REAR_MUSIC_CARD}。
+     * 也可以是 {@link #KEY_REAR_LYRIC_IN_AOD} 或 {@link #KEY_REAR_MUSIC_CARD}；
+     * 键为 {@link #KEY_REAR_LYRIC_SOURCE} 时新值是字符串（重新选择订阅的歌词来源）。
      */
     public static final String ACTION_SYNC_REAR_LYRIC =
             MODULE_PACKAGE + ".action.SYNC_REAR_LYRIC";
@@ -234,6 +237,15 @@ public final class Constants {
     public static final String REAR_CAST_OP_DENSITY_REFRESH = "density_refresh";
     /** 模块 App 请求恢复背屏官方密度：结束会话与投放，清除背屏强制密度与恢复记录，重启背屏中心。 */
     public static final String REAR_CAST_OP_DISPLAY_RESET = "display_reset";
+    /**
+     * 背屏中心取 SuperLyric 服务 Binder：背屏中心在 SuperLyric 创建服务之前启动时，进程里没有这两个服务，
+     * 由 system_server 把别的进程绑定时拿到的 Binder 放进结果 extras 转交。只接受背屏中心。
+     */
+    public static final String REAR_CAST_OP_SUPERLYRIC_BINDER = "superlyric_binder";
+    public static final String EXTRA_SUPERLYRIC_V4_BINDER = "superlyric_v4_binder";
+    public static final String EXTRA_SUPERLYRIC_LEGACY_BINDER = "superlyric_legacy_binder";
+    /** AMS 给新进程准备服务缓存表的方法（AOSP 方法名），SuperLyric 在这里把服务放进表里。 */
+    public static final String SYSTEM_COMMON_SERVICES_METHOD = "getCommonServicesLocked";
     /** 面板与 system_server 之间的协议版本；不一致时按坏请求拒绝。 */
     public static final int REAR_DESKTOP_PROTOCOL_VERSION = 1;
     public static final String EXTRA_REAR_DESKTOP_PROTOCOL = "rear_desktop_protocol";
@@ -261,6 +273,8 @@ public final class Constants {
     public static final int REAR_CAST_RESULT_NO_SESSION = 16;
     /** 另一个会话正在启动或结束。 */
     public static final int REAR_CAST_RESULT_BUSY = 17;
+    /** 请求的资源还没有（例如 system_server 还没见到 SuperLyric 服务）。 */
+    public static final int REAR_CAST_RESULT_UNAVAILABLE = 18;
     /** 背屏桌面会话期间的背屏密度：0 = 不调整，其余为 dpi，见 RearDesktopPolicy。经 PrefsBridge 同步到远程偏好。 */
     public static final String KEY_REAR_DESKTOP_DENSITY = "rear_desktop_density";
     /** 「投到背屏」的应用是否也按 {@link #KEY_REAR_DESKTOP_DENSITY} 调整背屏密度，拉回主屏或离开背屏后恢复。 */

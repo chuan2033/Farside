@@ -15,6 +15,8 @@ import hook.HyperBackscreen.bridge.DiagnosticLogStore
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.common.NativeRearFeatures
+import hook.HyperBackscreen.common.RuntimeStateLog
+import hook.HyperBackscreen.lyric.LyriconAvailability
 import hook.HyperBackscreen.lyric.SuperLyricAvailability
 import hook.HyperBackscreen.ui.util.LauncherIconController
 import hook.HyperBackscreen.ui.util.RearDisplayCompatibility
@@ -40,11 +42,12 @@ internal data class LogExportResult(
 )
 
 internal object FeedbackLogExporter {
-    const val TOTAL_STEPS = 12
+    const val TOTAL_STEPS = 13
     private const val COMMAND_TIMEOUT_SECONDS = 20L
-    private const val FEEDBACK_SCHEMA_VERSION = 8
+    private const val FEEDBACK_SCHEMA_VERSION = 9
     private const val MAX_AI_INDEX_BYTES = 2 * 1024 * 1024
     private const val MAX_LSPOSED_OUTPUT_BYTES = 256 * 1024
+    private const val MAX_RUNTIME_STATE_OUTPUT_BYTES = 512 * 1024
     private const val MAX_LOGCAT_OUTPUT_BYTES = 1024 * 1024
     private const val MAX_HOST_LOG_OUTPUT_BYTES = 1024 * 1024
     private const val MAX_STATE_OUTPUT_BYTES = 1024 * 1024
@@ -108,6 +111,7 @@ internal object FeedbackLogExporter {
             val databaseSnapshot = collectDatabaseSnapshot(databaseDirectory).also { onProgress(9, TOTAL_STEPS) }
             val aiRuntime = collectAiIndex("rearScreenAiApp_Theme/runtimeAiApp.json").also { onProgress(10, TOTAL_STEPS) }
             val aiAppInfo = collectAiIndex("subscreencenter/config/appInfo.json").also { onProgress(11, TOTAL_STEPS) }
+            val runtimeStateLog = collectRuntimeStateLog().also { onProgress(12, TOTAL_STEPS) }
 
             try {
                 ZipOutputStream(FileOutputStream(partialOutput)).use { zip ->
@@ -120,6 +124,7 @@ internal object FeedbackLogExporter {
                     zip.addText("ai-app-index/appInfo.txt", aiAppInfo)
                     zip.addText("ai-app-index/comparison.txt", AiAppIndexReport.build(aiRuntime, aiAppInfo))
                     zip.addText("hook-status.txt", buildHookStatus(lsposedLog))
+                    zip.addText("runtime-state.txt", RuntimeStateLog.buildReport(runtimeStateLog, lsposedLog, logcat))
                     zip.addText("system-diagnostics.txt", systemDiagnostics)
                     zip.addText("rear-screen-state.txt", rearScreenState)
                     zip.addText("rear-screen-files.txt", rearScreenFiles)
@@ -165,7 +170,7 @@ internal object FeedbackLogExporter {
         appendLine("feedback_schema=$FEEDBACK_SCHEMA_VERSION")
         appendLine("capture_time=${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())}")
         appendLine("capture_hint=Generate this archive immediately after reproducing the issue, before reapplying the wallpaper or restarting related apps.")
-        appendLine("privacy_hint=This archive contains local/remote/pending preferences, app lists, appearance settings, AI app indexes, resource paths, editConfig text, file metadata, diagnostic events, filtered system logs, and the Theme Manager rear-screen database. User wallpaper image/video bytes are not copied.")
+        appendLine("privacy_hint=This archive contains local/remote/pending preferences, app lists, appearance settings, AI app indexes, resource paths, editConfig text, file metadata, diagnostic events, feature runtime states (including the package and title of the song playing on the rear screen), filtered system logs, and the Theme Manager rear-screen database. User wallpaper image/video bytes are not copied.")
         appendLine("missing_data_hint=Each root-backed report records collection errors when root access is unavailable.")
     }
 
@@ -297,12 +302,14 @@ internal object FeedbackLogExporter {
         appendLine("rear_video_keep_audio=${PrefsBridge.readRearVideoKeepAudioForUi(context)}")
         appendLine("enable_rear_lyric=${PrefsBridge.readEnableRearLyricForUi(context)}")
         appendLine("rear_lyric_in_aod=${PrefsBridge.readRearLyricInAodForUi(context)}")
+        appendLine("rear_lyric_source=${PrefsBridge.readRearLyricSourceForUi(context)}")
         appendLine("rear_music_card=${PrefsBridge.readRearMusicCardForUi(context)}")
         appendLine("rear_desktop_density=${PrefsBridge.readRearDesktopDensityForUi(context)}")
         appendLine("rear_cast_density=${PrefsBridge.readRearCastDensityForUi(context)}")
         appendLine("rear_avoid_camera=${PrefsBridge.readRearAvoidCameraForUi(context)}")
         appendLine("super_lyric_status=${SuperLyricAvailability.detect(context).name}")
         appendLine("super_lyric_server_api=${SuperLyricAvailability.serverApiVersion()}")
+        appendLine("lyricon_status=${runCatching { LyriconAvailability.detect(context).name }.getOrElse { "error:${it.javaClass.simpleName}" }}")
         appendLine("floating_nav_bar=${PrefsBridge.readFloatingNavBar(context)}")
         appendLine("liquid_glass=${PrefsBridge.readLiquidGlass(context)}")
         appendLine("bottom_bar_style=${PrefsBridge.readBottomBarStyle(context)}")
@@ -384,11 +391,22 @@ internal object FeedbackLogExporter {
         MAX_LSPOSED_OUTPUT_BYTES,
     )
 
+    /**
+     * LSPosed 模块日志里本模块的运行状态行。`farside-lsposed.log` 只保留最近 256 KiB，状态行可能已经被挤掉，
+     * 这里单独按标记筛一遍，状态表能追溯到更早的值。
+     */
+    private fun collectRuntimeStateLog(): String = runRootCommand(
+        "files=\$(ls -tr /data/adb/lspd/log/modules_*.log 2>/dev/null | tail -n 5); " +
+            "for f in \$files; do grep -E 'hook\\.HyperBackscreen,' \"\$f\" | grep -F '${RuntimeStateLog.MARKER}'; done " +
+            "| tail -c $MAX_RUNTIME_STATE_OUTPUT_BYTES",
+        MAX_RUNTIME_STATE_OUTPUT_BYTES,
+    )
+
     private fun collectLogcat(): String = runRootCommand(
         // 全量 logcat 在日志较多的设备上可能超过采集超时；限制为各缓冲区最近 20000 行。
         // MiBackscreen 匹配升级前写下的日志，包括旧版附加模块的 MiBackscreenKsu tag。
         "logcat -b all -d -v threadtime -t 20000 2>/dev/null " +
-            "| grep -Eai 'Farside|MiBackscreen|subscreencenter|SubScreen|MainPanel|PersistenceManager|RearScreen|rear_screen|theme_rear_widget|theme_magic|MAML|\\.mrc|AndroidRuntime|personalassistant|Personal assistant|BackScreenStore|appcard|AI_GENERATED_APP|rearScreenAiApp|AIWallpaper|AI wallpaper|AI合照|合照|保护壳|phonecase|DIY|diy|native/page/v3|request_flag|Theme request diagnostic|Peeko|Lumi|自定义形象|mibackscreen_18_personalization' " +
+            "| grep -Eai 'Farside|MiBackscreen|subscreencenter|SubScreen|MainPanel|PersistenceManager|RearScreen|rear_screen|theme_rear_widget|theme_magic|MAML|\\.mrc|AndroidRuntime|personalassistant|Personal assistant|BackScreenStore|appcard|AI_GENERATED_APP|rearScreenAiApp|AIWallpaper|AI wallpaper|AI合照|合照|保护壳|phonecase|DIY|diy|native/page/v3|request_flag|Theme request diagnostic|Peeko|Lumi|自定义形象|mibackscreen_18_personalization|SuperLyric|Lyric|SubscriberLink|CentralReceiver|RegistrationDispatcher|PlayerEventDispatcher' " +
             "| tail -c $MAX_LOGCAT_OUTPUT_BYTES",
         MAX_LOGCAT_OUTPUT_BYTES,
     )

@@ -27,6 +27,8 @@ internal class RearLyricSource(
     private val onLine: (LyricLineUpdate) -> Unit,
     private val onStop: (LyricSession) -> Unit,
     private val log: (String) -> Unit,
+    /** 订阅状态变化（写进运行状态日志）：unavailable、register_failed、registered、unregistered、service_died。 */
+    private val onState: (String) -> Unit = {},
 ) {
     private interface Backend {
         /** 注册成功返回 true。 */
@@ -70,15 +72,19 @@ internal class RearLyricSource(
             }
             SuperLyricBackend.NONE -> {
                 backendType = SuperLyricBackend.NONE
+                onState("unavailable (no SuperLyric service in this process)")
                 return false
             }
         }
+        var failure = "rejected by server"
         val ok = runCatching { created.register() }.getOrElse {
             log("SuperLyric register failed: ${it.javaClass.simpleName}: ${it.message}")
+            failure = it.javaClass.simpleName
             false
         }
         if (!ok) {
             runCatching { created.unregister() }
+            onState("register_failed via $type: $failure")
             return false
         }
         synchronized(lock) {
@@ -87,6 +93,7 @@ internal class RearLyricSource(
         }
         watchDeath(created)
         log("SuperLyric receiver registered via $type${created.describe()}")
+        onState("registered via $type${created.describe()}")
         runCatching { created.pullLatest(afterRegister = true) }
         return true
     }
@@ -106,6 +113,7 @@ internal class RearLyricSource(
         unwatchDeath(current)
         runCatching { current.unregister() }
         log("SuperLyric receiver unregistered")
+        onState("unregistered")
     }
 
     /** SuperLyric 更新或 system_server 重启后旧 Binder 会死：丢掉后端，等下次 start() 重新探测。 */
@@ -124,7 +132,10 @@ internal class RearLyricSource(
             // 远端已死，库里的 RemoteException 会被吞掉；3.x 后端检查 isBinderAlive 后跳过。
             runCatching { target.unregister() }
             log("SuperLyric service died")
-            if (mine) onStop(LyricSession(null, null))
+            if (mine) {
+                onState("service_died")
+                onStop(LyricSession(null, null))
+            }
         }
         if (runCatching { binder.linkToDeath(recipient, 0) }.isSuccess) {
             synchronized(lock) { deathRecipient = recipient }

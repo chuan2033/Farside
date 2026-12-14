@@ -159,6 +159,8 @@ internal data class LyricLineUpdate(
     val anchor: ProgressAnchor? = null,
     /** 带逐字时间、翻译、音译的完整歌词（拿到过全量歌词才有），Farside 音乐卡片用。 */
     val document: LyricDocument? = null,
+    /** 来自哪个来源，由 RearLyricHost 收到时填上，写进运行状态日志。 */
+    val source: LyricSourceKind? = null,
 )
 
 /** 宿主 updateAlbum 的三个参数。 */
@@ -177,6 +179,54 @@ internal data class LyricCardState(
     /** 「息屏时也显示歌词」：AOD 下不看卡片可见性 / 背屏桌面前台（AOD 时卡片根是暂停的）。 */
     val showInAod: Boolean = false,
 )
+
+/** 背屏歌词的来源。订阅哪几个由 [LyricSourceMode] 决定，订阅了两个时按卡片正在播放的 App 挑一份用（见 [RearLyricPolicy.pickLine]）。 */
+internal enum class LyricSourceKind(val stateName: String) {
+    SUPER_LYRIC("superlyric"),
+    LYRICON("lyricon"),
+}
+
+/**
+ * 歌词来源选项，[prefValue] 存进偏好。AUTO 两家都订阅，由 [RearLyricPolicy.pickLine] 按卡片 App 和内容完整程度挑选；
+ * 另外两项只订阅一家。
+ */
+internal enum class LyricSourceMode(val prefValue: String) {
+    AUTO("auto"),
+    SUPER_LYRIC("superlyric"),
+    LYRICON("lyricon");
+
+    fun allows(kind: LyricSourceKind): Boolean = when (this) {
+        AUTO -> true
+        SUPER_LYRIC -> kind == LyricSourceKind.SUPER_LYRIC
+        LYRICON -> kind == LyricSourceKind.LYRICON
+    }
+
+    companion object {
+        /** 未知值（手改的备份、旧版本没写过）按 AUTO 处理。 */
+        @JvmStatic
+        fun fromPref(value: String?): LyricSourceMode = entries.firstOrNull { it.prefValue == value } ?: AUTO
+    }
+}
+
+/** 歌词显不显示的判定结果，按检查顺序排列；[stateName] 写进运行状态日志。 */
+internal enum class LyricVerdict(val stateName: String) {
+    SHOWING("showing"),
+    /** 歌词开关关着。 */
+    DISABLED("disabled"),
+    /** 还没收到 SuperLyric 的歌词（没装、没订阅上，或播放器没推送）。 */
+    NO_LYRIC("no_lyric"),
+    /** 收到了歌词，但当前这句是空的。 */
+    EMPTY_LINE("empty_line"),
+    /** 歌词来自别的 App，或者没带发布方、歌名也和卡片对不上。 */
+    OTHER_SOURCE("other_source"),
+    /** 完整歌词属于另一首歌（上一首残留），也没有逐句文本可用。 */
+    OTHER_SONG("other_song"),
+    NOT_PLAYING("not_playing"),
+    /** 息屏中，「息屏时也显示歌词」没开。 */
+    AOD_OFF("aod_off"),
+    CARD_HIDDEN("card_hidden"),
+    LAUNCHER_BACKGROUND("launcher_background"),
+}
 
 internal object RearLyricPolicy {
     /** 按播放进度取句时提前量：进度来自 MediaSession 外推，略早一点切句，避免逐句推送先到后又被时间轴拉回上一句。 */
@@ -229,14 +279,65 @@ internal object RearLyricPolicy {
      * 全部条件同时成立才显示：开关开着、有歌词行、歌词来源与卡片当前播放的是同一个 App
      * （防止 A 的歌词出现在 B 的卡片上）、正在播放、卡片可见、背屏桌面在前台、不在息屏。
      */
-    fun lyricToShow(line: LyricLineUpdate?, card: LyricCardState): String? {
-        if (!card.enabled || line == null) return null
-        val text = normalize(line.text) ?: return null
-        if (!belongsToCard(line, card.cardPackage, card.cardTitle)) return null
-        if (!card.cardPlaying || line.paused) return null
-        if (card.inAod) return if (card.showInAod) text else null
-        if (!card.cardVisible || !card.launcherResumed) return null
-        return text
+    fun lyricToShow(line: LyricLineUpdate?, card: LyricCardState): String? =
+        if (verdict(line, card) == LyricVerdict.SHOWING) normalize(line?.text) else null
+
+    /** [lyricToShow] 的判定结果；不显示时给出第一个不满足的条件，写进运行状态日志。 */
+    fun verdict(line: LyricLineUpdate?, card: LyricCardState): LyricVerdict = when {
+        !card.enabled -> LyricVerdict.DISABLED
+        line == null -> LyricVerdict.NO_LYRIC
+        normalize(line.text) == null -> LyricVerdict.EMPTY_LINE
+        !belongsToCard(line, card.cardPackage, card.cardTitle) -> LyricVerdict.OTHER_SOURCE
+        !card.cardPlaying || line.paused -> LyricVerdict.NOT_PLAYING
+        card.inAod -> if (card.showInAod) LyricVerdict.SHOWING else LyricVerdict.AOD_OFF
+        !card.cardVisible -> LyricVerdict.CARD_HIDDEN
+        !card.launcherResumed -> LyricVerdict.LAUNCHER_BACKGROUND
+        else -> LyricVerdict.SHOWING
+    }
+
+    /**
+     * Farside 音乐卡片能不能用这份歌词：开关、有没有歌词、是不是卡片正在播的 App 的。
+     * 播放、可见、息屏这些由卡片自己处理，这里不看。
+     */
+    fun musicCardVerdict(enabled: Boolean, line: LyricLineUpdate?, cardPackage: String?, cardTitle: String?): LyricVerdict =
+        when {
+            !enabled -> LyricVerdict.DISABLED
+            line == null -> LyricVerdict.NO_LYRIC
+            !belongsToCard(line, cardPackage, cardTitle) -> LyricVerdict.OTHER_SOURCE
+            line.document == null && normalize(line.text) == null -> LyricVerdict.EMPTY_LINE
+            line.document != null && !documentFitsTitle(line.document, cardTitle) && normalize(line.text) == null ->
+                LyricVerdict.OTHER_SONG
+            else -> LyricVerdict.SHOWING
+        }
+
+    /**
+     * 完整歌词是不是卡片正在播的这首：两边歌名都已知且不同、卡片歌名也不是其中一句（车载歌词）时不是。
+     */
+    fun documentFitsTitle(document: LyricDocument, cardTitle: String?): Boolean {
+        if (document.lines.isEmpty()) return false
+        val mine = document.title
+        val theirs = cardTitle?.trim()?.takeIf { it.isNotEmpty() }
+        return mine == null || theirs == null || mine == theirs || document.containsLine(theirs)
+    }
+
+    /**
+     * 从各来源最近一次的歌词里挑出给这张卡片用的那份。[candidates] 按收到的先后排列，最近的在前。
+     *
+     * 属于卡片正在播放的 App 的优先，其中按内容取最完整的（有逐字时间的整首歌词 > 整首歌词 > 时间轴 > 单行），
+     * 一样完整时取最近收到的。都不属于这张卡片时返回最近收到的那份，判定结果会是 [LyricVerdict.OTHER_SOURCE]。
+     */
+    fun pickLine(candidates: List<LyricLineUpdate>, cardPackage: String?, cardTitle: String?): LyricLineUpdate? {
+        val mine = candidates.filter { belongsToCard(it, cardPackage, cardTitle) }
+        if (mine.isEmpty()) return candidates.firstOrNull()
+        // maxWithOrNull 在一样大时保留先出现的，也就是最近收到的。
+        return mine.maxWithOrNull(compareBy(::richness))
+    }
+
+    private fun richness(line: LyricLineUpdate): Int = when {
+        line.document?.hasWordTiming == true -> 3
+        line.document != null -> 2
+        line.timeline != null -> 1
+        else -> 0
     }
 
     /**
@@ -255,6 +356,16 @@ internal object RearLyricPolicy {
         val shown = title?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         if (line == null) return false
         return line.timeline?.containsLine(shown) == true || normalize(line.text) == shown
+    }
+
+    /**
+     * 写进运行状态日志的歌名：车载歌词模式下歌名是当前这句歌词，每换一句都会变，记成 `(lyric line)`；
+     * 没有歌名记成 `none`。
+     */
+    fun titleForState(title: String?, line: LyricLineUpdate?): String = when {
+        title.isNullOrBlank() -> "none"
+        isLyricTitle(title, line) -> "(lyric line)"
+        else -> title.trim()
     }
 
     /**

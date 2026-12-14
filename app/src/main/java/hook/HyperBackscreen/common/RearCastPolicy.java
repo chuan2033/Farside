@@ -61,7 +61,9 @@ public final class RearCastPolicy {
         /** 密度档位同步后刷新会话密度，只接受模块 App。 */
         DENSITY_REFRESH,
         /** 恢复背屏官方密度，只接受模块 App。 */
-        DISPLAY_RESET;
+        DISPLAY_RESET,
+        /** 转交 SuperLyric 服务 Binder，只接受背屏中心；锁屏时也要能取，不要求用户已解锁。 */
+        SUPERLYRIC_BINDER;
 
         /** 背屏桌面会话相关的操作（交给 RearDesktopHost）。 */
         public boolean isDesktopOp() {
@@ -116,6 +118,8 @@ public final class RearCastPolicy {
                     return DENSITY_REFRESH;
                 case Constants.REAR_CAST_OP_DISPLAY_RESET:
                     return DISPLAY_RESET;
+                case Constants.REAR_CAST_OP_SUPERLYRIC_BINDER:
+                    return SUPERLYRIC_BINDER;
                 default:
                     return null;
             }
@@ -148,6 +152,8 @@ public final class RearCastPolicy {
         NO_SESSION,
         /** 另一个会话正在启动或结束。 */
         BUSY,
+        /** 请求的资源还没有。 */
+        UNAVAILABLE,
         /** 没有接收器处理：system_server 里的 Hook 没生效（未勾作用域 / 未重启）。 */
         NOT_ACTIVE,
         TIMEOUT,
@@ -203,6 +209,8 @@ public final class RearCastPolicy {
                 return Outcome.NO_SESSION;
             case Constants.REAR_CAST_RESULT_BUSY:
                 return Outcome.BUSY;
+            case Constants.REAR_CAST_RESULT_UNAVAILABLE:
+                return Outcome.UNAVAILABLE;
             case Constants.REAR_CAST_RESULT_NOT_HANDLED:
                 return Outcome.NOT_ACTIVE;
             case Constants.REAR_CAST_RESULT_TIMEOUT:
@@ -220,10 +228,10 @@ public final class RearCastPolicy {
 
     /**
      * 操作级来源：常规投放沿用通道规则；面板会话的启动、查询和控制只接受背屏中心；
-     * 密度刷新与恢复官方密度只接受模块 App。
+     * 密度刷新与恢复官方密度只接受模块 App；SuperLyric Binder 只接受背屏中心。
      */
     public static boolean isAllowedSenderFor(@NonNull Op op, @Nullable String packageName) {
-        if (op.isPanelOp()) return Constants.TARGET_PACKAGE.equals(packageName);
+        if (op.isPanelOp() || op == Op.SUPERLYRIC_BINDER) return Constants.TARGET_PACKAGE.equals(packageName);
         if (op.isModuleOp()) return Constants.MODULE_PACKAGE.equals(packageName);
         return isAllowedSender(packageName);
     }
@@ -242,6 +250,14 @@ public final class RearCastPolicy {
         if (senderUid < 0 || packageUidInSenderUser < 0) return false;
         if (senderUid != packageUidInSenderUser) return false;
         return userIdOf(senderUid) == currentUserId && senderUserUnlocked;
+    }
+
+    /**
+     * 不涉及用户数据的操作（{@link Op#SUPERLYRIC_BINDER}）只核对 uid：开机后锁屏期间背屏中心就要取 Binder，
+     * 用户还没解锁。SuperLyric 每次调用仍按调用方 uid 自己鉴权。
+     */
+    public static boolean isSenderUidAccepted(int senderUid, int packageUidInSenderUser) {
+        return senderUid >= 0 && packageUidInSenderUser >= 0 && senderUid == packageUidInSenderUser;
     }
 
     /** 这些包的任务永远不移动、不从面板启动：主屏桌面、系统界面、背屏中心与模块自己。 */

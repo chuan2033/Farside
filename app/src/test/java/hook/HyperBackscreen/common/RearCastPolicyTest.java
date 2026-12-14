@@ -426,6 +426,26 @@ public class RearCastPolicyTest {
     }
 
     @Test
+    public void superLyricBinderOnlyForRearScreenCenter() {
+        assertSame(Op.SUPERLYRIC_BINDER, Op.fromExtra(Constants.REAR_CAST_OP_SUPERLYRIC_BINDER));
+        assertFalse(Op.SUPERLYRIC_BINDER.isDesktopOp());
+        assertTrue(RearCastPolicy.isAllowedSenderFor(Op.SUPERLYRIC_BINDER, Constants.TARGET_PACKAGE));
+        assertFalse(RearCastPolicy.isAllowedSenderFor(Op.SUPERLYRIC_BINDER, Constants.MODULE_PACKAGE));
+        assertFalse(RearCastPolicy.isAllowedSenderFor(Op.SUPERLYRIC_BINDER, null));
+        assertSame(Outcome.UNAVAILABLE, RearCastPolicy.outcomeOf(Constants.REAR_CAST_RESULT_UNAVAILABLE));
+    }
+
+    @Test
+    public void uidOnlyCheckIgnoresUserState() {
+        assertTrue(RearCastPolicy.isSenderUidAccepted(10212, 10212));
+        assertFalse(RearCastPolicy.isSenderUidAccepted(10212, 10213));
+        assertFalse(RearCastPolicy.isSenderUidAccepted(-1, -1));
+        assertFalse(RearCastPolicy.isSenderUidAccepted(10212, -1));
+        // 同一个 uid，用户未解锁时完整核对会拒绝，只核对 uid 时放行。
+        assertFalse(RearCastPolicy.isSenderIdentityAccepted(10212, 10212, 0, false));
+    }
+
+    @Test
     public void containsTaskFindsMovedTask() {
         List<TaskEntry> rear = Arrays.asList(
                 task(41, "com.example.app", STANDARD, FULLSCREEN, true),

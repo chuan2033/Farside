@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.util.AppLanguage
 import hook.HyperBackscreen.common.Constants
+import hook.HyperBackscreen.lyric.LyricSourceMode
 import hook.HyperBackscreen.ui.about.AboutPage
 import hook.HyperBackscreen.ui.about.AppUpdatePage
 import hook.HyperBackscreen.ui.about.DonatePage
@@ -330,6 +331,7 @@ internal fun HomeScreen(
     onBatteryLayoutChange: (BatteryRingLayout) -> Unit,
     rearMedia: RearMediaSwitches,
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
+    onRearLyricSourceChange: (LyricSourceMode) -> Unit,
 ) {
     val doubleTapSleepFilterActive = remember(doubleTapSleepDisabledPackages) {
         PackageListCodec.parse(doubleTapSleepDisabledPackages).isNotEmpty()
@@ -536,6 +538,7 @@ internal fun HomeScreen(
                         musicWidgetWhitelistPackages = musicWidgetWhitelistPackages,
                         rearMedia = rearMedia,
                         onRearMediaChange = onRearMediaChange,
+                        onRearLyricSourceChange = onRearLyricSourceChange,
                         onWhitelistClick = { openDetail(page, HomeRoute.MusicWhitelistAppPicker) },
                         onBack = { navigateBackFrom(page) }
                     )

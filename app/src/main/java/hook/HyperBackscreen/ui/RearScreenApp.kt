@@ -66,6 +66,7 @@ import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.bridge.ModulePreferencesSnapshot
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.common.PackageListCodec
+import hook.HyperBackscreen.lyric.LyricSourceMode
 import hook.HyperBackscreen.ui.aegis.AegisNotice
 import hook.HyperBackscreen.ui.aegis.NoticeCenter
 import hook.HyperBackscreen.ui.aegis.NoticeLaunchDialog
@@ -437,6 +438,9 @@ internal fun RearScreenApp() {
         }
         if (after.rearLyricInAod != before.rearLyricInAod) {
             sendRearLyricSync(context, Constants.KEY_REAR_LYRIC_IN_AOD, after.rearLyricInAod)
+        }
+        if (after.rearLyricSource != before.rearLyricSource) {
+            sendRearLyricSourceSync(context, LyricSourceMode.fromPref(after.rearLyricSource))
         }
         if (after.rearMusicCard != before.rearMusicCard) {
             sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD, after.rearMusicCard)
@@ -919,6 +923,23 @@ internal fun RearScreenApp() {
                         }
                     }
                 }
+            },
+            onRearLyricSourceChange = { mode ->
+                if (!savingRearLyric) {
+                    savingRearLyric = true
+                    rearMedia = rearMedia.copy(rearLyricSource = mode)
+                    scope.launch {
+                        try {
+                            val saved = withContext(Dispatchers.IO) {
+                                PrefsBridge.writeRearLyricSourceFromUi(context, mode.prefValue)
+                            }
+                            if (saved) sendRearLyricSourceSync(context, mode)
+                            else feedback.show(savedPending)
+                        } finally {
+                            savingRearLyric = false
+                        }
+                    }
+                }
             }
         )
         }
@@ -1053,12 +1074,23 @@ private fun sendRearLyricSync(context: Context, key: String, enabled: Boolean) {
     )
 }
 
+/** 通知背屏中心歌词来源已变，背屏中心按新选项重新订阅。 */
+private fun sendRearLyricSourceSync(context: Context, mode: LyricSourceMode) {
+    context.sendBroadcast(
+        Intent(Constants.ACTION_SYNC_REAR_LYRIC)
+            .setPackage(Constants.TARGET_PACKAGE)
+            .putExtra(Constants.EXTRA_PREFERENCE_KEY, Constants.KEY_REAR_LYRIC_SOURCE)
+            .putExtra(Constants.EXTRA_PREFERENCE_VALUE, mode.prefValue)
+    )
+}
+
 private fun rearMediaOf(values: ModulePreferencesSnapshot) = RearMediaSwitches(
     videoResume = values.rearVideoResume,
     videoUnlockLimits = values.rearVideoUnlockLimits,
     videoKeepAudio = values.rearVideoKeepAudio,
     rearLyric = values.enableRearLyric,
     rearLyricInAod = values.rearLyricInAod,
+    rearLyricSource = LyricSourceMode.fromPref(values.rearLyricSource),
     rearMusicCard = values.rearMusicCard,
 )
 

@@ -261,9 +261,19 @@ public class ModuleMain extends XposedModule {
         return hookMethodIfPresent(findDeclaredMethod(targetClass, methodName, parameterTypes), label, callback);
     }
 
+    public boolean hookMethodIfPresent(
+            @Nullable Method method,
+            @NonNull String label,
+            @NonNull HookCallback callback
+    ) {
+        return hookMethodIfPresent(method, label, PRIORITY_DEFAULT, callback);
+    }
+
+    /** [priority] 越大越先执行：在拦截链的外层，proceed 拿到的是其它模块改过的返回值。 */
     public synchronized boolean hookMethodIfPresent(
             @Nullable Method method,
             @NonNull String label,
+            int priority,
             @NonNull HookCallback callback
     ) {
         if (method == null) {
@@ -273,6 +283,7 @@ public class ModuleMain extends XposedModule {
         if (installedMethods.contains(method)) return true;
         try {
             hook(method)
+                    .setPriority(priority)
                     .setExceptionMode(ExceptionMode.PROTECTIVE)
                     .intercept(callback::onHook);
             installedMethods.add(method);

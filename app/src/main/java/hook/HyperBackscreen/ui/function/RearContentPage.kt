@@ -3,6 +3,7 @@ package hook.HyperBackscreen.ui.function
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import hook.HyperBackscreen.R
+import hook.HyperBackscreen.lyric.LyricSourceMode
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -15,6 +16,7 @@ internal fun RearContentPage(
     musicWidgetWhitelistPackages: String,
     rearMedia: RearMediaSwitches,
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
+    onRearLyricSourceChange: (LyricSourceMode) -> Unit,
     onWhitelistClick: () -> Unit,
     disableRearScreenCover: Boolean,
     onDisableRearScreenCoverChange: (Boolean) -> Unit,
@@ -50,7 +52,13 @@ internal fun RearContentPage(
                 )
             }
         }
-        rearMusicSettings(musicWidgetWhitelistPackages, rearMedia, onRearMediaChange, onWhitelistClick)
+        rearMusicSettings(
+            musicWidgetWhitelistPackages,
+            rearMedia,
+            onRearMediaChange,
+            onRearLyricSourceChange,
+            onWhitelistClick,
+        )
         item(key = "notifications") { RearLiveUpdateSettings() }
         item(key = "widgets") { RearWidgetSettings(onAddWidget) }
     }

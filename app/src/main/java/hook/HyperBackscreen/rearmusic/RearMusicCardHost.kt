@@ -13,7 +13,9 @@ import android.widget.FrameLayout
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.BackgroundTasks
 import hook.HyperBackscreen.common.Constants
+import hook.HyperBackscreen.common.RuntimeStateReporter
 import hook.HyperBackscreen.lyric.LyricLineUpdate
+import hook.HyperBackscreen.lyric.LyricVerdict
 import hook.HyperBackscreen.lyric.ProgressAnchor
 import hook.HyperBackscreen.lyric.RearLyricPolicy
 import io.github.libxposed.api.XposedModule
@@ -58,7 +60,8 @@ internal object RearMusicCardHost {
     private var module: XposedModule? = null
     private var reflection: Reflection? = null
     private var reflectionFailed = false
-    private var latestLyric: LyricLineUpdate? = null
+    /** 各歌词来源最近一次的歌词，最近收到的在前；按卡片正在播放的 App 挑一份（[RearLyricPolicy.pickLine]）。 */
+    private var lyricCandidates: List<LyricLineUpdate> = emptyList()
     private var lyricEnabled = false
     private var lyricInAod = false
     private var launcherResumed = false
@@ -77,7 +80,9 @@ internal object RearMusicCardHost {
             val candidate = Candidate(WeakReference(group), WeakReference(root), WeakReference(element))
             candidates[group]?.let { detach(it) }
             candidates[group] = candidate
-            if (isEnabled()) attach(candidate)
+            val enabled = isEnabled()
+            report("music_card.enabled", enabled.toString())
+            if (enabled) attach(candidate)
             updateAccent(element)
         }
     }
@@ -169,10 +174,10 @@ internal object RearMusicCardHost {
         }
     }
 
-    /** 歌词开关、息屏歌词开关或最新歌词变化（由 RearLyricHost 转发）。 */
-    fun onLyricState(latest: LyricLineUpdate?, enabled: Boolean, showInAod: Boolean) {
+    /** 歌词开关、息屏歌词开关或各来源最近的歌词变化（由 RearLyricHost 转发，最近收到的在前）。 */
+    fun onLyricState(lines: List<LyricLineUpdate>, enabled: Boolean, showInAod: Boolean) {
         runOnMain {
-            latestLyric = latest
+            lyricCandidates = lines
             lyricEnabled = enabled
             val aodChanged = lyricInAod != showInAod
             lyricInAod = showInAod
@@ -187,6 +192,7 @@ internal object RearMusicCardHost {
     /** 开关变化（同步广播）。 */
     fun setEnabled(enabled: Boolean) {
         PrefsBridge.setRemoteBooleanOverride(Constants.KEY_REAR_MUSIC_CARD, enabled)
+        report("music_card.enabled", enabled.toString())
         runOnMain {
             // 用户重新打开开关：允许再试一次。
             if (enabled) suspended = false
@@ -205,6 +211,7 @@ internal object RearMusicCardHost {
      */
     private fun onCardFailed(card: RearMusicCardView, error: Throwable) {
         log(Log.WARN, "Rear music card failed, falling back to the stock card: $error")
+        report("music_card.attach", "suspended after draw failure: ${error.javaClass.simpleName}")
         suspended = true
         candidates.values.filter { it.card === card }.forEach(::detach)
     }
@@ -236,8 +243,10 @@ internal object RearMusicCardHost {
             pushTrack(candidate)
             pushLyrics(candidate, card)
             log(Log.INFO, "Rear music card attached")
+            report("music_card.attach", "attached")
         } catch (error: Throwable) {
             log(Log.WARN, "Rear music card attach failed: $error")
+            report("music_card.attach", "attach_failed: ${error.javaClass.simpleName}")
             detach(candidate)
         }
     }
@@ -255,7 +264,10 @@ internal object RearMusicCardHost {
             val group = candidate.view.get()
             if (root != null && group != null && group.isShown) reflection?.selfResume(root)
         }.onFailure { log(Log.DEBUG, "Rear music card detach failed: $it") }
-        if (card != null) log(Log.INFO, "Rear music card detached")
+        if (card != null) {
+            log(Log.INFO, "Rear music card detached")
+            if (!suspended) report("music_card.attach", "detached")
+        }
     }
 
     // ================= 数据 =================
@@ -293,8 +305,8 @@ internal object RearMusicCardHost {
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
 
     private fun pushLyrics(candidate: Candidate, card: RearMusicCardView) {
-        val line = latestLyric
-        if (!lyricEnabled || line == null) {
+        if (!lyricEnabled || lyricCandidates.isEmpty()) {
+            report("music_card.lyrics", (if (!lyricEnabled) LyricVerdict.DISABLED else LyricVerdict.NO_LYRIC).stateName)
             card.setLyrics(null)
             return
         }
@@ -302,6 +314,20 @@ internal object RearMusicCardHost {
         val refl = reflection ?: return
         val cardPackage = refl.clientPackage(element)
         val title = refl.metadata(element)?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        val line = RearLyricPolicy.pickLine(lyricCandidates, cardPackage, title) ?: return
+        // 卡片停在封面模式、点封面不切换，就是这里的结果不是 showing。
+        val verdict = RearLyricPolicy.musicCardVerdict(lyricEnabled, line, cardPackage, title)
+        report(
+            "music_card.lyrics",
+            if (verdict == LyricVerdict.SHOWING) {
+                "${verdict.stateName} source=${line.source?.stateName ?: "unknown"} " +
+                    "document_lines=${line.document?.lines?.size ?: 0}"
+            } else {
+                "${verdict.stateName} lyric_publisher=${line.session.publisher ?: "none"} card_package=${cardPackage ?: "none"} " +
+                    "lyric_title=${line.document?.title ?: line.title ?: "none"} " +
+                    "card_title=${RearLyricPolicy.titleForState(title, line)}"
+            },
+        )
         if (!RearLyricPolicy.belongsToCard(line, cardPackage, title)) {
             card.setLyrics(null)
             return
@@ -472,6 +498,7 @@ internal object RearMusicCardHost {
         if (reflection == null) {
             reflectionFailed = true
             log(Log.WARN, "Rear music card disabled: MAML members missing")
+            report("music_card.attach", "disabled: MAML members missing")
         }
         return reflection
     }
@@ -479,6 +506,10 @@ internal object RearMusicCardHost {
     private fun runOnMain(block: () -> Unit) {
         val safe = { runCatching(block).onFailure { log(Log.DEBUG, "Rear music card task failed: $it") } }
         if (Looper.myLooper() == Looper.getMainLooper()) safe() else main.post { safe() }
+    }
+
+    private fun report(key: String, value: String) {
+        RuntimeStateReporter.report(module, key, value)
     }
 
     private fun log(level: Int, message: String) {

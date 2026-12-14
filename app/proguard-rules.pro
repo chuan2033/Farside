@@ -28,6 +28,8 @@
 # 报「Dropping malformed frame: Cannot instantiate kg0」被丢弃，背屏收不到歌词（debug 不混淆所以正常）。
 # 库很小，整包保留，避免枚举 / 构造 / 字段任何一处再被裁掉。
 -keep class com.hchen.superlyricapi.** { *; }
+# 词幕订阅端：AIDL 桩、kotlinx.serialization 生成的序列化器和模型类都在库里，库很小，整包保留。
+-keep class io.github.proify.lyricon.** { *; }
 -keep class hook.HyperBackscreen.hook.util.HookReflection { *; }
 -keep class hook.HyperBackscreen.bridge.** { *; }
 -keep class hook.HyperBackscreen.common.Constants { *; }

@@ -24,6 +24,7 @@ import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.RearCastPolicy;
 import hook.HyperBackscreen.common.RearCastPolicy.Op;
 import hook.HyperBackscreen.common.RearCastPolicy.TaskEntry;
+import hook.HyperBackscreen.common.RuntimeStateReporter;
 import hook.HyperBackscreen.hook.ModuleMain;
 
 /**
@@ -95,6 +96,7 @@ public final class RearCastHost {
                 hookInstalled = true;
                 if (!installed) {
                     module.log(Log.WARN, TAG, LOG_LABEL + ": systemReady hook unavailable, feature disabled");
+                    RuntimeStateReporter.report(module, "rear_cast.receiver", "disabled: systemReady hook unavailable");
                 }
             }
         } catch (Throwable error) {
@@ -109,6 +111,7 @@ public final class RearCastHost {
             Context context = resolveSystemContext(activityManagerService);
             if (context == null) {
                 module.log(Log.WARN, TAG, LOG_LABEL + ": system context unavailable, feature disabled");
+                RuntimeStateReporter.report(module, "rear_cast.receiver", "disabled: system context unavailable");
                 return;
             }
             HandlerThread thread = new HandlerThread("FarsideRearCast", Process.THREAD_PRIORITY_DEFAULT);
@@ -124,6 +127,7 @@ public final class RearCastHost {
             }
             receiverRegistered = true;
             module.log(Log.INFO, TAG, LOG_LABEL + ": receiver registered");
+            RuntimeStateReporter.report(module, "rear_cast.receiver", "registered");
             // 会话管理：恢复上次没正常结束的背屏显示参数，注册用户、显示与屏幕状态监听。
             handler.post(() -> RearDesktopHost.start(module, context, handler));
         }
@@ -197,14 +201,22 @@ public final class RearCastHost {
                 int senderUid = getSentFromUid();
                 opValue = intent == null ? null : intent.getStringExtra(Constants.EXTRA_REAR_CAST_OP);
                 Op op = Op.fromExtra(opValue);
+                boolean identityOk = op == Op.SUPERLYRIC_BINDER
+                        ? uidAccepted(context, senderUid, senderPackage)
+                        : identityAccepted(context, senderUid, senderPackage);
                 if (!RearCastPolicy.isAllowedSender(senderPackage)
                         || (op != null && !RearCastPolicy.isAllowedSenderFor(op, senderPackage))
-                        || !identityAccepted(context, senderUid, senderPackage)) {
+                        || !identityOk) {
                     reply = Reply.of(Constants.REAR_CAST_RESULT_DENIED);
                     module.log(Log.WARN, TAG, LOG_LABEL + ": request denied, op=" + opValue
                             + " sender=" + senderPackage + " uid=" + senderUid);
                 } else if (op == null) {
                     reply = Reply.of(Constants.REAR_CAST_RESULT_BAD_REQUEST);
+                } else if (op == Op.SUPERLYRIC_BINDER) {
+                    Bundle binders = SuperLyricRelay.snapshot();
+                    reply = binders == null
+                            ? Reply.of(Constants.REAR_CAST_RESULT_UNAVAILABLE)
+                            : new Reply(Constants.REAR_CAST_RESULT_DONE, null, binders);
                 } else if (op.isDesktopOp()) {
                     reply = RearDesktopHost.handle(op, intent, new Sender(senderPackage, senderUid));
                 } else {
@@ -217,11 +229,14 @@ public final class RearCastHost {
             long cost = SystemClock.elapsedRealtime() - startedAt;
             boolean quietQuery = reply.code == Constants.REAR_CAST_RESULT_REAR_HAS_APP
                     || reply.code == Constants.REAR_CAST_RESULT_REAR_EMPTY
-                    || Constants.REAR_CAST_OP_PANEL_QUERY.equals(opValue);
+                    || Constants.REAR_CAST_OP_PANEL_QUERY.equals(opValue)
+                    || Constants.REAR_CAST_OP_SUPERLYRIC_BINDER.equals(opValue);
             if (!quietQuery) {
                 module.log(Log.INFO, TAG, LOG_LABEL + ": op=" + opValue + " from " + senderPackage
                         + " -> code=" + reply.code + (reply.data == null ? "" : " " + reply.data)
                         + " in " + cost + " ms");
+                RuntimeStateReporter.report(module, "rear_cast.last_request",
+                        "op=" + opValue + " from " + senderPackage + " code=" + reply.code);
             } else if (cost >= SLOW_REQUEST_MS) {
                 module.log(Log.WARN, TAG, LOG_LABEL + ": query took " + cost + " ms");
             }
@@ -241,17 +256,31 @@ public final class RearCastHost {
         long token = Binder.clearCallingIdentity();
         try {
             int userId = RearCastPolicy.userIdOf(senderUid);
-            int packageUid;
-            try {
-                packageUid = SystemApi.contextAsUser(context, userId).getPackageManager()
-                        .getPackageUid(packageName, PackageManager.PackageInfoFlags.of(0));
-            } catch (Throwable notFound) {
-                packageUid = -1;
-            }
-            return RearCastPolicy.isSenderIdentityAccepted(senderUid, packageUid,
+            return RearCastPolicy.isSenderIdentityAccepted(senderUid, packageUid(context, userId, packageName),
                     SystemApi.currentUserId(), SystemApi.isUserUnlocked(context, userId));
         } finally {
             Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    /** 只核对发送方 uid 与该包在发送者所属用户下的 uid 一致，见 {@link RearCastPolicy#isSenderUidAccepted}。 */
+    private static boolean uidAccepted(@NonNull Context context, int senderUid, @Nullable String packageName) {
+        if (packageName == null || senderUid < 0) return false;
+        long token = Binder.clearCallingIdentity();
+        try {
+            int userId = RearCastPolicy.userIdOf(senderUid);
+            return RearCastPolicy.isSenderUidAccepted(senderUid, packageUid(context, userId, packageName));
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    private static int packageUid(@NonNull Context context, int userId, @NonNull String packageName) {
+        try {
+            return SystemApi.contextAsUser(context, userId).getPackageManager()
+                    .getPackageUid(packageName, PackageManager.PackageInfoFlags.of(0));
+        } catch (Throwable notFound) {
+            return -1;
         }
     }
 

@@ -13,8 +13,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.common.PackageListCodec
+import hook.HyperBackscreen.lyric.LyricSourceKind
+import hook.HyperBackscreen.lyric.LyricSourceMode
+import hook.HyperBackscreen.lyric.LyriconAvailability
 import hook.HyperBackscreen.lyric.SuperLyricAvailability
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
+import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import androidx.compose.foundation.lazy.LazyListScope
@@ -31,6 +35,7 @@ internal fun LazyListScope.rearMusicSettings(
     musicWidgetWhitelistPackages: String,
     rearMedia: RearMediaSwitches,
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
+    onRearLyricSourceChange: (LyricSourceMode) -> Unit,
     onWhitelistClick: () -> Unit,
 ) {
     item(key = "card") {
@@ -60,7 +65,27 @@ internal fun LazyListScope.rearMusicSettings(
             )
             AnimatedPreferenceVisibility(visible = rearMedia.rearLyric) {
                 Column {
-                    SuperLyricStatusRow(active = rearMedia.rearLyric)
+                    AppDropdownPreference(
+                        items = listOf(
+                            stringResource(R.string.rear_lyric_source_auto),
+                            stringResource(R.string.rear_lyric_status_label),
+                            stringResource(R.string.rear_lyric_lyricon_label),
+                        ),
+                        selectedIndex = rearMedia.rearLyricSource.ordinal,
+                        title = stringResource(R.string.rear_lyric_source_title),
+                        summary = stringResource(
+                            when (rearMedia.rearLyricSource) {
+                                LyricSourceMode.AUTO -> R.string.rear_lyric_source_auto_summary
+                                LyricSourceMode.SUPER_LYRIC, LyricSourceMode.LYRICON ->
+                                    R.string.rear_lyric_source_single_summary
+                            }
+                        ),
+                        onSelectedIndexChange = { index ->
+                            val mode = LyricSourceMode.entries[index]
+                            if (mode != rearMedia.rearLyricSource) onRearLyricSourceChange(mode)
+                        }
+                    )
+                    LyricSourceStatusRows(active = rearMedia.rearLyric, mode = rearMedia.rearLyricSource)
                     SwitchPreference(
                         checked = rearMedia.rearLyricInAod,
                         onCheckedChange = { onRearMediaChange(RearMediaSwitch.REAR_LYRIC_IN_AOD, it) },
@@ -84,45 +109,87 @@ private fun musicWhitelistSummary(packages: String): String {
 }
 
 /**
- * 歌词开关下的 SuperLyric 状态：模块 App 进程里能拿到服务，背屏中心里也一定能拿到。
- * 没装 / 没生效时在下面补一行怎么配置，正常连接时不占地方。
+ * 歌词开关下选中的歌词来源的状态。模块 App 能连上的，背屏中心也一定能连上（SuperLyric 的 Binder 在每个进程里，
+ * 词幕中心服务不限制订阅方）。选中的来源都不可用时在下面补一行怎么配置，有一个能用时不占地方。
  */
 @Composable
-private fun ColumnScope.SuperLyricStatusRow(active: Boolean) {
+private fun ColumnScope.LyricSourceStatusRows(active: Boolean, mode: LyricSourceMode) {
     val context = LocalContext.current
-    var status by remember { mutableStateOf<SuperLyricAvailability?>(null) }
-    // 每次打开开关重新检测一次（用户可能刚去 LSPosed 勾完作用域回来）；检测有 Binder 调用，放 IO 线程。
+    var superLyric by remember { mutableStateOf<SuperLyricAvailability?>(null) }
+    var lyricon by remember { mutableStateOf<LyriconAvailability?>(null) }
+    // 每次打开开关重新检测一次（用户可能刚去 LSPosed 勾完作用域回来）；检测有 Binder 调用、词幕要等连接，放 IO 线程。
     LaunchedEffect(active) {
         if (active) {
-            status = null
-            status = withContext(Dispatchers.IO) {
+            superLyric = null
+            superLyric = withContext(Dispatchers.IO) {
                 runCatching { SuperLyricAvailability.detect(context.applicationContext) }.getOrNull()
                     ?: SuperLyricAvailability.SERVICE_UNAVAILABLE
             }
         }
     }
+    LaunchedEffect(active) {
+        if (active) {
+            lyricon = null
+            lyricon = withContext(Dispatchers.IO) {
+                runCatching { LyriconAvailability.detect(context.applicationContext) }.getOrNull()
+                    ?: LyriconAvailability.SERVICE_UNAVAILABLE
+            }
+        }
+    }
+    val useSuperLyric = mode.allows(LyricSourceKind.SUPER_LYRIC)
+    val useLyricon = mode.allows(LyricSourceKind.LYRICON)
+    AnimatedPreferenceVisibility(visible = useSuperLyric) {
+        LyricSourceStatusRow(
+            title = stringResource(R.string.rear_lyric_status_label),
+            status = when (superLyric) {
+                null -> R.string.rear_lyric_status_checking
+                SuperLyricAvailability.V4 -> R.string.rear_lyric_status_v4
+                SuperLyricAvailability.LEGACY -> R.string.rear_lyric_status_legacy
+                SuperLyricAvailability.SERVICE_UNAVAILABLE -> R.string.rear_lyric_status_unavailable
+                SuperLyricAvailability.NOT_INSTALLED -> R.string.rear_lyric_status_not_installed
+            },
+        )
+    }
+    AnimatedPreferenceVisibility(visible = useLyricon) {
+        LyricSourceStatusRow(
+            title = stringResource(R.string.rear_lyric_lyricon_label),
+            status = when (lyricon) {
+                null -> R.string.rear_lyric_status_checking
+                LyriconAvailability.CONNECTED -> R.string.rear_lyric_status_connected
+                LyriconAvailability.SERVICE_UNAVAILABLE -> R.string.rear_lyric_status_unavailable
+                LyriconAvailability.NOT_INSTALLED -> R.string.rear_lyric_status_not_installed
+            },
+        )
+    }
+    val superLyricMissing = superLyric == SuperLyricAvailability.SERVICE_UNAVAILABLE ||
+        superLyric == SuperLyricAvailability.NOT_INSTALLED
+    val lyriconMissing = lyricon == LyriconAvailability.SERVICE_UNAVAILABLE ||
+        lyricon == LyriconAvailability.NOT_INSTALLED
+    val allMissing = (!useSuperLyric || superLyricMissing) && (!useLyricon || lyriconMissing)
+    AnimatedPreferenceVisibility(visible = allMissing) {
+        BasicComponent(
+            summary = stringResource(
+                when (mode) {
+                    LyricSourceMode.AUTO -> R.string.rear_lyric_setup_hint
+                    LyricSourceMode.SUPER_LYRIC -> R.string.rear_lyric_setup_hint_superlyric
+                    LyricSourceMode.LYRICON -> R.string.rear_lyric_setup_hint_lyricon
+                }
+            )
+        )
+    }
+}
+
+@Composable
+private fun LyricSourceStatusRow(title: String, status: Int) {
     BasicComponent(
-        title = stringResource(R.string.rear_lyric_status_label),
+        title = title,
         endActions = {
             // 与 miuix 偏好行尾部数值同一种样式（SliderPreference 的 valueText）。
             Text(
-                text = stringResource(
-                    when (status) {
-                        null -> R.string.rear_lyric_status_checking
-                        SuperLyricAvailability.V4 -> R.string.rear_lyric_status_v4
-                        SuperLyricAvailability.LEGACY -> R.string.rear_lyric_status_legacy
-                        SuperLyricAvailability.SERVICE_UNAVAILABLE -> R.string.rear_lyric_status_unavailable
-                        SuperLyricAvailability.NOT_INSTALLED -> R.string.rear_lyric_status_not_installed
-                    }
-                ),
+                text = stringResource(status),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantActions
             )
         }
     )
-    val needsSetup = status == SuperLyricAvailability.SERVICE_UNAVAILABLE ||
-        status == SuperLyricAvailability.NOT_INSTALLED
-    AnimatedPreferenceVisibility(visible = needsSetup) {
-        BasicComponent(summary = stringResource(R.string.rear_lyric_setup_hint))
-    }
 }

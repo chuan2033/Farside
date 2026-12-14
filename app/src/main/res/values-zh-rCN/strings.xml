@@ -381,7 +381,15 @@
     <string name="rear_video_keep_audio_title">视频壁纸保留声音</string>
     <string name="rear_video_keep_audio_summary">跟随媒体音量；已设置的视频需重新选择</string>
     <string name="rear_lyric_title">背屏实时歌词</string>
-    <string name="rear_lyric_summary">音乐卡片的歌名行显示当前歌词，需安装 SuperLyric</string>
+    <string name="rear_lyric_summary">音乐卡片的歌名行显示当前歌词，需安装 SuperLyric 或词幕</string>
+    <string name="rear_lyric_lyricon_label">词幕</string>
+    <string name="rear_lyric_status_connected">已连接</string>
+    <string name="rear_lyric_source_title">歌词来源</string>
+    <string name="rear_lyric_source_auto">自动</string>
+    <string name="rear_lyric_source_auto_summary">两家都订阅，只用卡片正在播放的 App 的歌词，两边都有时用内容更完整的</string>
+    <string name="rear_lyric_source_single_summary">只订阅所选的一家</string>
+    <string name="rear_lyric_setup_hint_superlyric">在 LSPosed 中为 SuperLyric 勾选「系统框架」和音乐 App，重启手机后生效</string>
+    <string name="rear_lyric_setup_hint_lyricon">在 LSPosed 中为词幕勾选「系统界面」并重启系统界面，再按播放器安装歌词插件</string>
     <string name="rear_lyric_status_checking">检测中…</string>
     <string name="rear_lyric_in_aod_title">息屏时也显示歌词</string>
     <string name="rear_lyric_in_aod_summary">耗电略高</string>
@@ -391,7 +399,7 @@
     <string name="rear_lyric_status_legacy">已连接 · 3.x</string>
     <string name="rear_lyric_status_unavailable">服务未生效</string>
     <string name="rear_lyric_status_not_installed">未安装</string>
-    <string name="rear_lyric_setup_hint">在 LSPosed 中为 SuperLyric 勾选「系统框架」和音乐 App，重启手机后生效</string>
+    <string name="rear_lyric_setup_hint">二者装一个即可。SuperLyric：在 LSPosed 中勾选「系统框架」和音乐 App，重启手机后生效。词幕：在 LSPosed 中勾选「系统界面」并重启系统界面，再按播放器安装歌词插件</string>
     <string name="rear_music_section_card">音乐卡片</string>
     <string name="rear_music_section_lyric">实时歌词</string>
     <string name="rear_live_update_title">背屏实时通知</string>

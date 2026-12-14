@@ -12,6 +12,7 @@ import android.util.Log
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.BackgroundTasks
 import hook.HyperBackscreen.common.Constants
+import hook.HyperBackscreen.common.RuntimeStateReporter
 import hook.HyperBackscreen.rearmusic.RearMusicCardHost
 import io.github.libxposed.api.XposedModule
 import java.lang.ref.WeakReference
@@ -28,7 +29,7 @@ import java.util.WeakHashMap
  * - 条件不满足（见 [RearLyricPolicy.lyricToShow]）时恢复原歌名和歌手名；
  * - 所有 MAML 变量写入和 requestUpdate 都在背屏中心主线程做；SuperLyric 回调在 Binder 线程，先切回来；
  * - 注册 / 注销订阅（Binder 调用）放到后台线程；
- * - 开关由模块 App 发签名权限广播 [Constants.ACTION_SYNC_REAR_LYRIC] 通知，不用重启背屏中心。
+ * - 开关和歌词来源选项由模块 App 发签名权限广播 [Constants.ACTION_SYNC_REAR_LYRIC] 通知，不用重启背屏中心。
  *
  * 任何反射失败都只让歌词不显示，不抛给宿主。
  */
@@ -65,7 +66,13 @@ internal object RearLyricHost {
     private val cards = WeakHashMap<Any, Card>()
     private var module: XposedModule? = null
     private var source: RearLyricSource? = null
-    private var latest: LyricLineUpdate? = null
+    private var lyricon: LyriconLyricSource? = null
+    /** 词幕订阅端要用的 Context（背屏桌面的 Application），第一次回到前台时记下。 */
+    private var appContext: Context? = null
+    /** system_server 转交的 SuperLyric Binder 已放进本进程的服务缓存（见 [SuperLyricHandover]）。 */
+    @Volatile private var superLyricHandedOver = false
+    /** 各来源最近一次的歌词，最近收到的在前；按卡片正在播放的 App 挑一份用（[RearLyricPolicy.pickLine]）。 */
+    private val latestBySource = LinkedHashMap<LyricSourceKind, LyricLineUpdate>()
     private var launcherResumed = false
     private var inAod = false
     private var receiver: BroadcastReceiver? = null
@@ -90,9 +97,18 @@ internal object RearLyricHost {
             this.module = module
             if (source == null) {
                 source = RearLyricSource(
-                    onLine = { update -> runOnMain { onLine(update) } },
-                    onStop = { stop -> runOnMain { onStop(stop) } },
+                    onLine = { update -> runOnMain { onLine(LyricSourceKind.SUPER_LYRIC, update) } },
+                    onStop = { stop -> runOnMain { onStop(LyricSourceKind.SUPER_LYRIC, stop) } },
                     log = { message -> log(Log.INFO, message) },
+                    onState = { state -> report("lyric.subscription", state) },
+                )
+            }
+            if (lyricon == null) {
+                lyricon = LyriconLyricSource(
+                    onLine = { update -> runOnMain { onLine(LyricSourceKind.LYRICON, update) } },
+                    onStop = { stop -> runOnMain { onStop(LyricSourceKind.LYRICON, stop) } },
+                    log = { message -> log(Log.INFO, message) },
+                    onState = { state -> report("lyric.lyricon", state) },
                 )
             }
         }
@@ -136,14 +152,15 @@ internal object RearLyricHost {
      */
     @JvmStatic
     fun rewriteAlbum(element: Any, title: Any?, artist: Any?, album: Any?): Array<Any?>? {
-        val (card, line) = synchronized(lock) {
+        val (card, candidates) = synchronized(lock) {
             val card = cards[element] ?: return null
-            card to latest
+            card to latestBySource.values.toList()
         }
         if (!card.stock || !isEnabled()) return null
         val refl = reflection() ?: return null
         return runCatching {
             val original = AlbumText(title as? String, artist as? String, album as? String)
+            val line = RearLyricPolicy.pickLine(candidates, refl.clientPackage(element), original.title)
             val duration = refl.duration(element)
             if (!RearLyricPolicy.isLyricTitle(original.title, line)) {
                 // 正常的歌名：记下来，车载歌词把标题换掉时用它换回。还没收到歌词时判断不了是不是歌词，
@@ -194,10 +211,20 @@ internal object RearLyricHost {
     @JvmStatic
     fun onLauncherResumed(activity: Activity) {
         ensureReceiver(activity)
-        synchronized(lock) { launcherResumed = true }
-        if (isEnabled()) startSource()
-        // 已订阅但还没拿到歌词（刚订阅、或之前一直在息屏）：补拉一次当前句，不等下一次换句。
-        val needPull = synchronized(lock) { latest == null }
+        synchronized(lock) {
+            launcherResumed = true
+            if (appContext == null) appContext = activity.applicationContext
+        }
+        val enabled = isEnabled()
+        val mode = sourceMode()
+        report("lyric.enabled", enabled.toString())
+        report("lyric.in_aod", isShowInAod().toString())
+        report("lyric.source", mode.prefValue)
+        if (enabled) startSource()
+        // SuperLyric 已订阅但还没拿到歌词（刚订阅、或之前一直在息屏）：补拉一次当前句，不等下一次换句。
+        // 词幕连上时中心服务会补发当前状态，不用拉。
+        val needPull = mode.allows(LyricSourceKind.SUPER_LYRIC) &&
+            synchronized(lock) { LyricSourceKind.SUPER_LYRIC !in latestBySource }
         if (needPull) {
             val current = synchronized(lock) { source }
             if (current?.isRegistered == true) runCatching { BackgroundTasks.execute { current.pullLatest() } }
@@ -296,20 +323,26 @@ internal object RearLyricHost {
         }
     }
 
-    /** 把最新歌词与两个歌词开关交给 Farside 音乐卡片。 */
+    /** 把各来源最近的歌词与两个歌词开关交给 Farside 音乐卡片，由它按自己正在播放的 App 挑选。 */
     private fun notifyMusicCard() {
-        val line = synchronized(lock) { latest }
-        RearMusicCardHost.onLyricState(line, isEnabled(), isShowInAod())
+        val candidates = synchronized(lock) { latestBySource.values.toList() }
+        RearMusicCardHost.onLyricState(candidates, isEnabled(), isShowInAod())
     }
 
     private fun setEnabled(enabled: Boolean) {
         PrefsBridge.setRemoteBooleanOverride(Constants.KEY_ENABLE_REAR_LYRIC, enabled)
+        report("lyric.enabled", enabled.toString())
         if (enabled) {
             startSource()
         } else {
-            val current = synchronized(lock) { source }
-            runCatching { BackgroundTasks.execute { current?.stop() } }
-            synchronized(lock) { latest = null }
+            val (superLyric, lyriconSource) = synchronized(lock) { source to lyricon }
+            runCatching {
+                BackgroundTasks.execute {
+                    superLyric?.stop()
+                    lyriconSource?.stop()
+                }
+            }
+            synchronized(lock) { latestBySource.clear() }
         }
         runOnMain { applyAll() }
         notifyMusicCard()
@@ -317,8 +350,26 @@ internal object RearLyricHost {
 
     private fun setShowInAod(enabled: Boolean) {
         PrefsBridge.setRemoteBooleanOverride(Constants.KEY_REAR_LYRIC_IN_AOD, enabled)
+        report("lyric.in_aod", enabled.toString())
         runOnMain { applyAll() }
         notifyMusicCard()
+    }
+
+    /** 换了歌词来源：先记下新值（远程偏好回传有延迟），再按新选项重新订阅，丢掉没选中来源的歌词。 */
+    private fun setSourceMode(value: String) {
+        val mode = LyricSourceMode.fromPref(value)
+        PrefsBridge.setRemoteStringOverride(Constants.KEY_REAR_LYRIC_SOURCE, mode.prefValue)
+        report("lyric.source", mode.prefValue)
+        synchronized(lock) { latestBySource.keys.retainAll { mode.allows(it) } }
+        if (isEnabled()) startSource()
+        runOnMain { applyAll() }
+        notifyMusicCard()
+    }
+
+    private fun sourceMode(): LyricSourceMode {
+        val current = synchronized(lock) { module } ?: return LyricSourceMode.AUTO
+        return runCatching { LyricSourceMode.fromPref(PrefsBridge.readRearLyricSource(current)) }
+            .getOrDefault(LyricSourceMode.AUTO)
     }
 
     private fun isShowInAod(): Boolean {
@@ -331,13 +382,42 @@ internal object RearLyricHost {
         return runCatching { PrefsBridge.shouldShowRearLyric(current) }.getOrDefault(false)
     }
 
+    /** 按歌词来源选项订阅 SuperLyric 和词幕：选中的已订阅就跳过，没选中的注销。 */
     private fun startSource() {
-        val current = synchronized(lock) { source } ?: return
-        if (current.isRegistered) return
+        val mode = sourceMode()
+        val (current, lyriconSource, context) = synchronized(lock) { Triple(source, lyricon, appContext) }
+        val needSuperLyric = mode.allows(LyricSourceKind.SUPER_LYRIC) && current != null && !current.isRegistered
+        val dropSuperLyric = !mode.allows(LyricSourceKind.SUPER_LYRIC) && current?.isRegistered == true
+        // 词幕订阅端要 Context：背屏桌面还没回到过前台时先不连，回到前台时会再调用这里。
+        val needLyricon = mode.allows(LyricSourceKind.LYRICON) &&
+            lyriconSource != null && context != null && !lyriconSource.isActive
+        // 词幕连接超时后仍在等中心服务启动的广播，没连上也要停，免得之后自己连上。
+        val dropLyricon = !mode.allows(LyricSourceKind.LYRICON) && lyriconSource != null
+        if (!needSuperLyric && !needLyricon && !dropSuperLyric && !dropLyricon) return
         runCatching {
             BackgroundTasks.execute {
+                if (dropSuperLyric) current?.stop()
+                if (dropLyricon) lyriconSource?.stop()
                 if (!isEnabled()) return@execute
-                if (!current.start()) log(Log.INFO, "SuperLyric unavailable: ${current.backendType}")
+                if (needSuperLyric && current?.start() == false) {
+                    log(Log.INFO, "SuperLyric unavailable: ${current.backendType}")
+                    // 进程里没有服务（开机时背屏中心比 SuperLyric 服务先启动）：向 system_server 要 Binder，
+                    // 放进本进程的服务缓存后再订阅一次。放进去过就不再要，免得服务缓存有了仍连不上时反复请求。
+                    if (current.backendType == SuperLyricBackend.NONE && context != null && !superLyricHandedOver) {
+                        runOnMain {
+                            SuperLyricHandover.request(
+                                context,
+                                onState = { state -> report("lyric.superlyric_handover", state) },
+                            ) { installed ->
+                                if (installed) {
+                                    superLyricHandedOver = true
+                                    startSource()
+                                }
+                            }
+                        }
+                    }
+                }
+                if (needLyricon && context != null) lyriconSource?.start(context)
             }
         }
     }
@@ -350,8 +430,13 @@ internal object RearLyricHost {
             val next = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     if (intent.action != Constants.ACTION_SYNC_REAR_LYRIC) return
+                    val key = intent.getStringExtra(Constants.EXTRA_PREFERENCE_KEY)
+                    if (key == Constants.KEY_REAR_LYRIC_SOURCE) {
+                        setSourceMode(intent.getStringExtra(Constants.EXTRA_PREFERENCE_VALUE) ?: return)
+                        return
+                    }
                     val value = intent.getBooleanExtra(Constants.EXTRA_PREFERENCE_VALUE, false)
-                    when (intent.getStringExtra(Constants.EXTRA_PREFERENCE_KEY)) {
+                    when (key) {
                         Constants.KEY_REAR_LYRIC_IN_AOD -> setShowInAod(value)
                         Constants.KEY_REAR_MUSIC_CARD -> RearMusicCardHost.setEnabled(value)
                         // 旧版模块 App 不带键名：就是总开关。
@@ -378,18 +463,35 @@ internal object RearLyricHost {
 
     // ---- 歌词事件（主线程） ----
 
-    private fun onLine(update: LyricLineUpdate) {
-        synchronized(lock) { latest = update }
+    private fun onLine(kind: LyricSourceKind, received: LyricLineUpdate) {
+        // 刚换掉的来源在注销完成前可能还会送来一句。
+        if (!sourceMode().allows(kind)) return
+        val update = received.copy(source = kind)
+        synchronized(lock) {
+            // 先删再放，让最近收到的来源排在最前。
+            val reordered = linkedMapOf(kind to update)
+            latestBySource.forEach { (key, value) -> if (key != kind) reordered[key] = value }
+            latestBySource.clear()
+            latestBySource.putAll(reordered)
+        }
+        // 只记来源和结构，不记歌词正文：每换一句都写一条没有诊断价值。车载歌词模式下歌名也是当前这句，同样不记。
+        report(
+            "lyric.latest.${kind.stateName}",
+            "publisher=${update.session.publisher ?: "none"} title=${RearLyricPolicy.titleForState(update.title, update)} " +
+                "timeline_lines=${update.timeline?.lines?.size ?: 0} document_lines=${update.document?.lines?.size ?: 0} " +
+                "word_timed=${update.document?.hasWordTiming == true} paused=${update.paused}",
+        )
         applyAll()
         notifyMusicCard()
     }
 
-    private fun onStop(stop: LyricSession) {
+    private fun onStop(kind: LyricSourceKind, stop: LyricSession) {
         synchronized(lock) {
-            val current = latest ?: return
+            val current = latestBySource[kind] ?: return
             if (!current.session.acceptsStop(stop)) return
-            latest = null
+            latestBySource.remove(kind)
         }
+        report("lyric.latest.${kind.stateName}", "stopped publisher=${stop.publisher ?: "none"}")
         applyAll()
         notifyMusicCard()
     }
@@ -404,15 +506,17 @@ internal object RearLyricHost {
     private fun applyCard(element: Any) {
         val refl = reflection() ?: return
         val enabled = isEnabled()
-        val (card, pushed, resumed, aod) = synchronized(lock) {
+        val (card, candidates, resumed, aod) = synchronized(lock) {
             val card = cards[element] ?: return
-            Quad(card, latest, launcherResumed, inAod || SystemClock.uptimeMillis() < aodHoldUntil)
+            Quad(card, latestBySource.values.toList(), launcherResumed, inAod || SystemClock.uptimeMillis() < aodHoldUntil)
         }
         try {
             val title = refl.title(element)
+            val cardPackage = refl.clientPackage(element)
+            val pushed = RearLyricPolicy.pickLine(candidates, cardPackage, title)
             val state = LyricCardState(
                 enabled = enabled,
-                cardPackage = refl.clientPackage(element),
+                cardPackage = cardPackage,
                 cardPlaying = refl.playing(element),
                 cardVisible = refl.visible(element),
                 launcherResumed = resumed,
@@ -432,6 +536,7 @@ internal object RearLyricHost {
             // Farside 音乐卡片接管了画面：原卡片的歌名行、歌手行和歌词变量都恢复原样，歌词由新卡片显示。
             val takenOver = card.stock && RearMusicCardHost.isTakenOver(element)
             val text = if (takenOver) null else RearLyricPolicy.lyricToShow(line, state)
+            reportCard(card, state, line, takenOver)
             // 发布方只推了全量歌词、不逐句推送时，按时间轴在下一句开始时再刷新。
             val sameApp = pushed?.session?.publisher.let { it.isNullOrBlank() || it == state.cardPackage }
             val onScreen = if (aod) state.showInAod else state.cardVisible && resumed
@@ -488,6 +593,33 @@ internal object RearLyricHost {
         }
     }
 
+    /**
+     * 卡片上歌词显不显示、为什么，写进运行状态日志。来源对不上时带上两边的包名和歌名，
+     * 这是「收到了歌词但卡片不显示」最常见的原因。
+     */
+    private fun reportCard(card: Card, state: LyricCardState, line: LyricLineUpdate?, takenOver: Boolean) {
+        val key = if (card.stock) "lyric.stock_card" else "lyric.theme_card"
+        if (takenOver) {
+            report(key, "taken_over_by_music_card")
+            return
+        }
+        val verdict = RearLyricPolicy.verdict(line, state)
+        val value = if (verdict == LyricVerdict.OTHER_SOURCE && line != null) {
+            "${verdict.stateName} lyric_publisher=${line.session.publisher ?: "none"} card_package=${state.cardPackage ?: "none"} " +
+                "lyric_title=${RearLyricPolicy.titleForState(line.title, line)} " +
+                "card_title=${RearLyricPolicy.titleForState(state.cardTitle, line)}"
+        } else if (verdict == LyricVerdict.SHOWING) {
+            "${verdict.stateName} source=${line?.source?.stateName ?: "unknown"}"
+        } else {
+            verdict.stateName
+        }
+        report(key, value)
+    }
+
+    private fun report(key: String, value: String) {
+        RuntimeStateReporter.report(synchronized(lock) { module }, key, value)
+    }
+
     /** 在 [delay] 毫秒后按时间轴刷新一次；已经排了更早的就不动。主线程调用。 */
     private fun scheduleTick(delay: Long) {
         val at = SystemClock.uptimeMillis() + delay
@@ -506,6 +638,7 @@ internal object RearLyricHost {
         if (reflection == null) {
             reflectionFailed = true
             log(Log.WARN, "Rear lyric disabled: MusicControlScreenElement members missing")
+            report("lyric.host", "disabled: MusicControlScreenElement members missing")
         }
         reflection
     }
@@ -520,7 +653,7 @@ internal object RearLyricHost {
         if (current != null) runCatching { current.log(level, TAG, message) } else Log.println(level, TAG, message)
     }
 
-    private data class Quad(val card: Card, val line: LyricLineUpdate?, val resumed: Boolean, val aod: Boolean)
+    private data class Quad(val card: Card, val candidates: List<LyricLineUpdate>, val resumed: Boolean, val aod: Boolean)
 
     /** 当前播放进度（毫秒）和播放速度。 */
     private class Progress(val position: Long, val speed: Float)

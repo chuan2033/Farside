@@ -1,5 +1,7 @@
 package hook.HyperBackscreen.ui.function
 
+import hook.HyperBackscreen.lyric.LyricSourceMode
+
 /** Counts enabled switches reachable from Functions, not app selections or appearance options. */
 internal fun countEnabledFunctions(
     disableLongPress: Boolean,
@@ -52,6 +54,8 @@ internal data class RearMediaSwitches(
     val rearLyric: Boolean = false,
     /** 歌词的子选项，不单独计入开启数。 */
     val rearLyricInAod: Boolean = false,
+    /** 歌词的子选项，不计入开启数。 */
+    val rearLyricSource: LyricSourceMode = LyricSourceMode.AUTO,
     val rearMusicCard: Boolean = false,
 )
 

@@ -172,7 +172,7 @@ dependencies {
     implementation "top.yukonga.miuix.kmp:miuix-squircle-android:${miuixVersion}"
     // 更新说明的 Markdown 解析（JetBrains markdown，GFM 方言），界面只负责把语法树映射成 miuix 文字样式。
     implementation 'org.jetbrains:markdown:0.7.18'
-    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     compileOnly "io.github.libxposed:api:${libxposedApiVersion}"
     implementation files("libs/interface-${libxposedApiVersion}.jar", "libs/service-${libxposedApiVersion}.jar")
@@ -180,6 +180,8 @@ dependencies {
     implementation 'org.luckypray:dexkit:2.2.0'
     // 背屏实时歌词：SuperLyric 3.x（super_lyric）与 4.x（super_lyric.v4）两套 AIDL 都在这个包里，LGPL。
     implementation 'com.github.HChenX:SuperLyricApi:4.0'
+    // 背屏实时歌词的第二个来源：词幕（Lyricon）订阅端，Apache-2.0。中心服务在 SystemUI 里，订阅端用广播交换 Binder。
+    implementation 'io.github.proify.lyricon:subscriber:0.1.85'
     // Farside 音乐卡片：从封面取流动背景的配色。
     implementation 'androidx.palette:palette:1.0.0'
     // 公告、检查更新、版本历史走 Aegis 发布中心，见 libs/aegis-sdk/README.md。

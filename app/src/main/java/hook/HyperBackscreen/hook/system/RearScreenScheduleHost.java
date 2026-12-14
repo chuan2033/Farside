@@ -13,6 +13,7 @@ import java.lang.reflect.Method;
 
 import hook.HyperBackscreen.bridge.PrefsBridge;
 import hook.HyperBackscreen.common.Constants;
+import hook.HyperBackscreen.common.RuntimeStateReporter;
 import io.github.libxposed.api.XposedModule;
 
 /**
@@ -162,6 +163,7 @@ final class RearScreenScheduleHost {
         module.log(Log.INFO, TAG, active
                 ? "Rear screen schedule: entering off window"
                 : "Rear screen schedule: leaving off window");
+        RuntimeStateReporter.report(module, "schedule.off_window", active ? "inside" : "outside");
     }
 
     /**

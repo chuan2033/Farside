@@ -84,6 +84,8 @@ public final class SystemServerHooks {
             // 应用投放到背屏：与下面的 Hook 互不依赖，自带 try/catch 与安装去重，
             // 失败只让投放不可用，不影响其它 Hook 的安装结果。
             RearCastHost.install(module, classLoader);
+            // 背屏中心比 SuperLyric 服务先启动时，由这里转交服务 Binder；同样自带 try/catch。
+            SuperLyricRelay.install(module, classLoader);
             QqRearDisplayDensity.install(module, classLoader);
             try {
                 if (installSystemHooks(classLoader)) {

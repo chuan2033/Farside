@@ -46,7 +46,7 @@
 | Feature | Default | Behavior |
 | --- | --- | --- |
 | Farside music card | On | Takes over the stock rear music card: blurred cover background, flowing colors taken from the cover, word-by-word lyrics with translations; tap the cover for cover mode, drag the progress bar to seek, long-press the lyrics and drag to browse |
-| Rear live lyrics | Off | Lyrics come from SuperLyric; optionally keep showing them while the rear screen dozes |
+| Rear live lyrics | Off | Lyrics come from SuperLyric or Lyricon. The lyric source defaults to Auto: both are subscribed and the more complete lyrics from the app playing on the card are used; it can also be set to SuperLyric only or Lyricon only. Optionally keep showing lyrics while the rear screen dozes |
 | Rear music widget allowlist | Built-in list | Adds apps that may show the rear music card |
 | Rear widgets | None | Swipe down from the top of the rear screen; placed clear of the camera, up to 6 |
 | Rear live notifications | — | Checks whether Rear Screen Center supports live notifications and posts a two-minute demo |
@@ -116,7 +116,7 @@ A warning about `vendor.display.builtin_presentation=0` indicates that rear-disp
 
 Immediately after reproduction, open Home → Logs and generate a ZIP before reapplying wallpapers or restarting hosts. Closing the progress card does not cancel the task. Share manually when ready; failures can be retried and nothing is sent automatically.
 
-Schema 7 includes device/host versions, settings, hook status, filtered logs, system diagnostics, resource paths and metadata, editConfig text, and Theme Manager's `rearScreen.db` with WAL/SHM copies. It also includes both AI app-card indexes with an ID comparison, local/remote/pending preference snapshots, appearance settings, and persistent events for panel lifecycle and preference synchronization. The AI database contributes schema information only. Wallpaper image/video bytes are not copied. Archives may contain app selections and other private information; inspect them before sharing.
+Schema 9 includes device/host versions, settings, hook status, a `runtime-state.txt` table of feature runtime states (rear lyric subscription and display verdicts, Farside music card attachment and lyric state, rear casting, scheduled rear screen off; it includes the package and title of the song playing), filtered logs, system diagnostics, resource paths and metadata, editConfig text, and Theme Manager's `rearScreen.db` with WAL/SHM copies. It also includes both AI app-card indexes with an ID comparison, local/remote/pending preference snapshots, appearance settings, and persistent events for panel lifecycle and preference synchronization. The AI database contributes schema information only. Wallpaper image/video bytes are not copied. Archives may contain app selections and other private information; inspect them before sharing.
 
 Complete collection requires root and a `su -M` implementation. Reports record permission failures, timeouts and missing files; a generated ZIP does not guarantee complete collection. Submit reproduction steps, expected/actual behavior, versions and relevant screenshots through [Issues](https://github.com/chuan2033/Farside/issues), attaching a reviewed archive when needed.
 
@@ -149,7 +149,7 @@ app/                         LSPosed module (app + hooks in one APK)
     common/                  Constants and pure logic shared by app and hooks
     model/                   Preference value types (sleep timer, wallpaper rotation, schedule)
     hook/                    Hook entry ModuleMain (dispatch only)
-      system/                system_server: sleep timer, double-tap wake, schedule, gaming keep-on, rear desktop and casting, rear density, camera avoidance
+      system/                system_server: sleep timer, double-tap wake, schedule, gaming keep-on, rear desktop and casting, rear density, camera avoidance, SuperLyric service handover
       subscreen/             Rear Screen Center: long press, app-card limit, panel entry, rotation, video wallpaper, widgets, lyric and music card hook points
       appindex/              appInfo.json app-card index I/O, cross-process lock, module card
       theme/                 Theme Manager: download/device adaptation, settings entry, apply repair, video import limits and audio
@@ -159,7 +159,7 @@ app/                         LSPosed module (app + hooks in one APK)
       util/                  Reflection and file helpers
     panel/                   Quick panel injected into Rear Screen Center (native views)
     batteryring/             Rear battery ring: geometry, layout, colors and injected view
-    lyric/                   Rear live lyrics: SuperLyric subscription (3.x / 4.x) and music card artist line
+    lyric/                   Rear live lyrics: SuperLyric subscription (3.x / 4.x), Lyricon subscription and music card artist line
     rearmusic/               Farside music card: background, lyric layout and animation, touch
     tile/                    Control Center tile (cast to rear)
     ui/                      Module app Compose UI, one package per page, including announcements and in-app updates

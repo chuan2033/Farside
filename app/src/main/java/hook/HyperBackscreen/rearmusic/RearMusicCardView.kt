@@ -29,6 +29,7 @@ import hook.HyperBackscreen.lyric.LyricLine
 import hook.HyperBackscreen.lyric.LyricWord
 import hook.HyperBackscreen.lyric.LyricWordTiming
 import hook.HyperBackscreen.lyric.ProgressAnchor
+import hook.HyperBackscreen.lyric.RearLyricPolicy
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -441,9 +442,7 @@ internal class RearMusicCardView(
         val value = lyrics ?: return null
         val document = value.document
         if (document != null && document.lines.isNotEmpty()) {
-            val mine = document.title
-            val theirs = track?.title?.trim()?.takeIf { it.isNotEmpty() }
-            if (mine != null && theirs != null && mine != theirs && !document.containsLine(theirs)) {
+            if (!RearLyricPolicy.documentFitsTitle(document, track?.title)) {
                 return value.singleLine?.let { value.copy(document = null) }
             }
             return value

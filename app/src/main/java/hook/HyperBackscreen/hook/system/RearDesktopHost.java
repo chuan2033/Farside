@@ -41,6 +41,7 @@ import hook.HyperBackscreen.common.RearDesktopPolicy;
 import hook.HyperBackscreen.common.RearDesktopSession;
 import hook.HyperBackscreen.common.RearDesktopSession.Decision;
 import hook.HyperBackscreen.common.RearDesktopSession.EndReason;
+import hook.HyperBackscreen.common.RuntimeStateReporter;
 import hook.HyperBackscreen.hook.ModuleMain;
 
 /**
@@ -255,6 +256,7 @@ final class RearDesktopHost {
         castSuspended = false;
         castActive = true;
         log(Log.INFO, "cast task " + rootTaskId + " on rear user=" + castUserId, null);
+        RuntimeStateReporter.report(module, "rear_cast.task", "on_rear task=" + rootTaskId + " user=" + castUserId);
         syncDisplayHold("cast to rear");
         scheduleCheck(TRANSITION_POLL_MS);
     }
@@ -275,6 +277,7 @@ final class RearDesktopHost {
         castActive = false;
         castSuspended = false;
         log(Log.INFO, "cast task " + castTaskId + " left rear (" + reason + ")", null);
+        RuntimeStateReporter.report(module, "rear_cast.task", "left_rear task=" + castTaskId + " reason=" + reason);
         castTaskId = RearCastPolicy.UNKNOWN;
         syncDisplayHold(reason);
     }
@@ -412,6 +415,8 @@ final class RearDesktopHost {
         boolean locked = keyguardLocked();
         Decision decision = SESSION.onLaunchRequest(requestId, sender.userId, component.flattenToString(),
                 component.getPackageName(), locked, ROM_LAUNCH_AUTHORIZATION_SUPPORTED, SystemClock.elapsedRealtime());
+        RuntimeStateReporter.report(module, "rear_desktop.last_launch", "decision=" + decision.kind
+                + " code=" + decision.resultCode + " package=" + component.getPackageName() + " locked=" + locked);
         switch (decision.kind) {
             case LAUNCH:
                 log(Log.INFO, "launch requested session=" + decision.sessionId + " request=" + requestId
