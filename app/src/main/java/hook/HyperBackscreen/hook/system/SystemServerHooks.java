@@ -19,7 +19,6 @@ import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.RearScreenSleepPolicy;
 import hook.HyperBackscreen.common.RearScreenWakeMatcher;
 import hook.HyperBackscreen.hook.ModuleMain;
-import hook.HyperBackscreen.scene.SceneRuntime;
 
 /**
  * system_server 进程里的 Hook：背屏封面显示开关、背屏双击 / 定时关闭期间的唤醒拦截、
@@ -240,9 +239,7 @@ public final class SystemServerHooks {
                         if (rearGroup && PrefsBridge.isRearScreenScheduleActiveNow(module)) {
                             return (long) Constants.REAR_SCREEN_SCHEDULE_OFF_TIMEOUT_MS;
                         }
-                        // 场景替换了背屏息屏时间就用场景的（锁外算好的值，这里只读）。
-                        long overrideMillis = SceneRuntime.screenOffTimeoutMillis(
-                                PrefsBridge.readRearScreenOffTimeoutMillis(module));
+                        long overrideMillis = PrefsBridge.readRearScreenOffTimeoutMillis(module);
                         // 游戏（主屏高负载）期间如果开了「保持背屏亮」，强制按「一直亮屏」处理：
                         // 游戏模式会把 subscreen_display_time 改写成 30 秒，只抬设置值挡不住。
                         if (overrideMillis <= 0L
@@ -279,7 +276,7 @@ public final class SystemServerHooks {
                         int reason = (Integer) chain.getArgs().get(1);
                         if (RearScreenSleepPolicy.keepsRearAwakeOnPowerButton(
                                 reason,
-                                SceneRuntime.screenOffTimeoutMillis(PrefsBridge.readRearScreenOffTimeoutMillis(module)),
+                                PrefsBridge.readRearScreenOffTimeoutMillis(module),
                                 PrefsBridge.isRearScreenScheduleActiveNow(module))) {
                             module.log(Log.INFO, Constants.LOG_TAG,
                                     "Rear screen kept awake on power button sleep");

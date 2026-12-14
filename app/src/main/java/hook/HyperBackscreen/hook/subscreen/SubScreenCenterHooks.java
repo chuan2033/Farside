@@ -53,8 +53,6 @@ import hook.HyperBackscreen.bridge.PrefsBridge;
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.NativeRearFeatures;
 import hook.HyperBackscreen.panel.RearDesktopPanel;
-import hook.HyperBackscreen.scene.SceneWallpaperHost;
-import hook.HyperBackscreen.scene.SubscreenSceneHost;
 import hook.HyperBackscreen.panel.SwipePanelHost;
 import hook.HyperBackscreen.batteryring.BatteryRingHost;
 import hook.HyperBackscreen.hook.target.LauncherEntryFields;
@@ -557,15 +555,6 @@ public final class SubScreenCenterHooks {
             } catch (Throwable error) {
                 module.log(Log.WARN, Constants.LOG_TAG, "Rear desktop panel start failed: " + error);
             }
-            try {
-                Object application = Class.forName("android.app.ActivityThread")
-                        .getMethod("currentApplication").invoke(null);
-                if (application instanceof Context) {
-                    SubscreenSceneHost.start(module, (Context) application);
-                }
-            } catch (Throwable error) {
-                module.log(Log.WARN, Constants.LOG_TAG, "Scene host start failed: " + error);
-            }
         });
         module.hookMethodIfPresent(
                 findDeclaredMethod(launcherClass, "dispatchTouchEvent", MotionEvent.class),
@@ -757,8 +746,6 @@ public final class SubScreenCenterHooks {
                             pendingRearSelections.remove(panel);
                         }
                         AutoWallpaperRotationHost.onWallpaperCommitted(panel);
-                        // 用户自己换了壁纸时，场景壁纸据此不再替换、离开时也不恢复。
-                        attachSceneWallpaper(panelMembers, panel);
                     }
                     return result;
                 }
@@ -824,7 +811,6 @@ public final class SubScreenCenterHooks {
                                 panel,
                                 module,
                                 (target, order) -> rotateToNextRearWallpaper(panelMembers, target, order));
-                        attachSceneWallpaper(panelMembers, panel);
                     }
                     return result;
                 });
@@ -843,7 +829,6 @@ public final class SubScreenCenterHooks {
                 chain -> {
                     if (chain.getThisObject() instanceof View panel) {
                         AutoWallpaperRotationHost.release(panel);
-                        SceneWallpaperHost.detach(panel);
                     }
                     return chain.proceed();
                 });
@@ -854,7 +839,6 @@ public final class SubScreenCenterHooks {
                     Object result = chain.proceed();
                     if (chain.getThisObject() instanceof View panel) {
                         AutoWallpaperRotationHost.onPanelStateChanged(panel);
-                        attachSceneWallpaper(panelMembers, panel);
                     }
                     // 同一个方法只能挂一次，歌词的息屏联动也从这里转发（参数是 inAod）。
                     Object inAod = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
@@ -874,9 +858,11 @@ public final class SubScreenCenterHooks {
             @NonNull View panel,
             @NonNull String order
     ) {
-        // 场景壁纸显示期间不定时换壁纸，离开场景恢复原壁纸后再继续。
-        if (SceneWallpaperHost.holding()) return false;
-        if (!wallpaperSwitchable(panelMembers, panel)) return false;
+        if (SwipePanelHost.isShowing()) return false;
+        Object editing = readField(panelMembers.getEditing(), panel);
+        if (Boolean.TRUE.equals(editing)) return false;
+        Object state = readField(panelMembers.getState(), panel);
+        if (state instanceof Number && ((Number) state).intValue() != 0) return false;
 
         Object listValue = readField(panelMembers.getWidgets(), panel);
         if (!(listValue instanceof List<?> widgets) || widgets.size() < 2) return false;
@@ -891,85 +877,23 @@ public final class SubScreenCenterHooks {
         if (nextIndex < 0) return false;
         Integer nextId = resolveWallpaperIdAtIndex(widgets, nextIndex);
         if (nextId == null) return false;
-        return switchWallpaperTo(panelMembers, panel, widgets, nextIndex, nextId,
-                "Auto wallpaper switch requested: id=" + nextId + ", index=" + currentIndex + "->" + nextIndex);
-    }
 
-    /** 面板在首页状态、没有在编辑、快捷面板没有打开：这时才能切壁纸。 */
-    private boolean wallpaperSwitchable(@NonNull MainPanelMembers panelMembers, @NonNull View panel) {
-        if (SwipePanelHost.isShowing()) return false;
-        Object editing = readField(panelMembers.getEditing(), panel);
-        if (Boolean.TRUE.equals(editing)) return false;
-        Object state = readField(panelMembers.getState(), panel);
-        return !(state instanceof Number && ((Number) state).intValue() != 0);
-    }
-
-    /** 切到列表里的某一张；提交后与定时换壁纸一样同步到系统设置。 */
-    private boolean switchWallpaperTo(
-            @NonNull MainPanelMembers panelMembers,
-            @NonNull View panel,
-            @NonNull List<?> widgets,
-            int index,
-            int id,
-            @NonNull String logMessage
-    ) {
         PendingRearSelection pending = new PendingRearSelection(
-                id,
-                index,
+                nextId,
+                nextIndex,
                 SystemClock.elapsedRealtime(),
                 true);
         pendingRearSelections.put(panel, pending);
         try {
-            panelMembers.getSwitchWallpaper().invoke(panel, index, widgets);
-            module.log(Log.INFO, Constants.LOG_TAG, logMessage);
+            panelMembers.getSwitchWallpaper().invoke(panel, nextIndex, widgets);
+            module.log(Log.INFO, Constants.LOG_TAG,
+                    "Auto wallpaper switch requested: id=" + nextId
+                            + ", index=" + currentIndex + "->" + nextIndex);
             return true;
         } catch (Throwable error) {
             pendingRearSelections.remove(panel);
-            module.log(Log.WARN, Constants.LOG_TAG, "Rear wallpaper switch failed", error);
+            module.log(Log.WARN, Constants.LOG_TAG, "Auto wallpaper switch failed", error);
             return false;
-        }
-    }
-
-    /** 主面板恢复或状态变化：交给场景壁纸对一次壁纸。失败只记日志。 */
-    private void attachSceneWallpaper(@NonNull MainPanelMembers panelMembers, @NonNull View panel) {
-        try {
-            SceneWallpaperHost.attach(panel, new SceneWallpaperHost.Applier() {
-                @Nullable
-                @Override
-                public Integer currentId(@NonNull View target) {
-                    return resolveWallpaperId(panelMembers, target, false);
-                }
-
-                @NonNull
-                @Override
-                public List<Integer> ids(@NonNull View target) {
-                    List<Integer> ids = new ArrayList<>();
-                    Object listValue = readField(panelMembers.getWidgets(), target);
-                    if (!(listValue instanceof List<?> widgets)) return ids;
-                    for (int i = 0; i < widgets.size(); i++) {
-                        Integer id = resolveWallpaperIdAtIndex(widgets, i);
-                        if (id != null) ids.add(id);
-                    }
-                    return ids;
-                }
-
-                @Override
-                public boolean switchTo(@NonNull View target, int id) {
-                    if (!wallpaperSwitchable(panelMembers, target)) return false;
-                    Object listValue = readField(panelMembers.getWidgets(), target);
-                    if (!(listValue instanceof List<?> widgets)) return false;
-                    for (int i = 0; i < widgets.size(); i++) {
-                        Integer candidate = resolveWallpaperIdAtIndex(widgets, i);
-                        if (candidate != null && candidate == id) {
-                            return switchWallpaperTo(panelMembers, target, widgets, i, id,
-                                    "Scene wallpaper switch requested: id=" + id + ", index=" + i);
-                        }
-                    }
-                    return false;
-                }
-            });
-        } catch (Throwable error) {
-            module.log(Log.DEBUG, Constants.LOG_TAG, "Scene wallpaper sync failed: " + error);
         }
     }
 

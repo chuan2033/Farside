@@ -106,19 +106,23 @@ internal class MainPanelMembers(
         /** 壁纸条目里保存的数据对象：toString 以 `Widget{mId=` 开头的那个字段，按条目类缓存。 */
         private val beanFields = java.util.concurrent.ConcurrentHashMap<Class<*>, Field>()
 
-        /** 壁纸条目的 id：取条目里数据对象 `toString()` 的 `mId`。 */
+        /** 壁纸条目的 id：取条目里数据对象 `toString()` 的 `mId`。不同壁纸的条目是同一个基类的子类，数据对象在基类里，沿父类链查找。 */
         @JvmStatic
         fun widgetId(widget: Any?): Int? {
             if (widget == null) return null
             val type = widget.javaClass
             beanFields[type]?.let { field -> return parseWidgetId(runCatching { field.get(widget) }.getOrNull()) }
-            for (field in type.declaredFields) {
-                if (field.type.isPrimitive || field.type == String::class.java) continue
-                field.isAccessible = true
-                val value = runCatching { field.get(widget) }.getOrNull() ?: continue
-                val id = parseWidgetId(value) ?: continue
-                beanFields[type] = field
-                return id
+            var owner: Class<*>? = type
+            while (owner != null && owner != Any::class.java) {
+                for (field in owner.declaredFields) {
+                    if (field.type.isPrimitive || field.type == String::class.java) continue
+                    if (java.lang.reflect.Modifier.isStatic(field.modifiers)) continue
+                    val value = runCatching { field.isAccessible = true; field.get(widget) }.getOrNull() ?: continue
+                    val id = parseWidgetId(value) ?: continue
+                    beanFields[type] = field
+                    return id
+                }
+                owner = owner.superclass
             }
             return null
         }

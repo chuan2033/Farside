@@ -112,9 +112,6 @@ import hook.HyperBackscreen.ui.function.FunctionPage
 import hook.HyperBackscreen.ui.function.RearContentPage
 import hook.HyperBackscreen.ui.function.RearLyricDisplayPage
 import hook.HyperBackscreen.ui.function.rememberLyricAppsState
-import hook.HyperBackscreen.ui.function.RearSceneEditPage
-import hook.HyperBackscreen.ui.function.RearScenePage
-import hook.HyperBackscreen.ui.function.rememberSceneRulesState
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.ui.function.RearDesktopPage
 import hook.HyperBackscreen.ui.function.RearWallpaperPage
@@ -395,15 +392,7 @@ internal fun HomeScreen(
     val lyricDisplayOpen = HomeRoute.RearLyricDisplay in backStack
     LaunchedEffect(lyricDisplayOpen) {
         if (lyricDisplayOpen) lyricApps.load()
-    }
-    // 场景规则：场景列表页和编辑页共用，进入场景列表页时从偏好读一次。
-    val sceneRules = rememberSceneRulesState()
-    var editingSceneId by rememberSaveable { mutableStateOf<String?>(null) }
-    val sceneOpen = HomeRoute.RearScene in backStack
-    LaunchedEffect(sceneOpen) {
-        if (sceneOpen) sceneRules.load()
-    }
-    // Covered entries can remain composed in miuix-nav 0.9.4; release their input focus.
+    }    // Covered entries can remain composed in miuix-nav 0.9.4; release their input focus.
     LaunchedEffect(backStack.lastOrNull()) {
         focusManager.clearFocus()
     }
@@ -565,19 +554,6 @@ internal fun HomeScreen(
                         lyricApps = lyricApps.value ?: PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
                         onLyricAppsChange = lyricApps::update,
                         onChooseApps = { openDetail(page, HomeRoute.RearLyricAppPicker) },
-                        onBack = { navigateBackFrom(page) }
-                    )
-                    HomeRoute.RearScene -> RearScenePage(
-                        state = sceneRules,
-                        onEdit = { id ->
-                            editingSceneId = id
-                            openDetail(page, HomeRoute.RearSceneEdit)
-                        },
-                        onBack = { navigateBackFrom(page) }
-                    )
-                    HomeRoute.RearSceneEdit -> RearSceneEditPage(
-                        state = sceneRules,
-                        ruleId = editingSceneId,
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.RearLyricAppPicker -> AppPickerPage(

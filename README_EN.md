@@ -74,7 +74,6 @@ When the rear screen sleeps on timeout, apps opened from the rear desktop or cas
 | --- | --- | --- |
 | Rear-screen battery ring | Off | Shows battery level around the camera contour in 1% steps; separate colors for normal, charging and low battery; adjustable percentage text, line size and width, charging sweep and low-battery threshold |
 | Follow the cover color while playing music | On | The battery ring uses the song cover color during playback; charging and low battery keep their own colors |
-| Scenes | No scenes | While a time range, charging, connected headphones or Bluetooth audio, and music playback (all that you set) match, temporarily switch the rear wallpaper, rear-screen sleep timer, battery ring and Farside music card; your settings return when the conditions stop matching. If several scenes match, the one higher in the list wins; up to 20 scenes |
 | 18 Pro features | On | AI rear-screen entries, device and download adaptation, app-card unlocking, Personal Assistant store adaptation and AI app-card index synchronization |
 | Module entry | Rear screen settings | Shows the entry on Theme Manager's rear-screen settings page, or at the top / middle / bottom of the system Settings home page; can be turned off |
 | Configuration backup / restore | — | Exports every setting to `Farside-config.json` in the storage root and reads it back |
@@ -83,8 +82,6 @@ When the rear screen sleeps on timeout, apps opened from the rear desktop or cas
 Starting with the OS4.0.10.0 beta, the Xiaomi 17 Pro Max ships the 18 Pro rear-screen features itself. When Farside detects this, "18 Pro features" and "Face enrollment compatibility" are greyed out and the system handles them; on older systems the module enables them as before.
 
 Appearance settings include system/light/dark themes, dynamic colors, standard or floating navigation, and liquid glass. Floating navigation and liquid glass default off; bottom-bar blur and launch-time update checks default on.
-
-A scene's wallpaper is chosen by its position in the list shown when you long-press the rear screen; the list becomes available after you open the rear screen home once. If you change the wallpaper yourself during a scene, the original wallpaper is left alone when the scene ends. A new rear-screen sleep timer applies the next time the system recalculates its timeout: right away when you plug in or unplug the charger, otherwise on your next interaction with the phone.
 
 A search field at the top of the Features page finds features and settings by name, description or the page they live on; picking a result opens that page, scrolls to the matching row and briefly highlights it.
 
@@ -107,8 +104,8 @@ Install the APK, enable the module in your framework, select all five scopes bel
 
 | Scope | Purpose |
 | --- | --- |
-| `system` | Protection prompt, per-app double-tap wake / sleep interception, rear-screen sleep timer, gaming keep-on, scheduled off, rear desktop and casting, rear density, camera avoidance, the sleep timer of scenes |
-| `com.xiaomi.subscreencenter` | Long press, timed wallpaper rotation, video wallpaper resume and audio, app cards and quick panel, widgets, music card and lyrics, battery ring, confirmed wallpaper-selection sync, the wallpaper / battery ring / music card of scenes |
+| `system` | Protection prompt, per-app double-tap wake / sleep interception, rear-screen sleep timer, gaming keep-on, scheduled off, rear desktop and casting, rear density, camera avoidance |
+| `com.xiaomi.subscreencenter` | Long press, timed wallpaper rotation, video wallpaper resume and audio, app cards and quick panel, widgets, music card and lyrics, battery ring, confirmed wallpaper-selection sync |
 | `com.android.thememanager` | Wallpaper limits/application, rear-screen settings entry, video wallpaper import limits and audio, AI rear screen and face-count compatibility |
 | `com.miui.personalassistant` | Rear-screen app-card store request adaptation |
 | `com.android.settings` | Farside entry on the system Settings home page; the app requests this scope when you choose a Settings position for the module entry |
@@ -121,7 +118,7 @@ A warning about `vendor.display.builtin_presentation=0` indicates that rear-disp
 
 Immediately after reproduction, open Home → Logs and generate a ZIP before reapplying wallpapers or restarting hosts. Closing the progress card does not cancel the task. Share manually when ready; failures can be retried and nothing is sent automatically.
 
-Schema 9 includes device/host versions, settings, hook status, a `runtime-state.txt` table of feature runtime states (rear lyric subscription and display verdicts, Farside music card attachment and lyric state, rear casting, scheduled rear screen off, scene conditions and active rules; it includes the package and title of the song playing), filtered logs, system diagnostics, resource paths and metadata, editConfig text, and Theme Manager's `rearScreen.db` with WAL/SHM copies. It also includes both AI app-card indexes with an ID comparison, local/remote/pending preference snapshots, appearance settings, and persistent events for panel lifecycle and preference synchronization. The AI database contributes schema information only. Wallpaper image/video bytes are not copied. Archives may contain app selections and other private information; inspect them before sharing.
+Schema 9 includes device/host versions, settings, hook status, a `runtime-state.txt` table of feature runtime states (rear lyric subscription and display verdicts, Farside music card attachment and lyric state, rear casting, scheduled rear screen off; it includes the package and title of the song playing), filtered logs, system diagnostics, resource paths and metadata, editConfig text, and Theme Manager's `rearScreen.db` with WAL/SHM copies. It also includes both AI app-card indexes with an ID comparison, local/remote/pending preference snapshots, appearance settings, and persistent events for panel lifecycle and preference synchronization. The AI database contributes schema information only. Wallpaper image/video bytes are not copied. Archives may contain app selections and other private information; inspect them before sharing.
 
 Complete collection requires root and a `su -M` implementation. Reports record permission failures, timeouts and missing files; a generated ZIP does not guarantee complete collection. Submit reproduction steps, expected/actual behavior, versions and relevant screenshots through [Issues](https://github.com/chuan2033/Farside/issues), attaching a reviewed archive when needed.
 
@@ -166,7 +163,6 @@ app/                         LSPosed module (app + hooks in one APK)
     batteryring/             Rear battery ring: geometry, layout, colors and injected view
     lyric/                   Rear live lyrics: SuperLyric subscription (3.x / 4.x), Lyricon subscription and music card artist line
     rearmusic/               Farside music card: background, lyric layout and animation, touch
-    scene/                   Scenes: condition monitoring, rule evaluation and scene wallpapers
     tile/                    Control Center tile (cast to rear)
     ui/                      Module app Compose UI, one package per page, including announcements, in-app updates and settings search
   src/debug/                 Debug-only host probe

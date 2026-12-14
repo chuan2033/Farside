@@ -57,11 +57,6 @@ internal fun FunctionPage(
                 summary = stringResource(R.string.rear_apps_summary),
                 onClick = { onOpen(HomeRoute.RearDesktop) }
             )
-            ArrowPreference(
-                title = stringResource(R.string.scene_title),
-                summary = stringResource(R.string.scene_summary),
-                onClick = { onOpen(HomeRoute.RearScene) }
-            )
             if (BatteryRingGeometry.isCalibratedDevice(Build.DEVICE)) {
                 ArrowPreference(
                     title = stringResource(R.string.function_battery_color_title),

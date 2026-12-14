@@ -21,7 +21,6 @@ import hook.HyperBackscreen.lyric.LyricStyle
 import hook.HyperBackscreen.lyric.LyricVerdict
 import hook.HyperBackscreen.lyric.ProgressAnchor
 import hook.HyperBackscreen.lyric.RearLyricPolicy
-import hook.HyperBackscreen.scene.SceneRuntime
 import io.github.libxposed.api.XposedModule
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
@@ -204,23 +203,14 @@ internal object RearMusicCardHost {
         }
     }
 
-    /** 开关变化（同步广播）。[enabled] 是设置里的开关；场景替换了这一项时按场景的值挂载。 */
+    /** 开关变化（同步广播）。 */
     fun setEnabled(enabled: Boolean) {
         PrefsBridge.setRemoteBooleanOverride(Constants.KEY_REAR_MUSIC_CARD, enabled)
-        // 用户重新打开开关：允许再试一次。
-        applyEnabled(SceneRuntime.musicCard(enabled), retry = enabled)
-    }
-
-    /** 场景替换的开关变了。 */
-    fun refreshForScene() {
-        applyEnabled(isEnabled(), retry = false)
-    }
-
-    private fun applyEnabled(effective: Boolean, retry: Boolean) {
-        report("music_card.enabled", effective.toString())
+        report("music_card.enabled", enabled.toString())
         runOnMain {
-            if (retry && effective) suspended = false
-            candidates.values.toList().forEach { if (effective) attach(it) else detach(it) }
+            // 用户重新打开开关：允许再试一次。
+            if (enabled) suspended = false
+            candidates.values.toList().forEach { if (enabled) attach(it) else detach(it) }
         }
     }
 
@@ -518,7 +508,7 @@ internal object RearMusicCardHost {
 
     private fun isEnabled(): Boolean {
         val current = module ?: return false
-        return runCatching { SceneRuntime.musicCard(PrefsBridge.shouldUseRearMusicCard(current)) }.getOrDefault(false)
+        return runCatching { PrefsBridge.shouldUseRearMusicCard(current) }.getOrDefault(false)
     }
 
     private inline fun forEachCard(action: (RearMusicCardView) -> Unit) {

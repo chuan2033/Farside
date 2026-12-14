@@ -142,8 +142,6 @@ public final class Constants {
     public static final String KEY_REAR_LYRIC_APPS = "rear_lyric_apps";
     /** Farside 音乐卡片：背屏自带音乐卡片的画面由模块绘制（模糊封面、流动背景、逐字歌词），卡片的创建与播放控制仍由宿主负责。 */
     public static final String KEY_REAR_MUSIC_CARD = "rear_music_card";
-    /** 按场景自动切换的规则，JSON 数组，列表顺序就是优先级，见 SceneRules。 */
-    public static final String KEY_SCENE_RULES = "scene_rules";
     public static final String PANEL_PREFERENCE_AUTHORITY = MODULE_PACKAGE + ".PanelPreferences";
     public static final String PANEL_PREFERENCE_METHOD_SET = "set_panel_preference";
     /** 模块 → 宿主同步广播的签名级权限：宿主注册接收器时要求发送方持有，挡住第三方应用。 */
@@ -171,16 +169,6 @@ public final class Constants {
      */
     public static final String ACTION_SYNC_REAR_LYRIC =
             MODULE_PACKAGE + ".action.SYNC_REAR_LYRIC";
-    /**
-     * 场景规则变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新的规则 JSON。背屏中心与 system_server 都接收，
-     * 记下这个值后重新计算场景。
-     */
-    public static final String ACTION_SYNC_SCENES =
-            MODULE_PACKAGE + ".action.SYNC_SCENES";
-    /** 背屏中心向模块报告背屏壁纸列表：extras 为壁纸 id 数组（按列表顺序）与当前壁纸 id。 */
-    public static final String PANEL_WALLPAPER_METHOD_REPORT = "report_rear_wallpapers";
-    public static final String EXTRA_REAR_WALLPAPER_IDS = "rear_wallpaper_ids";
-    public static final String EXTRA_REAR_WALLPAPER_CURRENT = "rear_wallpaper_current";
     /** 背屏小部件列表变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新的列表串，背屏中心即时重排页面。 */
     public static final String ACTION_SYNC_REAR_WIDGETS =
             MODULE_PACKAGE + ".action.SYNC_REAR_WIDGETS";

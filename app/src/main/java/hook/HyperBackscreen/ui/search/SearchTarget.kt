@@ -7,7 +7,6 @@ import hook.HyperBackscreen.ui.navigation.HomeRoute.BatteryColor
 import hook.HyperBackscreen.ui.navigation.HomeRoute.RearContent
 import hook.HyperBackscreen.ui.navigation.HomeRoute.RearDesktop
 import hook.HyperBackscreen.ui.navigation.HomeRoute.RearLyricDisplay
-import hook.HyperBackscreen.ui.navigation.HomeRoute.RearScene
 import hook.HyperBackscreen.ui.navigation.HomeRoute.RearScreenTiming
 import hook.HyperBackscreen.ui.navigation.HomeRoute.RearWallpaper
 import hook.HyperBackscreen.ui.navigation.HomeRoute.Settings
@@ -71,7 +70,6 @@ internal enum class SearchTarget(
     REAR_RECORD(listOf(RearDesktop), R.string.rear_record_title),
 
     BATTERY_RING(listOf(BatteryColor), R.string.function_battery_color_title, anchored = false),
-    SCENE(listOf(RearScene), R.string.scene_title, R.string.scene_summary, anchored = false),
 
     MODULE_ENTRY(listOf(Settings), R.string.config_module_entry_title),
     APP_CARD_ENTRY(listOf(Settings), R.string.config_enable_app_card_title, R.string.config_enable_app_card_summary),
@@ -113,7 +111,6 @@ internal enum class SearchTarget(
             RearLyricDisplay -> R.string.rear_lyric_display_title
             RearDesktop -> R.string.rear_apps_title
             BatteryColor -> R.string.function_battery_color_title
-            RearScene -> R.string.scene_title
             Settings -> R.string.settings_title
             Theme -> R.string.theme_title
             else -> null
