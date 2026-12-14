@@ -18,6 +18,7 @@ internal fun RearContentPage(
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
     onRearLyricSourceChange: (LyricSourceMode) -> Unit,
     onWhitelistClick: () -> Unit,
+    onLyricDisplayClick: () -> Unit,
     disableRearScreenCover: Boolean,
     onDisableRearScreenCoverChange: (Boolean) -> Unit,
     faceEnrollmentCompat: Boolean,
@@ -58,6 +59,7 @@ internal fun RearContentPage(
             onRearMediaChange,
             onRearLyricSourceChange,
             onWhitelistClick,
+            onLyricDisplayClick,
         )
         item(key = "notifications") { RearLiveUpdateSettings() }
         item(key = "widgets") { RearWidgetSettings(onAddWidget) }

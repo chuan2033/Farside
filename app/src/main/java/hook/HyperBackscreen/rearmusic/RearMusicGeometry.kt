@@ -16,6 +16,8 @@ internal class RearMusicGeometry private constructor(
     val height: Float,
     /** 背屏右下角的物理圆角（卡片坐标）；拿不到时为 null，按 [FALLBACK_CORNER_INSET] 收进。 */
     private val bottomRightCorner: Corner?,
+    /** 歌词字号倍数（设置里的歌词字号），作用于歌词、副行、行距和息屏歌词。 */
+    private val lyricScale: Float,
 ) {
     /** 圆角的圆心与半径。 */
     data class Corner(val centerX: Float, val centerY: Float, val radius: Float)
@@ -36,9 +38,9 @@ internal class RearMusicGeometry private constructor(
     val headerArtistSize: Float = 23f * unit
     val lyricTop: Float get() = headerTop + headerCoverSize + 30f * unit
     val lyricBottom: Float = height - 52f * unit
-    val lyricFontSize: Float = 50f * unit
-    val lyricLineGap: Float = 22f * unit
-    val translationFontSize: Float = 26f * unit
+    val lyricFontSize: Float = 50f * unit * lyricScale
+    val lyricLineGap: Float = 22f * unit * lyricScale
+    val translationFontSize: Float = 26f * unit * lyricScale
     /** 当前句的上沿放在歌词区里的这个位置（比例），上面留一句已唱过的。 */
     val lyricFocusRatio: Float = 0.28f
     val progressHeight: Float = 5f * unit
@@ -100,7 +102,7 @@ internal class RearMusicGeometry private constructor(
     }
 
     // ---- 息屏 ----
-    val aodLyricFontSize: Float = 44f * unit
+    val aodLyricFontSize: Float = 44f * unit * lyricScale
     val aodCoverSize: Float = 176f * unit
     val aodTitleSize: Float = 40f * unit
     val aodArtistSize: Float = 30f * unit
@@ -135,9 +137,15 @@ internal class RearMusicGeometry private constructor(
         /** 进度条触控区在进度条上下各放宽的距离（设计稿像素）。 */
         const val PROGRESS_TOUCH_SLOP = 30f
 
-        fun of(width: Float, height: Float, bottomRightCorner: Corner? = null): RearMusicGeometry? {
+        fun of(
+            width: Float,
+            height: Float,
+            bottomRightCorner: Corner? = null,
+            lyricScale: Float = 1f,
+        ): RearMusicGeometry? {
             if (width <= 0f || height <= 0f) return null
-            return RearMusicGeometry(width, height, bottomRightCorner?.takeIf { it.radius > 0f })
+            val scale = if (lyricScale.isFinite() && lyricScale > 0f) lyricScale else 1f
+            return RearMusicGeometry(width, height, bottomRightCorner?.takeIf { it.radius > 0f }, scale)
         }
 
         /** 左侧镜头留白占卡片宽度的比例，与宿主音乐卡片模板的 isQ200 判断一致。 */

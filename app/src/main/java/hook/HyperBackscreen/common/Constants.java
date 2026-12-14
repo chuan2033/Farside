@@ -136,6 +136,10 @@ public final class Constants {
     public static final String KEY_REAR_LYRIC_IN_AOD = "rear_lyric_in_aod";
     /** 背屏实时歌词来源：auto 同时订阅 SuperLyric 与词幕并自动挑选，superlyric / lyricon 只订阅一家。 */
     public static final String KEY_REAR_LYRIC_SOURCE = "rear_lyric_source";
+    /** Farside 音乐卡片的歌词样式（副行内容、字号、对齐、无歌词时的显示），JSON，见 LyricStyle。 */
+    public static final String KEY_REAR_LYRIC_STYLE = "rear_lyric_style";
+    /** 按播放器包名保存的歌词来源与时间偏移，JSON，见 LyricAppSettings。 */
+    public static final String KEY_REAR_LYRIC_APPS = "rear_lyric_apps";
     /** Farside 音乐卡片：背屏自带音乐卡片的画面由模块绘制（模糊封面、流动背景、逐字歌词），卡片的创建与播放控制仍由宿主负责。 */
     public static final String KEY_REAR_MUSIC_CARD = "rear_music_card";
     public static final String PANEL_PREFERENCE_AUTHORITY = MODULE_PACKAGE + ".PanelPreferences";
@@ -161,7 +165,7 @@ public final class Constants {
      * 背屏实时歌词开关变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新值，背屏中心即时生效。
      * {@link #EXTRA_PREFERENCE_KEY} 缺省为 {@link #KEY_ENABLE_REAR_LYRIC}（注册 / 注销订阅），
      * 也可以是 {@link #KEY_REAR_LYRIC_IN_AOD} 或 {@link #KEY_REAR_MUSIC_CARD}；
-     * 键为 {@link #KEY_REAR_LYRIC_SOURCE} 时新值是字符串（重新选择订阅的歌词来源）。
+     * 键为 {@link #KEY_REAR_LYRIC_SOURCE}、{@link #KEY_REAR_LYRIC_STYLE}、{@link #KEY_REAR_LYRIC_APPS} 时新值是字符串。
      */
     public static final String ACTION_SYNC_REAR_LYRIC =
             MODULE_PACKAGE + ".action.SYNC_REAR_LYRIC";

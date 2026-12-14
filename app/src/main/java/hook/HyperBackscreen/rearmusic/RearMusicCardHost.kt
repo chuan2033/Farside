@@ -14,7 +14,10 @@ import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.BackgroundTasks
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.common.RuntimeStateReporter
+import hook.HyperBackscreen.lyric.LyricAppSetting
+import hook.HyperBackscreen.lyric.LyricAppSettings
 import hook.HyperBackscreen.lyric.LyricLineUpdate
+import hook.HyperBackscreen.lyric.LyricStyle
 import hook.HyperBackscreen.lyric.LyricVerdict
 import hook.HyperBackscreen.lyric.ProgressAnchor
 import hook.HyperBackscreen.lyric.RearLyricPolicy
@@ -64,6 +67,8 @@ internal object RearMusicCardHost {
     private var lyricCandidates: List<LyricLineUpdate> = emptyList()
     private var lyricEnabled = false
     private var lyricInAod = false
+    private var lyricStyle = LyricStyle()
+    private var lyricApps: Map<String, LyricAppSetting> = emptyMap()
     private var launcherResumed = false
     private var aod = false
 
@@ -174,15 +179,24 @@ internal object RearMusicCardHost {
         }
     }
 
-    /** 歌词开关、息屏歌词开关或各来源最近的歌词变化（由 RearLyricHost 转发，最近收到的在前）。 */
-    fun onLyricState(lines: List<LyricLineUpdate>, enabled: Boolean, showInAod: Boolean) {
+    /** 歌词开关、息屏歌词开关、歌词设置或各来源最近的歌词变化（由 RearLyricHost 转发，最近收到的在前）。 */
+    fun onLyricState(
+        lines: List<LyricLineUpdate>,
+        enabled: Boolean,
+        showInAod: Boolean,
+        style: LyricStyle,
+        apps: Map<String, LyricAppSetting>,
+    ) {
         runOnMain {
             lyricCandidates = lines
             lyricEnabled = enabled
+            lyricStyle = style
+            lyricApps = apps
             val aodChanged = lyricInAod != showInAod
             lyricInAod = showInAod
             candidates.values.forEach { candidate ->
                 val card = candidate.card ?: return@forEach
+                card.setStyle(style, enabled)
                 pushLyrics(candidate, card)
                 if (aodChanged) card.setAod(aod, lyricInAod, animate = false)
             }
@@ -239,6 +253,7 @@ internal object RearMusicCardHost {
             synchronized(heldRoots) { heldRoots += root }
             refl.selfPause(root)
             card.setAod(aod, lyricInAod, animate = false)
+            card.setStyle(lyricStyle, lyricEnabled)
             card.setActive(launcherResumed && group.isShown)
             pushTrack(candidate)
             pushLyrics(candidate, card)
@@ -285,6 +300,7 @@ internal object RearMusicCardHost {
                     title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE),
                     artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                         ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+                    album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM),
                     packageName = refl.clientPackage(element),
                     playing = refl.playing(element),
                     duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
@@ -314,7 +330,13 @@ internal object RearMusicCardHost {
         val refl = reflection ?: return
         val cardPackage = refl.clientPackage(element)
         val title = refl.metadata(element)?.getString(MediaMetadata.METADATA_KEY_TITLE)
-        val line = RearLyricPolicy.pickLine(lyricCandidates, cardPackage, title) ?: return
+        val appSetting = LyricAppSettings.of(lyricApps, cardPackage)
+        val line = RearLyricPolicy.pickLine(lyricCandidates, cardPackage, title, appSetting.source) ?: run {
+            // 这个 App 指定的来源还没有歌词：其它来源的不用。
+            report("music_card.lyrics", LyricVerdict.NO_LYRIC.stateName)
+            card.setLyrics(null)
+            return
+        }
         // 卡片停在封面模式、点封面不切换，就是这里的结果不是 showing。
         val verdict = RearLyricPolicy.musicCardVerdict(lyricEnabled, line, cardPackage, title)
         report(
@@ -347,6 +369,7 @@ internal object RearMusicCardHost {
                 document = document,
                 singleLine = RearLyricPolicy.normalize(line.text),
                 anchor = line.anchor,
+                offsetMs = appSetting.offsetMs,
             )
         )
     }

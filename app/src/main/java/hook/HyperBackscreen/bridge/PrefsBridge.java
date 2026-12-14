@@ -23,7 +23,10 @@ import hook.HyperBackscreen.common.RearDesktopPolicy;
 import hook.HyperBackscreen.common.RearScreenSchedule;
 import hook.HyperBackscreen.common.RearScreenWakeMatcher;
 import hook.HyperBackscreen.hook.subscreen.AutoWallpaperRotationPolicy;
+import hook.HyperBackscreen.lyric.LyricAppSetting;
+import hook.HyperBackscreen.lyric.LyricAppSettings;
 import hook.HyperBackscreen.lyric.LyricSourceMode;
+import hook.HyperBackscreen.lyric.LyricStyle;
 import io.github.libxposed.api.XposedModule;
 import io.github.libxposed.service.XposedService;
 
@@ -183,6 +186,9 @@ public final class PrefsBridge {
     public static final boolean DEFAULT_REAR_LYRIC_IN_AOD = false;
     /** 歌词来源默认自动：SuperLyric 与词幕都订阅，按卡片 App 和内容完整程度挑选。 */
     public static final String DEFAULT_REAR_LYRIC_SOURCE = "auto";
+    /** 歌词样式与按应用设置默认为空 JSON 对象：各项取默认值。 */
+    public static final String DEFAULT_REAR_LYRIC_STYLE = "{}";
+    public static final String DEFAULT_REAR_LYRIC_APPS = "{}";
     /** Farside 音乐卡片默认开：不依赖其它模块，宿主找不到挂载点时自动保留原卡片。 */
     public static final boolean DEFAULT_REAR_MUSIC_CARD = true;
     /** 投到背屏的应用也调整背屏密度：默认开，与背屏桌面启动的应用一致。 */
@@ -238,6 +244,8 @@ public final class PrefsBridge {
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_COLOR_LOW, DEFAULT_BATTERY_COLOR);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_POSITION, DEFAULT_BATTERY_PERCENT_POSITION);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
+        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
+        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT, DEFAULT_BATTERY_PERCENT_OFFSET_X);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT, DEFAULT_BATTERY_PERCENT_OFFSET_X);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_Y, DEFAULT_BATTERY_PERCENT_OFFSET_Y);
@@ -1011,6 +1019,15 @@ public final class PrefsBridge {
                 return value.equals("contour") || value.equals("twin") ? value : null;
             case Constants.KEY_REAR_LYRIC_SOURCE:
                 return LyricSourceMode.fromPref(value).getPrefValue().equals(value) ? value : null;
+            case Constants.KEY_REAR_LYRIC_STYLE: {
+                // 读出来再写回去：未知字段丢掉、越界值夹回范围；整段读不出来时不恢复这一项。
+                LyricStyle style = LyricStyle.decodeOrNull(value);
+                return style == null ? null : LyricStyle.encode(style);
+            }
+            case Constants.KEY_REAR_LYRIC_APPS: {
+                Map<String, LyricAppSetting> apps = LyricAppSettings.decodeOrNull(value);
+                return apps == null ? null : LyricAppSettings.encode(apps);
+            }
             case Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT:
             case Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT:
                 // 空串表示「该侧没调过」，是合法值。
@@ -1352,6 +1369,24 @@ public final class PrefsBridge {
         return writeStringFromUiCommitted(context, Constants.KEY_REAR_LYRIC_SOURCE, value);
     }
 
+    public static String readRearLyricStyleForUi(@NonNull Context context) {
+        return readStringForUi(context, Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
+    }
+
+    /** 同 {@link #writeEnableRearLyricFromUi}：同步提交，成功后才发同步广播。 */
+    public static boolean writeRearLyricStyleFromUi(@NonNull Context context, @NonNull String value) {
+        return writeStringFromUiCommitted(context, Constants.KEY_REAR_LYRIC_STYLE, value);
+    }
+
+    public static String readRearLyricAppsForUi(@NonNull Context context) {
+        return readStringForUi(context, Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
+    }
+
+    /** 同 {@link #writeEnableRearLyricFromUi}：同步提交，成功后才发同步广播。 */
+    public static boolean writeRearLyricAppsFromUi(@NonNull Context context, @NonNull String value) {
+        return writeStringFromUiCommitted(context, Constants.KEY_REAR_LYRIC_APPS, value);
+    }
+
     public static boolean readRearMusicCardForUi(@NonNull Context context) {
         return readForUi(context, Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
     }
@@ -1637,6 +1672,24 @@ public final class PrefsBridge {
         return override instanceof String
                 ? (String) override
                 : readStringForHook(module, Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
+    }
+
+    /** 背屏中心读歌词样式：同步广播刚送到的值优先。 */
+    @NonNull
+    public static String readRearLyricStyle(@NonNull XposedModule module) {
+        return readLyricString(module, Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
+    }
+
+    /** 背屏中心读按应用的歌词设置：同步广播刚送到的值优先。 */
+    @NonNull
+    public static String readRearLyricApps(@NonNull XposedModule module) {
+        return readLyricString(module, Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
+    }
+
+    @NonNull
+    private static String readLyricString(@NonNull XposedModule module, @NonNull String key, @NonNull String def) {
+        Object override = liveOverride(sRemoteStringOverrides, key);
+        return override instanceof String ? (String) override : readStringForHook(module, key, def);
     }
 
     /** 背屏中心读「Farside 音乐卡片」：同步广播刚送到的值优先。 */
@@ -2066,6 +2119,8 @@ public final class PrefsBridge {
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_COLOR_LOW);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_POSITION);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_SOURCE);
+            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_STYLE);
+            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_APPS);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT);
@@ -2197,6 +2252,8 @@ public final class PrefsBridge {
                     Constants.KEY_BATTERY_PERCENT_POSITION,
                     DEFAULT_BATTERY_PERCENT_POSITION);
             syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
+            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
+            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
             syncStringKey(
                     localPrefs,
                     remotePrefs,

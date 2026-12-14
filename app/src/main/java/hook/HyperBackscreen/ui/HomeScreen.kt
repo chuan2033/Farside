@@ -110,6 +110,9 @@ import hook.HyperBackscreen.common.PackageListCodec
 import hook.HyperBackscreen.ui.config.ConfigPage
 import hook.HyperBackscreen.ui.function.FunctionPage
 import hook.HyperBackscreen.ui.function.RearContentPage
+import hook.HyperBackscreen.ui.function.RearLyricDisplayPage
+import hook.HyperBackscreen.ui.function.rememberLyricAppsState
+import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.ui.function.RearDesktopPage
 import hook.HyperBackscreen.ui.function.RearWallpaperPage
 import hook.HyperBackscreen.ui.function.RearWidgetPickerPage
@@ -376,6 +379,12 @@ internal fun HomeScreen(
     LaunchedEffect(musicPickerOpen) {
         if (!musicPickerOpen) onMusicPickerClosed()
     }
+    // 按应用的歌词设置：歌词显示页和它的选择应用页共用，进入歌词显示页时从偏好读一次。
+    val lyricApps = rememberLyricAppsState()
+    val lyricDisplayOpen = HomeRoute.RearLyricDisplay in backStack
+    LaunchedEffect(lyricDisplayOpen) {
+        if (lyricDisplayOpen) lyricApps.load()
+    }
     // Covered entries can remain composed in miuix-nav 0.9.4; release their input focus.
     LaunchedEffect(backStack.lastOrNull()) {
         focusManager.clearFocus()
@@ -525,6 +534,18 @@ internal fun HomeScreen(
                         onBack = { navigateBackFrom(page) },
                         titleRes = R.string.music_widget_whitelist_title
                     )
+                    HomeRoute.RearLyricDisplay -> RearLyricDisplayPage(
+                        lyricApps = lyricApps.value ?: PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
+                        onLyricAppsChange = lyricApps::update,
+                        onChooseApps = { openDetail(page, HomeRoute.RearLyricAppPicker) },
+                        onBack = { navigateBackFrom(page) }
+                    )
+                    HomeRoute.RearLyricAppPicker -> AppPickerPage(
+                        selectedPackages = lyricApps.encodedPackages(),
+                        onSelectedPackagesChange = lyricApps::updatePackages,
+                        onBack = { navigateBackFrom(page) },
+                        titleRes = R.string.rear_lyric_apps_choose
+                    )
                     HomeRoute.RearMusic, HomeRoute.RearWidgets, HomeRoute.RearLiveUpdate,
                     HomeRoute.RearContent -> RearContentPage(
                         removeAppCardLimit = removeAppCardLimit,
@@ -540,6 +561,7 @@ internal fun HomeScreen(
                         onRearMediaChange = onRearMediaChange,
                         onRearLyricSourceChange = onRearLyricSourceChange,
                         onWhitelistClick = { openDetail(page, HomeRoute.MusicWhitelistAppPicker) },
+                        onLyricDisplayClick = { openDetail(page, HomeRoute.RearLyricDisplay) },
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.RearScreenRecord -> RearScreenRecordPage(onBack = { navigateBackFrom(page) })

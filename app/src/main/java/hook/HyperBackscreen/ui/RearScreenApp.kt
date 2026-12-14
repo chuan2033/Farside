@@ -442,6 +442,12 @@ internal fun RearScreenApp() {
         if (after.rearLyricSource != before.rearLyricSource) {
             sendRearLyricSourceSync(context, LyricSourceMode.fromPref(after.rearLyricSource))
         }
+        if (after.rearLyricStyle != before.rearLyricStyle) {
+            sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_STYLE, after.rearLyricStyle)
+        }
+        if (after.rearLyricApps != before.rearLyricApps) {
+            sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_APPS, after.rearLyricApps)
+        }
         if (after.rearMusicCard != before.rearMusicCard) {
             sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD, after.rearMusicCard)
         }
@@ -1076,11 +1082,16 @@ private fun sendRearLyricSync(context: Context, key: String, enabled: Boolean) {
 
 /** 通知背屏中心歌词来源已变，背屏中心按新选项重新订阅。 */
 private fun sendRearLyricSourceSync(context: Context, mode: LyricSourceMode) {
+    sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_SOURCE, mode.prefValue)
+}
+
+/** 歌词的字符串偏好（来源、样式、按应用设置）已变：把新值发给背屏中心。 */
+internal fun sendRearLyricStringSync(context: Context, key: String, value: String) {
     context.sendBroadcast(
         Intent(Constants.ACTION_SYNC_REAR_LYRIC)
             .setPackage(Constants.TARGET_PACKAGE)
-            .putExtra(Constants.EXTRA_PREFERENCE_KEY, Constants.KEY_REAR_LYRIC_SOURCE)
-            .putExtra(Constants.EXTRA_PREFERENCE_VALUE, mode.prefValue)
+            .putExtra(Constants.EXTRA_PREFERENCE_KEY, key)
+            .putExtra(Constants.EXTRA_PREFERENCE_VALUE, value)
     )
 }
 

@@ -61,6 +61,18 @@ class RearMusicLayoutTest {
         assertNull(RearMusicGeometry.of(0f, 596f))
     }
 
+    @Test fun lyricScaleOnlyAffectsLyricSizes() {
+        val base = RearMusicGeometry.of(976f, 596f)!!
+        val large = RearMusicGeometry.of(976f, 596f, lyricScale = 1.3f)!!
+        assertEquals(base.lyricFontSize * 1.3f, large.lyricFontSize, 0.01f)
+        assertEquals(base.translationFontSize * 1.3f, large.translationFontSize, 0.01f)
+        assertEquals(base.aodLyricFontSize * 1.3f, large.aodLyricFontSize, 0.01f)
+        assertEquals(base.headerTitleSize, large.headerTitleSize, 0f)
+        assertEquals(base.contentWidth, large.contentWidth, 0f)
+        // 非法倍数按 1 处理。
+        assertEquals(base.lyricFontSize, RearMusicGeometry.of(976f, 596f, lyricScale = Float.NaN)!!.lyricFontSize, 0f)
+    }
+
     @Test fun progressBarKeepsClearOfTheRoundedCorner() {
         // 实机背屏：右下角圆角半径 101，圆心 (875, 495)。
         val g = RearMusicGeometry.of(976f, 596f, RearMusicGeometry.Corner(875f, 495f, 101f))!!

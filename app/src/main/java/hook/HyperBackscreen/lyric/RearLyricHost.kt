@@ -160,7 +160,9 @@ internal object RearLyricHost {
         val refl = reflection() ?: return null
         return runCatching {
             val original = AlbumText(title as? String, artist as? String, album as? String)
-            val line = RearLyricPolicy.pickLine(candidates, refl.clientPackage(element), original.title)
+            val cardPackage = refl.clientPackage(element)
+            val appSetting = LyricAppSettings.of(appSettings(), cardPackage)
+            val line = RearLyricPolicy.pickLine(candidates, cardPackage, original.title, appSetting.source)
             val duration = refl.duration(element)
             if (!RearLyricPolicy.isLyricTitle(original.title, line)) {
                 // 正常的歌名：记下来，车载歌词把标题换掉时用它换回。还没收到歌词时判断不了是不是歌词，
@@ -176,7 +178,7 @@ internal object RearLyricHost {
                 if (card.knownDuration != duration) null else card.knownTitle
             }
             val fixed = RearLyricPolicy.restoreCarLyricAlbum(
-                original, line, refl.clientPackage(element), knownTitle,
+                original, line, cardPackage, knownTitle,
             ) ?: return@runCatching null
             if (hook.HyperBackscreen.BuildConfig.DEBUG && fixed.title != card.lastRestoredTitle) {
                 card.lastRestoredTitle = fixed.title
@@ -220,6 +222,7 @@ internal object RearLyricHost {
         report("lyric.enabled", enabled.toString())
         report("lyric.in_aod", isShowInAod().toString())
         report("lyric.source", mode.prefValue)
+        reportSettings()
         if (enabled) startSource()
         // SuperLyric 已订阅但还没拿到歌词（刚订阅、或之前一直在息屏）：补拉一次当前句，不等下一次换句。
         // 词幕连上时中心服务会补发当前状态，不用拉。
@@ -323,10 +326,44 @@ internal object RearLyricHost {
         }
     }
 
-    /** 把各来源最近的歌词与两个歌词开关交给 Farside 音乐卡片，由它按自己正在播放的 App 挑选。 */
+    /** 把各来源最近的歌词、两个歌词开关和歌词设置交给 Farside 音乐卡片，由它按自己正在播放的 App 挑选。 */
     private fun notifyMusicCard() {
         val candidates = synchronized(lock) { latestBySource.values.toList() }
-        RearMusicCardHost.onLyricState(candidates, isEnabled(), isShowInAod())
+        RearMusicCardHost.onLyricState(candidates, isEnabled(), isShowInAod(), lyricStyle(), appSettings())
+    }
+
+    /** 歌词样式或按应用设置变了：先记下新值（远程偏好回传有延迟），再刷新两种卡片。 */
+    private fun setLyricSetting(key: String, value: String) {
+        PrefsBridge.setRemoteStringOverride(key, value)
+        reportSettings()
+        runOnMain { applyAll() }
+        notifyMusicCard()
+    }
+
+    private fun reportSettings() {
+        val style = lyricStyle()
+        report(
+            "lyric.style",
+            "subtitle=${style.subtitle.name.lowercase()} size=${style.sizePercent} " +
+                "align=${style.align.name.lowercase()} empty=${style.empty.name.lowercase()}",
+        )
+        val apps = appSettings()
+        report(
+            "lyric.apps",
+            if (apps.isEmpty()) "none" else apps.entries.joinToString(" ") { (pkg, setting) ->
+                "$pkg:source=${setting.source.prefValue},offset=${setting.offsetMs}"
+            },
+        )
+    }
+
+    private fun lyricStyle(): LyricStyle {
+        val current = synchronized(lock) { module } ?: return LyricStyle()
+        return runCatching { LyricStyle.decode(PrefsBridge.readRearLyricStyle(current)) }.getOrDefault(LyricStyle())
+    }
+
+    private fun appSettings(): Map<String, LyricAppSetting> {
+        val current = synchronized(lock) { module } ?: return emptyMap()
+        return runCatching { LyricAppSettings.decode(PrefsBridge.readRearLyricApps(current)) }.getOrDefault(emptyMap())
     }
 
     private fun setEnabled(enabled: Boolean) {
@@ -431,9 +468,15 @@ internal object RearLyricHost {
                 override fun onReceive(context: Context, intent: Intent) {
                     if (intent.action != Constants.ACTION_SYNC_REAR_LYRIC) return
                     val key = intent.getStringExtra(Constants.EXTRA_PREFERENCE_KEY)
-                    if (key == Constants.KEY_REAR_LYRIC_SOURCE) {
-                        setSourceMode(intent.getStringExtra(Constants.EXTRA_PREFERENCE_VALUE) ?: return)
-                        return
+                    when (key) {
+                        Constants.KEY_REAR_LYRIC_SOURCE -> {
+                            setSourceMode(intent.getStringExtra(Constants.EXTRA_PREFERENCE_VALUE) ?: return)
+                            return
+                        }
+                        Constants.KEY_REAR_LYRIC_STYLE, Constants.KEY_REAR_LYRIC_APPS -> {
+                            setLyricSetting(key, intent.getStringExtra(Constants.EXTRA_PREFERENCE_VALUE) ?: return)
+                            return
+                        }
                     }
                     val value = intent.getBooleanExtra(Constants.EXTRA_PREFERENCE_VALUE, false)
                     when (key) {
@@ -513,7 +556,8 @@ internal object RearLyricHost {
         try {
             val title = refl.title(element)
             val cardPackage = refl.clientPackage(element)
-            val pushed = RearLyricPolicy.pickLine(candidates, cardPackage, title)
+            val appSetting = LyricAppSettings.of(appSettings(), cardPackage)
+            val pushed = RearLyricPolicy.pickLine(candidates, cardPackage, title, appSetting.source)
             val state = LyricCardState(
                 enabled = enabled,
                 cardPackage = cardPackage,
@@ -524,10 +568,10 @@ internal object RearLyricHost {
                 cardTitle = title,
                 showInAod = aod && isShowInAod(),
             )
-            // 卡片 MediaController 的进度和 v4 帧里的进度快照，取更新的那份外推到现在。
+            // 卡片 MediaController 的进度和 v4 帧里的进度快照，取更新的那份外推到现在，再加上这个 App 的歌词偏移。
             val progress = if (pushed?.timeline != null) {
                 ProgressAnchor.freshest(refl.progress(element), pushed.anchor)?.let {
-                    Progress(it.positionAt(SystemClock.elapsedRealtime()), it.speed)
+                    Progress(it.positionAt(SystemClock.elapsedRealtime()) + appSetting.offsetMs, it.speed)
                 }
             } else {
                 null

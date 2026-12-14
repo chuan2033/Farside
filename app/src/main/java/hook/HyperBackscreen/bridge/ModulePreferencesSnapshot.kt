@@ -58,6 +58,8 @@ internal data class ModulePreferencesSnapshot(
     val enableRearLyric: Boolean = PrefsBridge.DEFAULT_ENABLE_REAR_LYRIC,
     val rearLyricInAod: Boolean = PrefsBridge.DEFAULT_REAR_LYRIC_IN_AOD,
     val rearLyricSource: String = PrefsBridge.DEFAULT_REAR_LYRIC_SOURCE,
+    val rearLyricStyle: String = PrefsBridge.DEFAULT_REAR_LYRIC_STYLE,
+    val rearLyricApps: String = PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
     val rearMusicCard: Boolean = PrefsBridge.DEFAULT_REAR_MUSIC_CARD,
 ) {
     companion object {
@@ -113,6 +115,8 @@ internal data class ModulePreferencesSnapshot(
             Constants.KEY_ENABLE_REAR_LYRIC,
             Constants.KEY_REAR_LYRIC_IN_AOD,
             Constants.KEY_REAR_LYRIC_SOURCE,
+            Constants.KEY_REAR_LYRIC_STYLE,
+            Constants.KEY_REAR_LYRIC_APPS,
             Constants.KEY_REAR_MUSIC_CARD,
         )
 
@@ -225,6 +229,10 @@ internal data class ModulePreferencesSnapshot(
                 rearLyricInAod = boolean(Constants.KEY_REAR_LYRIC_IN_AOD, PrefsBridge.DEFAULT_REAR_LYRIC_IN_AOD),
                 rearLyricSource = value(Constants.KEY_REAR_LYRIC_SOURCE) as? String
                     ?: PrefsBridge.DEFAULT_REAR_LYRIC_SOURCE,
+                rearLyricStyle = value(Constants.KEY_REAR_LYRIC_STYLE) as? String
+                    ?: PrefsBridge.DEFAULT_REAR_LYRIC_STYLE,
+                rearLyricApps = value(Constants.KEY_REAR_LYRIC_APPS) as? String
+                    ?: PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
                 rearMusicCard = boolean(Constants.KEY_REAR_MUSIC_CARD, PrefsBridge.DEFAULT_REAR_MUSIC_CARD),
             )
         }

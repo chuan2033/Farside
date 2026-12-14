@@ -46,7 +46,7 @@
 | Feature | Default | Behavior |
 | --- | --- | --- |
 | Farside music card | On | Takes over the stock rear music card: blurred cover background, flowing colors taken from the cover, word-by-word lyrics with translations; tap the cover for cover mode, drag the progress bar to seek, long-press the lyrics and drag to browse |
-| Rear live lyrics | Off | Lyrics come from SuperLyric or Lyricon. The lyric source defaults to Auto: both are subscribed and the more complete lyrics from the app playing on the card are used; it can also be set to SuperLyric only or Lyricon only. Optionally keep showing lyrics while the rear screen dozes |
+| Rear live lyrics | Off | Lyrics come from SuperLyric or Lyricon. The lyric source defaults to Auto: both are subscribed and the more complete lyrics from the app playing on the card are used; it can also be set to SuperLyric only or Lyricon only. Optionally keep showing lyrics while the rear screen dozes. Lyric display sets the Farside music card's lyric size (70%–130%), alignment (left / center), whether the translation or the romanization appears below each line, and whether a song without lyrics stays on the artwork or shows "No lyrics" with the album name; it also sets a lyric source and a timing offset (±3 s, for both cards) per player |
 | Rear music widget allowlist | Built-in list | Adds apps that may show the rear music card |
 | Rear widgets | None | Swipe down from the top of the rear screen; placed clear of the camera, up to 6 |
 | Rear live notifications | — | Checks whether Rear Screen Center supports live notifications and posts a two-minute demo |

@@ -24,8 +24,12 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import hook.HyperBackscreen.common.ModuleStrings
+import hook.HyperBackscreen.lyric.LyricAlign
 import hook.HyperBackscreen.lyric.LyricDocument
+import hook.HyperBackscreen.lyric.LyricEmptyMode
 import hook.HyperBackscreen.lyric.LyricLine
+import hook.HyperBackscreen.lyric.LyricStyle
 import hook.HyperBackscreen.lyric.LyricWord
 import hook.HyperBackscreen.lyric.LyricWordTiming
 import hook.HyperBackscreen.lyric.ProgressAnchor
@@ -58,6 +62,7 @@ internal class RearMusicCardView(
     data class Track(
         val title: String?,
         val artist: String?,
+        val album: String?,
         val packageName: String?,
         val playing: Boolean,
         val duration: Long,
@@ -72,6 +77,8 @@ internal class RearMusicCardView(
         val document: LyricDocument?,
         val singleLine: String?,
         val anchor: ProgressAnchor?,
+        /** 这个 App 的歌词时间偏移（毫秒），正数让歌词提前。 */
+        val offsetMs: Int = 0,
     )
 
     private enum class Mode { COVER, LYRIC }
@@ -105,6 +112,12 @@ internal class RearMusicCardView(
     private var aod = false
     private var showLyricInAod = false
     private var active = false
+    private var style = LyricStyle()
+    /** 歌词开关打开：没有歌词时按 [LyricStyle.empty] 显示提示。 */
+    private var lyricEnabled = false
+    private val noLyricText: String by lazy {
+        ModuleStrings.get(context, "rear_music_card_no_lyrics", "暂无歌词", "No lyrics")
+    }
 
     // ---- 绘制资源 ----
     private val backdrop = RearMusicBackdrop()
@@ -243,6 +256,24 @@ internal class RearMusicCardView(
         invalidate()
     }
 
+    /** 歌词样式或歌词开关变化：字号、副行内容变了要重新排版。 */
+    fun setStyle(next: LyricStyle, enabled: Boolean) {
+        if (style == next && lyricEnabled == enabled) return
+        val relayout = style.sizePercent != next.sizePercent || style.subtitle != next.subtitle
+        val alignChanged = style.align != next.align
+        style = next
+        lyricEnabled = enabled
+        if (relayout) {
+            rebuildGeometry()
+        } else if (alignChanged) {
+            // 非当前句录在 RenderNode 里，换对齐方式要重新录制。
+            blocks.forEach { it.nodeBlurLevel = -1 }
+        }
+        updateLoop()
+        invalidate()
+        if (aod) scheduleAodRefresh()
+    }
+
     fun setLyrics(next: Lyrics?) {
         val documentChanged = lyrics?.document !== next?.document
         lyrics = next
@@ -342,7 +373,7 @@ internal class RearMusicCardView(
 
     private fun rebuildGeometry() {
         val corner = bottomRightCorner()
-        geometry = RearMusicGeometry.of(width.toFloat(), height.toFloat(), corner)
+        geometry = RearMusicGeometry.of(width.toFloat(), height.toFloat(), corner, style.sizeScale)
         if (hook.HyperBackscreen.BuildConfig.DEBUG && width > 0) {
             android.util.Log.i(
                 hook.HyperBackscreen.common.Constants.LOG_TAG,
@@ -350,6 +381,8 @@ internal class RearMusicCardView(
             )
         }
         laidOutDocument = null
+        blocks.forEach { it.node?.discardDisplayList() }
+        blocks = emptyList()
         scrollReady = false
     }
 
@@ -435,7 +468,11 @@ internal class RearMusicCardView(
 
     // ================= 状态推导 =================
 
-    private fun currentMode(): Mode = if (!userCover && usableLyrics() != null) Mode.LYRIC else Mode.COVER
+    private fun currentMode(): Mode = if (!userCover && (usableLyrics() != null || showsNoLyricHint())) Mode.LYRIC else Mode.COVER
+
+    /** 歌词开关打开、这首歌没有可用歌词、无歌词时选了显示提示：歌词模式里显示「暂无歌词」和专辑名。 */
+    private fun showsNoLyricHint(): Boolean =
+        lyricEnabled && style.empty == LyricEmptyMode.HINT && track != null && usableLyrics() == null
 
     /** 可以显示的歌词；歌词不属于当前这首歌时返回 null。 */
     private fun usableLyrics(): Lyrics? {
@@ -443,7 +480,8 @@ internal class RearMusicCardView(
         val document = value.document
         if (document != null && document.lines.isNotEmpty()) {
             if (!RearLyricPolicy.documentFitsTitle(document, track?.title)) {
-                return value.singleLine?.let { value.copy(document = null) }
+                // 当前这句也出自那首（上一首的最后一句）时不用；不在那首里才是新歌推来的。
+                return value.singleLine?.takeUnless { document.containsLine(it) }?.let { value.copy(document = null) }
             }
             return value
         }
@@ -455,6 +493,9 @@ internal class RearMusicCardView(
         val anchor = ProgressAnchor.freshest(ProgressAnchor.freshest(track?.anchor, lyrics?.anchor), pending) ?: return 0L
         return anchor.positionAt(SystemClock.elapsedRealtime()) + VISUAL_LEAD_MS
     }
+
+    /** 歌词用的位置：播放位置加上这个 App 的歌词偏移。 */
+    private fun lyricPosition(): Long = position() + (lyrics?.offsetMs ?: 0)
 
     /** 进度条和时长标签显示的位置：拖动中显示手指所在位置。 */
     private fun displayPosition(duration: Long): Long =
@@ -849,7 +890,11 @@ internal class RearMusicCardView(
         if (!skipHeader) drawInfo(canvas, headerInfo(g), alpha * fade)
         drawProgress(canvas, g, g.progressTop, alpha * fade * 0.8f)
 
-        val value = usableLyrics() ?: return
+        val value = usableLyrics()
+        if (value == null) {
+            if (showsNoLyricHint()) drawNoLyricHint(canvas, g, alpha * fade)
+            return
+        }
         val document = value.document
         canvas.save()
         canvas.clipRect(0f, g.lyricTop - g.lyricFontSize * 0.4f, g.width, g.lyricBottom + g.lyricFontSize * 0.2f)
@@ -861,6 +906,39 @@ internal class RearMusicCardView(
         }
         canvas.restore()
     }
+
+    /** 没有歌词：焦点位置一行暗色「暂无歌词」，下面一行专辑名。 */
+    private fun drawNoLyricHint(canvas: Canvas, g: RearMusicGeometry, alpha: Float) {
+        if (alpha <= 0f) return
+        val top = focusY(g)
+        lyricPaint.textSize = g.lyricFontSize
+        lyricPaint.shader = null
+        lyricPaint.clearShadowLayer()
+        lyricPaint.color = Color.WHITE
+        val hintWidth = ellipsizedWidth(noLyricText, lyricPaint, g.lyricFontSize, g.contentWidth)
+        drawEllipsized(
+            canvas, noLyricText, lyricPaint, alignedLeft(g, hintWidth),
+            top - lyricPaint.fontMetrics.ascent, g.contentWidth, alpha * NO_LYRIC_ALPHA,
+        )
+        val album = track?.album?.takeIf { it.isNotBlank() && it != track?.title } ?: return
+        translationPaint.textSize = g.translationFontSize
+        val albumWidth = ellipsizedWidth(album, translationPaint, g.translationFontSize, g.contentWidth)
+        val albumTop = top + lyricLineHeight(g) + TRANSLATION_GAP * g.unit
+        drawEllipsized(
+            canvas, album, translationPaint, alignedLeft(g, albumWidth),
+            albumTop - translationPaint.fontMetrics.ascent, g.contentWidth, alpha * NO_LYRIC_ALPHA * 0.8f,
+        )
+    }
+
+    /** 宽 [width] 的一行在歌词区里的左边 x：左对齐贴着内容区左边，居中时居中。 */
+    private fun alignedLeft(g: RearMusicGeometry, width: Float): Float = g.contentLeft + rowShift(g.contentWidth, width)
+
+    /** 按对齐方式，一行内容（宽 [rowWidth]）相对行首的位移。 */
+    private fun rowShift(areaWidth: Float, rowWidth: Float): Float =
+        if (style.align == LyricAlign.CENTER) ((areaWidth - rowWidth) / 2f).coerceAtLeast(0f) else 0f
+
+    private fun rowShift(layout: LyricRowLayout, row: Int, areaWidth: Float): Float =
+        rowShift(areaWidth, layout.rowWidths[row])
 
     private fun focusY(g: RearMusicGeometry): Float = g.lyricTop + (g.lyricBottom - g.lyricTop) * g.lyricFocusRatio
 
@@ -890,7 +968,7 @@ internal class RearMusicCardView(
         blocks = document.lines.map { line ->
             val tokens = line.words.map { it.text }
             val layout = LyricRowLayout.of(tokens, g.contentWidth) { lyricPaint.measureText(it) }
-            val subtitle = line.translation ?: line.phonetic
+            val subtitle = style.subtitle.pick(line.translation, line.phonetic)
             val translationTokens = subtitle?.let { LyricWordTiming.split(it) }.orEmpty()
             val translationLayout = if (translationTokens.isEmpty()) null else
                 LyricRowLayout.of(translationTokens, g.contentWidth) { translationPaint.measureText(it) }
@@ -910,7 +988,7 @@ internal class RearMusicCardView(
     ) {
         ensureBlocks(g, document)
         if (blocks.isEmpty()) return
-        val position = position()
+        val position = lyricPosition()
         val interlude = document.interludeAt(position)
         val index = document.indexAt(position)
         val slot = INTERLUDE_SLOT * g.unit
@@ -987,7 +1065,7 @@ internal class RearMusicCardView(
         top: Float,
         t: Float,
         alpha: Float = 1f,
-        position: Long = position(),
+        position: Long = lyricPosition(),
     ) {
         if (alpha <= 0f) return
         val layout = line.layout
@@ -1009,7 +1087,7 @@ internal class RearMusicCardView(
         val fillWeight = 1f - t
         for ((index, token) in line.tokens.withIndex()) {
             val row = layout.row[index]
-            val awakeX = g.contentLeft + layout.x[index]
+            val awakeX = g.contentLeft + rowShift(layout, row, g.contentWidth) + layout.x[index]
             val rowLeftAod = g.contentLeft + (g.contentWidth - layout.rowWidths[row] * scale) / 2f
             val aodX = rowLeftAod + layout.x[index] * scale
             val word = words?.getOrNull(index)
@@ -1063,7 +1141,9 @@ internal class RearMusicCardView(
         val baseline = start - translationPaint.fontMetrics.ascent
         val lineHeight = translationLineHeight(g)
         for ((index, token) in block.translationTokens.withIndex()) {
-            canvas.drawText(token, g.contentLeft + layout.x[index], baseline + layout.row[index] * lineHeight, translationPaint)
+            val row = layout.row[index]
+            val x = g.contentLeft + rowShift(layout, row, g.contentWidth) + layout.x[index]
+            canvas.drawText(token, x, baseline + row * lineHeight, translationPaint)
         }
     }
 
@@ -1103,7 +1183,9 @@ internal class RearMusicCardView(
         val lineHeight = lyricLineHeight(g)
         val left = g.contentLeft + shiftX
         for ((index, token) in block.tokens.withIndex()) {
-            canvas.drawText(token, left + block.layout.x[index], baseline + block.layout.row[index] * lineHeight, lyricPaint)
+            val row = block.layout.row[index]
+            val x = left + rowShift(block.layout, row, g.contentWidth) + block.layout.x[index]
+            canvas.drawText(token, x, baseline + row * lineHeight, lyricPaint)
         }
         val layout = block.translationLayout ?: return
         translationPaint.textSize = g.translationFontSize
@@ -1112,7 +1194,9 @@ internal class RearMusicCardView(
         val translationBaseline = start - translationPaint.fontMetrics.ascent
         val translationHeight = translationLineHeight(g)
         for ((index, token) in block.translationTokens.withIndex()) {
-            canvas.drawText(token, left + layout.x[index], translationBaseline + layout.row[index] * translationHeight, translationPaint)
+            val row = layout.row[index]
+            val x = left + rowShift(layout, row, g.contentWidth) + layout.x[index]
+            canvas.drawText(token, x, translationBaseline + row * translationHeight, translationPaint)
         }
     }
 
@@ -1125,11 +1209,12 @@ internal class RearMusicCardView(
         val fadeOut = ((1f - progress) / 0.12f).coerceIn(0f, 1f)
         fillPaint.shader = null
         fillPaint.color = Color.WHITE
+        val firstX = alignedLeft(g, radius * 2f + gap * 2f) + radius
         for (dot in 0 until 3) {
             val lit = ((progress * 3f) - dot).coerceIn(0f, 1f)
             val breath = 0.85f + 0.15f * sin(flowTime * 3f + dot * 0.9f)
             fillPaint.alpha = (alpha * fadeOut * (0.3f + 0.7f * lit) * 255).toInt()
-            canvas.drawCircle(g.contentLeft + radius + dot * gap, cy, radius * breath * (0.8f + 0.2f * lit), fillPaint)
+            canvas.drawCircle(firstX + dot * gap, cy, radius * breath * (0.8f + 0.2f * lit), fillPaint)
         }
     }
 
@@ -1141,10 +1226,10 @@ internal class RearMusicCardView(
         if (track?.playing != true) return null
         val document = value.document ?: return value.singleLine?.let { singleLinePlacement(g, it) }
         if (document === laidOutDocument) {
-            val block = blocks.getOrNull(document.indexAt(position())) ?: return null
+            val block = blocks.getOrNull(document.indexAt(lyricPosition())) ?: return null
             return LinePlacement(block.tokens, block.line.words, block.layout)
         }
-        val line = document.lines.getOrNull(document.indexAt(position())) ?: return null
+        val line = document.lines.getOrNull(document.indexAt(lyricPosition())) ?: return null
         return singleLinePlacement(g, line.text)
     }
 
@@ -1161,7 +1246,7 @@ internal class RearMusicCardView(
         val document = usableLyrics()?.document ?: return
         val anchor = ProgressAnchor.freshest(track?.anchor, lyrics?.anchor) ?: return
         if (!anchor.playing) return
-        val position = position()
+        val position = lyricPosition()
         val next = document.lines.getOrNull(document.indexAt(position) + 1) ?: return
         val rate = if (anchor.speed > 0f) anchor.speed else 1f
         val delay = ((next.start - position) / rate).toLong().coerceIn(16L, AOD_MAX_REFRESH_MS)
@@ -1294,14 +1379,15 @@ internal class RearMusicCardView(
         val cover = if (coverMode) coverInfo(g).cover else headerInfo(g).cover
         val slop = COVER_TOUCH_SLOP * g.unit
         if (x >= cover.left - slop && x <= cover.right + slop && y >= cover.top - slop && y <= cover.bottom + slop) {
-            if (coverMode && usableLyrics() == null) return
+            if (coverMode && usableLyrics() == null && !showsNoLyricHint()) return
             togglePending = true
             postDelayed(toggleMode, ViewConfiguration.getDoubleTapTimeout().toLong())
             return
         }
         if (browsing && !coverMode && track?.seekable == true) {
             val line = lineAt(g, y) ?: return
-            pendingLineStart = line.start
+            // 歌词提前了偏移量，跳到这句时播放位置要相应退回。
+            pendingLineStart = (line.start - (lyrics?.offsetMs ?: 0)).coerceAtLeast(0L)
             seekLinePending = true
             postDelayed(seekToLine, ViewConfiguration.getDoubleTapTimeout().toLong())
         }
@@ -1564,6 +1650,8 @@ internal class RearMusicCardView(
         private const val ARTIST_ALPHA = 0.65f
 
         private const val DIM_ALPHA = 0.34f
+        /** 「暂无歌词」提示的亮度，和非当前句差不多。 */
+        private const val NO_LYRIC_ALPHA = 0.42f
         private const val LIFT = 5f
         private const val LONG_WORD_MS = 1_000L
         private const val EMPHASIS_SCALE = 0.06f

@@ -1,5 +1,8 @@
 package hook.HyperBackscreen.lyric
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /**
  * 背屏实时歌词的纯逻辑：选哪个 SuperLyric 服务、会话匹配、什么时候把歌词写进音乐卡片、文本整形。
  * 不依赖 Android / 宿主类，单元测试直接覆盖。
@@ -190,10 +193,11 @@ internal enum class LyricSourceKind(val stateName: String) {
  * 歌词来源选项，[prefValue] 存进偏好。AUTO 两家都订阅，由 [RearLyricPolicy.pickLine] 按卡片 App 和内容完整程度挑选；
  * 另外两项只订阅一家。
  */
+@Serializable
 internal enum class LyricSourceMode(val prefValue: String) {
-    AUTO("auto"),
-    SUPER_LYRIC("superlyric"),
-    LYRICON("lyricon");
+    @SerialName("auto") AUTO("auto"),
+    @SerialName("superlyric") SUPER_LYRIC("superlyric"),
+    @SerialName("lyricon") LYRICON("lyricon");
 
     fun allows(kind: LyricSourceKind): Boolean = when (this) {
         AUTO -> true
@@ -219,7 +223,7 @@ internal enum class LyricVerdict(val stateName: String) {
     EMPTY_LINE("empty_line"),
     /** 歌词来自别的 App，或者没带发布方、歌名也和卡片对不上。 */
     OTHER_SOURCE("other_source"),
-    /** 完整歌词属于另一首歌（上一首残留），也没有逐句文本可用。 */
+    /** 歌词属于另一首歌（上一首残留），见 [RearLyricPolicy.isOtherSong]。 */
     OTHER_SONG("other_song"),
     NOT_PLAYING("not_playing"),
     /** 息屏中，「息屏时也显示歌词」没开。 */
@@ -266,11 +270,8 @@ internal object RearLyricPolicy {
     private fun usableTimeline(line: LyricLineUpdate, position: Long?, cardTitle: String?): LyricTimeline? {
         val timeline = line.timeline ?: return null
         if (position == null || position < 0) return null
-        val mine = timeline.title
-        val theirs = cardTitle?.trim()?.takeIf { it.isNotEmpty() }
         // 开了「车载 / 蓝牙歌词」时播放器把当前句写进元数据标题：标题是这首歌里的一句也算同一首。
-        if (mine != null && theirs != null && mine != theirs && !timeline.containsLine(theirs)) return null
-        return timeline
+        return timeline.takeIf { timelineFitsTitle(it, cardTitle) }
     }
 
     /**
@@ -288,6 +289,7 @@ internal object RearLyricPolicy {
         line == null -> LyricVerdict.NO_LYRIC
         normalize(line.text) == null -> LyricVerdict.EMPTY_LINE
         !belongsToCard(line, card.cardPackage, card.cardTitle) -> LyricVerdict.OTHER_SOURCE
+        isOtherSong(line, card.cardTitle) -> LyricVerdict.OTHER_SONG
         !card.cardPlaying || line.paused -> LyricVerdict.NOT_PLAYING
         card.inAod -> if (card.showInAod) LyricVerdict.SHOWING else LyricVerdict.AOD_OFF
         !card.cardVisible -> LyricVerdict.CARD_HIDDEN
@@ -304,11 +306,33 @@ internal object RearLyricPolicy {
             !enabled -> LyricVerdict.DISABLED
             line == null -> LyricVerdict.NO_LYRIC
             !belongsToCard(line, cardPackage, cardTitle) -> LyricVerdict.OTHER_SOURCE
+            isOtherSong(line, cardTitle) -> LyricVerdict.OTHER_SONG
             line.document == null && normalize(line.text) == null -> LyricVerdict.EMPTY_LINE
-            line.document != null && !documentFitsTitle(line.document, cardTitle) && normalize(line.text) == null ->
-                LyricVerdict.OTHER_SONG
             else -> LyricVerdict.SHOWING
         }
+
+    /**
+     * 这份歌词是上一首的残留：整首歌词（没有时看时间轴）的歌名和卡片正在播的对不上，当前这句也出自那一首，
+     * 或者没有当前这句。新歌没有歌词时播放器不会再推送，各来源最近的一份就停在上一首的最后一句。
+     * 当前这句不在那首里时它是新歌推来的，不算残留。
+     */
+    fun isOtherSong(line: LyricLineUpdate, cardTitle: String?): Boolean {
+        val text = line.text?.trim()?.takeIf { it.isNotEmpty() }
+        val document = line.document
+        if (document != null) {
+            if (documentFitsTitle(document, cardTitle)) return false
+            return text == null || document.containsLine(text)
+        }
+        val timeline = line.timeline ?: return false
+        if (timelineFitsTitle(timeline, cardTitle)) return false
+        return text == null || timeline.containsLine(text)
+    }
+
+    private fun timelineFitsTitle(timeline: LyricTimeline, cardTitle: String?): Boolean {
+        val mine = timeline.title
+        val theirs = cardTitle?.trim()?.takeIf { it.isNotEmpty() }
+        return mine == null || theirs == null || mine == theirs || timeline.containsLine(theirs)
+    }
 
     /**
      * 完整歌词是不是卡片正在播的这首：两边歌名都已知且不同、卡片歌名也不是其中一句（车载歌词）时不是。
@@ -323,14 +347,24 @@ internal object RearLyricPolicy {
     /**
      * 从各来源最近一次的歌词里挑出给这张卡片用的那份。[candidates] 按收到的先后排列，最近的在前。
      *
-     * 属于卡片正在播放的 App 的优先，其中按内容取最完整的（有逐字时间的整首歌词 > 整首歌词 > 时间轴 > 单行），
-     * 一样完整时取最近收到的。都不属于这张卡片时返回最近收到的那份，判定结果会是 [LyricVerdict.OTHER_SOURCE]。
+     * 属于卡片正在播放的 App 的优先；其中不是上一首残留的（[isOtherSong]）优先，再按内容取最完整的
+     * （有逐字时间的整首歌词 > 整首歌词 > 时间轴 > 单行），一样完整时取最近收到的。
+     * 都不属于这张卡片时返回最近收到的那份，判定结果会是 [LyricVerdict.OTHER_SOURCE]。
+     * [source] 是这个 App 指定的来源（见 [LyricAppSetting]），只在它允许的来源里挑。
      */
-    fun pickLine(candidates: List<LyricLineUpdate>, cardPackage: String?, cardTitle: String?): LyricLineUpdate? {
-        val mine = candidates.filter { belongsToCard(it, cardPackage, cardTitle) }
-        if (mine.isEmpty()) return candidates.firstOrNull()
+    fun pickLine(
+        candidates: List<LyricLineUpdate>,
+        cardPackage: String?,
+        cardTitle: String?,
+        source: LyricSourceMode = LyricSourceMode.AUTO,
+    ): LyricLineUpdate? {
+        val allowed = candidates.filter { line -> line.source?.let(source::allows) ?: true }
+        val mine = allowed.filter { belongsToCard(it, cardPackage, cardTitle) }
+        if (mine.isEmpty()) return allowed.firstOrNull()
         // maxWithOrNull 在一样大时保留先出现的，也就是最近收到的。
-        return mine.maxWithOrNull(compareBy(::richness))
+        return mine.maxWithOrNull(
+            compareBy<LyricLineUpdate> { !isOtherSong(it, cardTitle) }.thenBy(::richness),
+        )
     }
 
     private fun richness(line: LyricLineUpdate): Int = when {

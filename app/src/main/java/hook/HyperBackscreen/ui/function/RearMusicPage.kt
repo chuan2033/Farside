@@ -37,6 +37,7 @@ internal fun LazyListScope.rearMusicSettings(
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
     onRearLyricSourceChange: (LyricSourceMode) -> Unit,
     onWhitelistClick: () -> Unit,
+    onLyricDisplayClick: () -> Unit,
 ) {
     item(key = "card") {
         SectionTitle(text = stringResource(R.string.rear_music_section_card))
@@ -86,6 +87,11 @@ internal fun LazyListScope.rearMusicSettings(
                         }
                     )
                     LyricSourceStatusRows(active = rearMedia.rearLyric, mode = rearMedia.rearLyricSource)
+                    ArrowPreference(
+                        title = stringResource(R.string.rear_lyric_display_title),
+                        summary = stringResource(R.string.rear_lyric_display_summary),
+                        onClick = onLyricDisplayClick
+                    )
                     SwitchPreference(
                         checked = rearMedia.rearLyricInAod,
                         onCheckedChange = { onRearMediaChange(RearMediaSwitch.REAR_LYRIC_IN_AOD, it) },

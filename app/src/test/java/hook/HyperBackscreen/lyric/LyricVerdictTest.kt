@@ -48,11 +48,34 @@ class LyricVerdictTest {
         val leftover = line.copy(text = null, document = document)
         assertEquals(LyricVerdict.OTHER_SONG, RearLyricPolicy.musicCardVerdict(true, leftover, "com.netease.cloudmusic", "稻香"))
         assertEquals(LyricVerdict.SHOWING, RearLyricPolicy.musicCardVerdict(true, leftover, "com.netease.cloudmusic", "晴天"))
-        // 还有逐句文本时卡片退回单行显示。
+        // 当前这句也出自上一首：残留，不显示。
+        assertEquals(
+            LyricVerdict.OTHER_SONG,
+            RearLyricPolicy.musicCardVerdict(true, leftover.copy(text = "第二句"), "com.netease.cloudmusic", "稻香"),
+        )
+        // 当前这句不在上一首里：新歌推来的单行，退回单行显示。
         assertEquals(
             LyricVerdict.SHOWING,
-            RearLyricPolicy.musicCardVerdict(true, leftover.copy(text = "第一句"), "com.netease.cloudmusic", "稻香"),
+            RearLyricPolicy.musicCardVerdict(true, leftover.copy(text = "还记得你说家是唯一的城堡"), "com.netease.cloudmusic", "稻香"),
         )
+    }
+
+    @Test fun stockCardHidesLastLineOfPreviousSong() {
+        val timeline = LyricTimeline.of(listOf(TimedLine("第一句", 0L, 1_000L), TimedLine("第二句", 1_000L, 2_000L)), "晴天")
+        val leftover = line.copy(text = "第二句", timeline = timeline)
+        assertEquals(LyricVerdict.OTHER_SONG, RearLyricPolicy.verdict(leftover, card.copy(cardTitle = "稻香")))
+        assertEquals(LyricVerdict.SHOWING, RearLyricPolicy.verdict(leftover, card.copy(cardTitle = "晴天")))
+        // 车载歌词：卡片歌名是这首里的一句，仍是同一首。
+        assertEquals(LyricVerdict.SHOWING, RearLyricPolicy.verdict(leftover, card.copy(cardTitle = "第一句")))
+        // 没有时间轴和整首歌词时无从判断，照常显示。
+        assertEquals(LyricVerdict.SHOWING, RearLyricPolicy.verdict(line, card.copy(cardTitle = "稻香")))
+    }
+
+    @Test fun pickLinePrefersCurrentSongOverRicherLeftover() {
+        val leftover = line.copy(text = "第二句", document = document)
+        val fresh = LyricLineUpdate(LyricSession("com.netease.cloudmusic", "song-2"), "还记得你说家是唯一的城堡", title = "稻香")
+        assertEquals(fresh, RearLyricPolicy.pickLine(listOf(leftover, fresh), "com.netease.cloudmusic", "稻香"))
+        assertEquals(leftover, RearLyricPolicy.pickLine(listOf(fresh, leftover), "com.netease.cloudmusic", "晴天"))
     }
 
     @Test fun documentFitsWhenTitlesMatchOrCardShowsALine() {
