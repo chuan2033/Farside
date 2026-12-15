@@ -11,6 +11,8 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
@@ -146,6 +148,10 @@ internal class RearMusicCardView(
         fontFeatureSettings = "tnum"
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** 歌词区上下边缘的渐变遮罩：只保留歌词层里遮罩不透明的部分。 */
+    private val edgeMaskPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+    private var edgeMaskTop = Float.NaN
+    private var edgeMaskBottom = Float.NaN
     private val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val artMatrix = Matrix()
     private val rect = RectF()
@@ -917,15 +923,33 @@ internal class RearMusicCardView(
             return
         }
         val document = value.document
-        canvas.save()
-        canvas.clipRect(0f, g.lyricTop - g.lyricFontSize * 0.4f, g.width, g.lyricBottom + g.lyricFontSize * 0.2f)
+        // 歌词画在单独一层里，画完用上下对称的渐变遮罩淡出两边，边缘不会被裁剪框直接切断。
+        val areaTop = g.lyricTop - g.lyricFontSize * 0.4f
+        val areaBottom = g.lyricBottom + g.lyricFontSize * 0.2f
+        val layer = canvas.saveLayer(0f, areaTop, g.width, areaBottom, null)
         if (document != null) {
             drawDocument(canvas, g, document, alpha, fade, skipCurrent)
         } else if (!skipCurrent) {
             val line = singleLinePlacement(g, value.singleLine.orEmpty())
             drawLineAt(canvas, g, line, null, focusY(g), 0f, alpha = alpha * fade)
         }
-        canvas.restore()
+        updateEdgeMask(g, areaTop, areaBottom)
+        canvas.drawRect(0f, areaTop, g.width, areaBottom, edgeMaskPaint)
+        canvas.restoreToCount(layer)
+    }
+
+    /** 上下两端各留一段同样高度的渐变；歌词区位置不变时复用同一个 shader。 */
+    private fun updateEdgeMask(g: RearMusicGeometry, top: Float, bottom: Float) {
+        if (top == edgeMaskTop && bottom == edgeMaskBottom) return
+        val band = (g.lyricFontSize * EDGE_MASK_BAND / (bottom - top)).coerceIn(0f, 0.5f)
+        edgeMaskPaint.shader = LinearGradient(
+            0f, top, 0f, bottom,
+            intArrayOf(Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT),
+            floatArrayOf(0f, band, 1f - band, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        edgeMaskTop = top
+        edgeMaskBottom = bottom
     }
 
     /** 没有歌词：焦点位置一行暗色「暂无歌词」，下面一行专辑名。 */
@@ -1045,7 +1069,9 @@ internal class RearMusicCardView(
             } else {
                 // 浏览时所有句子去掉模糊、同一亮度，方便找到想跳的那句。
                 val lineAlpha = alpha * edgeFade * fade * lerp(idleAlpha(distance), BROWSE_ALPHA, browse)
-                val blurLevel = (min(distance, MAX_BLUR_LEVEL) * (1f - browse) + 0.5f).toInt()
+                // 离当前句越远越模糊；靠近上下边缘时也逐渐模糊，上沿和下沿的过渡一致。
+                val edgeBlur = (1f - edgeFade) * MAX_BLUR_LEVEL
+                val blurLevel = (max(min(distance, MAX_BLUR_LEVEL).toFloat(), edgeBlur) * (1f - browse) + 0.5f).toInt()
                 if (hardware) drawIdleNode(canvas, g, block, top, blurLevel, lineAlpha)
                 else drawIdleText(canvas, g, block, top, lineAlpha, 0f)
             }
@@ -1681,6 +1707,8 @@ internal class RearMusicCardView(
         private const val TRANSLATION_GAP = 8f
         private const val INTERLUDE_SLOT = 44f
         private const val MAX_BLUR_LEVEL = 3
+        /** 歌词区上下渐变遮罩的高度，单位为歌词字号。 */
+        private const val EDGE_MASK_BAND = 0.9f
         private const val BLUR_STEP = 2.6f
         private const val BLUR_PAD = 16f
 
