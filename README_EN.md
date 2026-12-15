@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | Disable long-press wallpaper editing | On | Prevents entering the rear-screen editor |
 | Timed rear-screen wallpaper rotation | Off | Every 1, 5 or 15 minutes or a custom interval, in order or at random; counts while the rear screen is visible |
-| Remove wallpaper limit | On | Removes Theme Manager's 15-wallpaper limit |
+| Remove wallpaper limit | On | Removes Themes' 15-wallpaper limit |
 | Fix wallpaper application | Off | Repairs resource access and application state |
 | Video wallpapers | Off | Resume playback after the screen turns on; lift limits (no trimming to 6 seconds, no downscaling to 30 fps 1080p); keep audio, following media volume |
 
@@ -75,7 +75,7 @@ When the rear screen sleeps on timeout, apps opened from the rear desktop or cas
 | Rear-screen battery ring | Off | Shows battery level around the camera contour in 1% steps; separate colors for normal, charging and low battery; adjustable percentage text, line size and width, charging sweep and low-battery threshold |
 | Follow the cover color while playing music | On | The battery ring uses the song cover color during playback; charging and low battery keep their own colors |
 | 18 Pro features | On | AI rear-screen entries, device and download adaptation, app-card unlocking, Personal Assistant store adaptation and AI app-card index synchronization |
-| Module entry | Rear screen settings | Shows the entry on Theme Manager's rear-screen settings page, or at the top / middle / bottom of the system Settings home page; can be turned off |
+| Module entry | Rear screen settings | Shows the entry on Themes' rear-screen settings page, or at the top / middle / bottom of the system Settings home page; can be turned off |
 | Configuration backup / restore | — | Exports every setting to `Farside-config.json` in the storage root and reads it back |
 | Check for updates | On | Shows release notes when a new version is available, downloads it inside the app, and hands it to the system installer when you tap Install |
 
@@ -85,7 +85,7 @@ Appearance settings include system/light/dark themes, dynamic colors, standard o
 
 A search field at the top of the Features page finds features and settings by name, description or the page they live on; picking a result opens that page, scrolls to the matching row and briefly highlights it.
 
-Changing "18 Pro features" requests a force-stop of Rear Screen Center, Theme Manager and Personal Assistant; reopening them refreshes their capabilities. When off, hosts use their original entry and capability checks. Downloaded and applied content and add-on resources remain. Long press and count limits still follow their own switches. Disable the add-on in KSU/Magisk and reboot to remove its resource mounts.
+Changing "18 Pro features" requests a force-stop of Rear Screen Center, Themes and Personal Assistant; reopening them refreshes their capabilities. When off, hosts use their original entry and capability checks. Downloaded and applied content and add-on resources remain. Long press and count limits still follow their own switches. Disable the add-on in KSU/Magisk and reboot to remove its resource mounts.
 
 The battery ring is calibrated for the 976 x 596 popsicle rear display. It starts at the bottom center and passes the right, top and left centers before closing at 100%. Colors come from SystemUI battery resources when available. The battery progress line is drawn over the existing wallpaper. Changing the switch refreshes Rear Screen Center. The drawing layer is released when leaving the rear launcher, and transitions stop while its window is hidden.
 
@@ -98,7 +98,7 @@ Open the quick panel through the stock Farside card; swipe up from its bottom to
 - Minimum Android API 36 and an LSPosed / compatible framework supporting Modern Xposed. Module metadata declares minimum API 101 and target API 102; the code depends on API 102.
 - Historical device tests used Xiaomi 17 Pro Max (popsicle / 2509FPN0BC), Android 17 / API 37, HyperOS 4, and a 976 × 596 rear display. These results do not establish full compatibility across devices or firmware.
 - Hooks depend on host classes and method signatures; recheck after system or host updates.
-- Theme Manager includes AI rear-screen resource and face-enrollment-count compatibility paths. Failed face queries return unknown. The complete pet-wallpaper application flow still needs device validation.
+- Themes includes AI rear-screen resource and face-enrollment-count compatibility paths. Failed face queries return unknown. The complete pet-wallpaper application flow still needs device validation.
 
 Install the APK, enable the module in your framework, select all five scopes below, then reboot to load all hooks:
 
@@ -118,7 +118,7 @@ A warning about `vendor.display.builtin_presentation=0` indicates that rear-disp
 
 Immediately after reproduction, open Home → Logs and generate a ZIP before reapplying wallpapers or restarting hosts. Closing the progress card does not cancel the task. Share manually when ready; failures can be retried and nothing is sent automatically.
 
-Schema 9 includes device/host versions, settings, hook status, a `runtime-state.txt` table of feature runtime states (rear lyric subscription and display verdicts, Farside music card attachment and lyric state, rear casting, scheduled rear screen off; it includes the package and title of the song playing), filtered logs, system diagnostics, resource paths and metadata, editConfig text, and Theme Manager's `rearScreen.db` with WAL/SHM copies. It also includes both AI app-card indexes with an ID comparison, local/remote/pending preference snapshots, appearance settings, and persistent events for panel lifecycle and preference synchronization. The AI database contributes schema information only. Wallpaper image/video bytes are not copied. Archives may contain app selections and other private information; inspect them before sharing.
+Schema 9 includes device/host versions, settings, hook status, a `runtime-state.txt` table of feature runtime states (rear lyric subscription and display verdicts, Farside music card attachment and lyric state, rear casting, scheduled rear screen off; it includes the package and title of the song playing), filtered logs, system diagnostics, resource paths and metadata, editConfig text, and Themes' `rearScreen.db` with WAL/SHM copies. It also includes both AI app-card indexes with an ID comparison, local/remote/pending preference snapshots, appearance settings, and persistent events for panel lifecycle and preference synchronization. The AI database contributes schema information only. Wallpaper image/video bytes are not copied. Archives may contain app selections and other private information; inspect them before sharing.
 
 Complete collection requires root and a `su -M` implementation. Reports record permission failures, timeouts and missing files; a generated ZIP does not guarantee complete collection. Submit reproduction steps, expected/actual behavior, versions and relevant screenshots through [Issues](https://github.com/chuan2033/Farside/issues), attaching a reviewed archive when needed.
 
@@ -154,7 +154,7 @@ app/                         LSPosed module (app + hooks in one APK)
       system/                system_server: sleep timer, double-tap wake, schedule, gaming keep-on, rear desktop and casting, rear density, camera avoidance, SuperLyric service handover
       subscreen/             Rear Screen Center: long press, app-card limit, panel entry, rotation, video wallpaper, widgets, lyric and music card hook points
       appindex/              appInfo.json app-card index I/O, cross-process lock, module card
-      theme/                 Theme Manager: download/device adaptation, settings entry, apply repair, video import limits and audio
+      theme/                 Themes: download/device adaptation, settings entry, apply repair, video import limits and audio
       assistant/             Personal Assistant: rear-screen app-card store
       settings/              System Settings: Farside entry on the home page
       target/                DexKit structural lookup (obfuscated names change per host build)
