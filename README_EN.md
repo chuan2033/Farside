@@ -62,12 +62,22 @@
 | Cast apps to the rear screen | — | The "Cast to rear" Control Center tile or the quick panel's cast card moves the current app between the main and rear screens |
 | Rear density | 280 dpi | Unchanged / 320 / 280 / 240 / 220 / 200 dpi; lower values give wider layouts, restored when the app leaves the rear screen |
 | Apply rear density to cast apps | On | Apps cast to the rear screen also use the rear density, restored when pulled back |
-| Turn off main screen after casting | Off | After an app is cast from the tile or the cast card, the main screen turns off and locks while the rear screen keeps showing the app and sleeps on its own timer. Reboot once after updating the module |
+| Turn off main screen after casting | Off | After an app is cast from the tile or the cast card, the main screen turns off and locks while the app stays on the rear screen. Reboot once after updating the module. See the steps below |
 | Restore stock rear density | Button | After confirmation, closes or moves back the apps open on the rear screen, clears any custom rear density (including values set with `wm density`) and restarts the rear screen center |
 | Keep rear apps clear of the camera | Off | Full-screen videos, games and other apps no longer extend under the camera; usable width becomes narrower. Reboot once after updating the module |
 | Rear screen recording | — | Requires root, can pause, saves to `Movies/Farside` |
 
 When the rear screen sleeps on timeout, apps opened from the rear desktop or cast to the rear screen are kept; they return to the rear screen when it turns on again and the phone is unlocked.
+
+Using "Turn off main screen after casting":
+
+1. Turn it on in Rear screen apps → Cast apps to the rear screen. After updating the module, reboot once before the first use.
+2. Open the app on the main screen, then tap the "Cast to rear" Control Center tile or the "Cast" card in the rear quick panel.
+3. Once the app is on the rear screen, the main screen turns off and locks. The rear screen stays on and sleeps on its own "Rear screen sleep timer"; apps that keep the screen on, such as video players, keep showing.
+4. After the rear screen sleeps, the rear home may cover the app; it returns to the rear screen after you unlock the phone.
+5. To go back, tap the tile or the "Cast" card again to pull the app back to the main screen, then press the power button to turn the main screen on.
+
+Moving an app with "Recent on main screen" in the quick panel does not turn off the main screen.
 
 **Battery and more**
 
