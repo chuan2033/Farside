@@ -148,7 +148,7 @@ app/                         LSPosed 模块（App + Hook，同一个 APK）
     lyric/                   背屏实时歌词：SuperLyric 订阅（3.x / 4.x）、词幕订阅与音乐卡片歌手行写入
     rearmusic/               Farside 音乐卡片：背景、歌词排版与动画、触摸
     tile/                    控制中心磁贴（投到背屏）
-    ui/                      模块 App 的 Compose 界面（按页面分包），含公告、应用内更新与设置搜索
+    ui/                      模块 App 的 Compose 界面（按页面分包），含启动动画、公告、应用内更新与设置搜索
   src/debug/                 仅 Debug 包含的宿主探针
   src/test/                  单元测试，包结构与 main 对应
 libs/aegis-sdk/              Aegis 客户端 SDK（公告、检查更新、版本历史）

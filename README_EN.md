@@ -164,7 +164,7 @@ app/                         LSPosed module (app + hooks in one APK)
     lyric/                   Rear live lyrics: SuperLyric subscription (3.x / 4.x), Lyricon subscription and music card artist line
     rearmusic/               Farside music card: background, lyric layout and animation, touch
     tile/                    Control Center tile (cast to rear)
-    ui/                      Module app Compose UI, one package per page, including announcements, in-app updates and settings search
+    ui/                      Module app Compose UI, one package per page, including the launch animation, announcements, in-app updates and settings search
   src/debug/                 Debug-only host probe
   src/test/                  Unit tests mirroring the main packages
 libs/aegis-sdk/              Aegis client SDK (announcements, update checks, version history)
