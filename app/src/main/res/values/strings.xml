@@ -484,6 +484,8 @@
     <string name="rear_cast_tile_usage_summary">Add the \"Cast to rear\" tile. Tap it to move the current app between screens.</string>
     <string name="rear_cast_panel_usage_title">Rear quick panel</string>
     <string name="rear_cast_panel_usage_summary">Tap the \"Cast\" card to move the current app to the rear screen or back to the main screen.</string>
+    <string name="rear_cast_sleep_main_title">Turn off main screen after casting</string>
+    <string name="rear_cast_sleep_main_summary">After an app is cast to the rear screen from the tile or the \"Cast\" card, the main screen turns off and locks while the rear screen keeps showing it. Restart the phone once after updating the module</string>
     <string name="theme_title">Theme</string>
     <string name="theme_monet_short">Monet</string>
     <string name="theme_monet_title">Monet colors</string>

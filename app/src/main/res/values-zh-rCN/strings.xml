@@ -474,6 +474,8 @@
     <string name="rear_cast_tile_usage_summary">添加「投到背屏」磁贴，点按可在主屏和背屏之间切换当前应用。</string>
     <string name="rear_cast_panel_usage_title">背屏快捷面板</string>
     <string name="rear_cast_panel_usage_summary">点按「投放」卡片，将当前应用切到背屏或拉回主屏。</string>
+    <string name="rear_cast_sleep_main_title">投到背屏后关闭主屏</string>
+    <string name="rear_cast_sleep_main_summary">用磁贴或「投放」卡片投到背屏后，主屏随即熄屏并锁屏，背屏照常显示；更新模块后需重启手机一次</string>
     <string name="theme_title">主题</string>
     <string name="theme_monet_short">Monet</string>
     <string name="theme_monet_title">Monet 取色</string>

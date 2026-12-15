@@ -308,6 +308,7 @@ internal object FeedbackLogExporter {
         appendLine("rear_music_card=${PrefsBridge.readRearMusicCardForUi(context)}")
         appendLine("rear_desktop_density=${PrefsBridge.readRearDesktopDensityForUi(context)}")
         appendLine("rear_cast_density=${PrefsBridge.readRearCastDensityForUi(context)}")
+        appendLine("rear_cast_sleep_main=${PrefsBridge.readRearCastSleepMainForUi(context)}")
         appendLine("rear_avoid_camera=${PrefsBridge.readRearAvoidCameraForUi(context)}")
         appendLine("super_lyric_status=${SuperLyricAvailability.detect(context).name}")
         appendLine("super_lyric_server_api=${SuperLyricAvailability.serverApiVersion()}")

@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 import java.lang.reflect.Method;
 import java.util.List;
 
+import hook.HyperBackscreen.bridge.PrefsBridge;
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.RearCastPolicy;
 import hook.HyperBackscreen.common.RearCastPolicy.Op;
@@ -326,6 +327,10 @@ public final class RearCastHost {
             if (result.code == Constants.REAR_CAST_RESULT_MOVED_TO_REAR) {
                 // 背屏可能正熄着：移过去之后点亮，让用户立刻看到。失败只记日志，不影响结果。
                 RearScreenScheduleHost.requestRearWake(module, "FarsideRearCast", LOG_LABEL);
+                if (RearCastPolicy.shouldSleepMainAfterCast(
+                        PrefsBridge.shouldSleepMainAfterCast(module), result.code)) {
+                    sleepMainDisplay(module, context);
+                }
             } else {
                 notifyCast(module, mainTarget.rootTaskId, false);
             }
@@ -352,6 +357,20 @@ public final class RearCastHost {
         } catch (Throwable error) {
             module.log(Log.WARN, TAG, LOG_LABEL + ": cast display update failed", error);
             return false;
+        }
+    }
+
+    /**
+     * 投放成功后只让主屏熄屏，手机随之锁屏；背屏是另一个显示组，按自己的息屏时间继续显示。
+     * 失败只记日志，不影响投放结果。
+     */
+    private static void sleepMainDisplay(@NonNull ModuleMain module, @NonNull Context context) {
+        try {
+            SystemApi.sleepDisplay(context, Constants.SYSTEM_MAIN_DISPLAY_ID,
+                    Constants.GO_TO_SLEEP_REASON_APPLICATION);
+            module.log(Log.INFO, TAG, LOG_LABEL + ": main screen sleep requested after cast");
+        } catch (Throwable error) {
+            module.log(Log.WARN, TAG, LOG_LABEL + ": main screen sleep failed", error);
         }
     }
 

@@ -180,6 +180,15 @@ public class RearCastPolicyTest {
     }
 
     @Test
+    public void mainScreenSleepsOnlyAfterSuccessfulCastWhenEnabled() {
+        assertTrue(RearCastPolicy.shouldSleepMainAfterCast(true, Constants.REAR_CAST_RESULT_MOVED_TO_REAR));
+        assertFalse(RearCastPolicy.shouldSleepMainAfterCast(false, Constants.REAR_CAST_RESULT_MOVED_TO_REAR));
+        assertFalse(RearCastPolicy.shouldSleepMainAfterCast(true, Constants.REAR_CAST_RESULT_MOVE_FAILED));
+        assertFalse(RearCastPolicy.shouldSleepMainAfterCast(true, Constants.REAR_CAST_RESULT_MOVED_TO_MAIN));
+        assertFalse(RearCastPolicy.shouldSleepMainAfterCast(true, Constants.REAR_CAST_RESULT_LOCKED));
+    }
+
+    @Test
     public void opParsingAcceptsKnownValuesOnly() {
         assertEquals(Op.TO_REAR, Op.fromExtra(Constants.REAR_CAST_OP_TO_REAR));
         assertEquals(Op.TO_MAIN, Op.fromExtra(Constants.REAR_CAST_OP_TO_MAIN));

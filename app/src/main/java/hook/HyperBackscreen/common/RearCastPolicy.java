@@ -387,6 +387,11 @@ public final class RearCastPolicy {
         return rearHasApp ? Op.TO_MAIN : Op.TO_REAR;
     }
 
+    /** 开启「投到背屏后主屏熄屏」时，只有应用确实移到了背屏才让主屏熄屏。 */
+    public static boolean shouldSleepMainAfterCast(boolean enabled, int resultCode) {
+        return enabled && resultCode == Constants.REAR_CAST_RESULT_MOVED_TO_REAR;
+    }
+
     /** 在列表里找指定根任务（移动后用来确认确实到了目标屏）。 */
     public static boolean containsTask(@Nullable List<TaskEntry> entries, int rootTaskId) {
         return findTask(entries, rootTaskId) != null;

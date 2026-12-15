@@ -67,6 +67,7 @@ internal enum class SearchTarget(
     AVOID_CAMERA(listOf(RearDesktop), R.string.rear_avoid_camera_title, R.string.rear_avoid_camera_summary),
     DISPLAY_RESET(listOf(RearDesktop), R.string.rear_display_reset_title, R.string.rear_display_reset_summary),
     REAR_CAST(listOf(RearDesktop), R.string.rear_cast_title, R.string.rear_cast_tile_usage_summary),
+    CAST_SLEEP_MAIN(listOf(RearDesktop), R.string.rear_cast_sleep_main_title, R.string.rear_cast_sleep_main_summary),
     REAR_RECORD(listOf(RearDesktop), R.string.rear_record_title),
 
     BATTERY_RING(listOf(BatteryColor), R.string.function_battery_color_title, anchored = false),

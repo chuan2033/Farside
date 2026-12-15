@@ -211,6 +211,26 @@ final class SystemApi {
         }
     }
 
+    // ---- 电源 ----
+
+    /**
+     * 只让指定屏所在的显示组熄屏（{@code IPowerManager.goToSleepWithDisplayId}），其它显示组不受影响。
+     * 接口缺失时抛出原因；系统拒绝时抛出系统给的异常。
+     */
+    static void sleepDisplay(@NonNull Context context, int displayId, int reason) throws Throwable {
+        Object power = context.getSystemService(Context.POWER_SERVICE);
+        Object service = readField(power, "mService");
+        if (service == null) throw new TaskApiException("IPowerManager unavailable", null);
+        Method sleep = findPublicMethod(service.getClass(), "goToSleepWithDisplayId",
+                int.class, long.class, int.class, int.class);
+        if (sleep == null) throw new TaskApiException("goToSleepWithDisplayId missing", null);
+        try {
+            sleep.invoke(service, displayId, android.os.SystemClock.uptimeMillis(), reason, 0);
+        } catch (InvocationTargetException error) {
+            throw error.getCause() != null ? error.getCause() : error;
+        }
+    }
+
     // ---- 用户 ----
 
     /** ActivityManager.getCurrentUser()；取不到返回 {@link RearCastPolicy#UNKNOWN}。 */

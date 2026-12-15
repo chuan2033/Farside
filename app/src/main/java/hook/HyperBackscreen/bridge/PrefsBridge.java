@@ -193,6 +193,8 @@ public final class PrefsBridge {
     public static final boolean DEFAULT_REAR_MUSIC_CARD = true;
     /** 投到背屏的应用也调整背屏密度：默认开，与背屏桌面启动的应用一致。 */
     public static final boolean DEFAULT_REAR_CAST_DENSITY = true;
+    /** 投到背屏后主屏熄屏默认关：熄屏会让手机锁屏，由用户自己选择。 */
+    public static final boolean DEFAULT_REAR_CAST_SLEEP_MAIN = false;
     /** 背屏应用避开摄像头默认关：全屏视频、游戏会变窄。 */
     public static final boolean DEFAULT_REAR_AVOID_CAMERA = false;
 
@@ -229,6 +231,7 @@ public final class PrefsBridge {
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
+        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_CHECK_UPDATES, DEFAULT_CHECK_UPDATES);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_FLOATING_NAV_BAR, DEFAULT_FLOATING_NAV_BAR);
@@ -1492,6 +1495,20 @@ public final class PrefsBridge {
         return readForHook(module, Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
     }
 
+    public static boolean readRearCastSleepMainForUi(@NonNull Context context) {
+        return readForUi(context, Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
+    }
+
+    /** 同步提交（Binder，调用方放 IO 线程）。 */
+    public static boolean writeRearCastSleepMainFromUi(@NonNull Context context, boolean enabled) {
+        return writeFromUiCommitted(context, Constants.KEY_REAR_CAST_SLEEP_MAIN, enabled);
+    }
+
+    /** system_server 在应用投到背屏成功后现读。 */
+    public static boolean shouldSleepMainAfterCast(@NonNull XposedModule module) {
+        return readForHook(module, Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
+    }
+
     public static boolean readRearAvoidCameraForUi(@NonNull Context context) {
         return readForUi(context, Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);
     }
@@ -2100,6 +2117,7 @@ public final class PrefsBridge {
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY);
+            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_AVOID_CAMERA);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES);
@@ -2197,6 +2215,7 @@ public final class PrefsBridge {
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
+            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);
             syncStringKey(
                     localPrefs,

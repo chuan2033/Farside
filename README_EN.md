@@ -62,6 +62,7 @@
 | Cast apps to the rear screen | — | The "Cast to rear" Control Center tile or the quick panel's cast card moves the current app between the main and rear screens |
 | Rear density | 280 dpi | Unchanged / 320 / 280 / 240 / 220 / 200 dpi; lower values give wider layouts, restored when the app leaves the rear screen |
 | Apply rear density to cast apps | On | Apps cast to the rear screen also use the rear density, restored when pulled back |
+| Turn off main screen after casting | Off | After an app is cast from the tile or the cast card, the main screen turns off and locks while the rear screen keeps showing the app and sleeps on its own timer. Reboot once after updating the module |
 | Restore stock rear density | Button | After confirmation, closes or moves back the apps open on the rear screen, clears any custom rear density (including values set with `wm density`) and restarts the rear screen center |
 | Keep rear apps clear of the camera | Off | Full-screen videos, games and other apps no longer extend under the camera; usable width becomes narrower. Reboot once after updating the module |
 | Rear screen recording | — | Requires root, can pause, saves to `Movies/Farside` |

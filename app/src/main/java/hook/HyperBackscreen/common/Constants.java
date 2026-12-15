@@ -290,6 +290,8 @@ public final class Constants {
     public static final String KEY_REAR_DESKTOP_DENSITY = "rear_desktop_density";
     /** 「投到背屏」的应用是否也按 {@link #KEY_REAR_DESKTOP_DENSITY} 调整背屏密度，拉回主屏或离开背屏后恢复。 */
     public static final String KEY_REAR_CAST_DENSITY = "rear_cast_density";
+    /** 「投到背屏」成功后只让主屏熄屏（手机随之锁屏），背屏按自己的息屏时间继续显示。 */
+    public static final String KEY_REAR_CAST_SLEEP_MAIN = "rear_cast_sleep_main";
     /** 背屏上的应用窗口一律不进入左侧摄像头区域（system_server 布局时改写 cutout 模式）。 */
     public static final String KEY_REAR_AVOID_CAMERA = "rear_avoid_camera";
     /**
@@ -363,6 +365,8 @@ public final class Constants {
     public static final int WAKE_REASON_APPLICATION = 2;
     // PowerManager.GO_TO_SLEEP_REASON_TIMEOUT：与系统自己「超时熄屏」的用法一致。
     public static final int GO_TO_SLEEP_REASON_TIMEOUT = 2;
+    // PowerManager.GO_TO_SLEEP_REASON_APPLICATION：应用请求熄屏，背屏不随主屏熄灭。
+    public static final int GO_TO_SLEEP_REASON_APPLICATION = 0;
     // 游戏时保持背屏亮：DualScreenCoverManager.updateHighLoadSceneMode(int, boolean) 在
     // 主屏进入高负载（横屏大型游戏）时调用 goToSleepSecondaryDisplay(..., "mainScreen:highLoadGameMode", 0)
     // 直接关掉背屏（日志原文 "Secondary screen turned OFF, Main screen keep ON"）。
