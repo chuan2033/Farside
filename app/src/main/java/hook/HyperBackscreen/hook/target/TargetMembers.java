@@ -137,6 +137,31 @@ public final class TargetMembers {
         return found;
     }
 
+    /**
+     * 从 owner 开始沿父类链找类型匹配的实例字段：取第一个有这种字段的类，在这个类里必须唯一，
+     * 命中多个返回 null。宿主把字段挪到父类时（如子类只把值传给父类构造）仍能找到。
+     */
+    @Nullable
+    public static Field uniqueFieldOfTypeInHierarchy(@NonNull Class<?> owner, @NonNull Class<?> type) {
+        for (Class<?> current = owner; current != null && current != Object.class;
+                current = current.getSuperclass()) {
+            Field found = null;
+            boolean duplicated = false;
+            for (Field field : current.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (field.getType() != type) continue;
+                if (found != null) {
+                    duplicated = true;
+                    break;
+                }
+                found = field;
+            }
+            if (duplicated) return null;
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     private static boolean sameTypes(@NonNull Class<?>[] actual, @NonNull Class<?>[] expected) {
         if (actual.length != expected.length) return false;
         for (int index = 0; index < actual.length; index++) {

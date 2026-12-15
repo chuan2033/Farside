@@ -1120,9 +1120,10 @@ public final class ThemeManagerHooks {
             Constructor<?> constructor = controllerClass.getDeclaredConstructor(Context.class);
             constructor.setAccessible(true);
             Object controller = constructor.newInstance(context);
-            // 「使用指南」控制器自己声明的唯一 String（标题）与唯一 Intent（跳转目标）字段。
-            Field titleField = TargetMembers.uniqueFieldOfType(controllerClass, String.class);
-            Field intentField = TargetMembers.uniqueFieldOfType(controllerClass, Intent.class);
+            // 「使用指南」控制器的唯一 String（标题）与唯一 Intent（跳转目标）实例字段。
+            // 主题商店 11622 起标题由父类 BasePreferenceController 保存，所以沿父类链找。
+            Field titleField = TargetMembers.uniqueFieldOfTypeInHierarchy(controllerClass, String.class);
+            Field intentField = TargetMembers.uniqueFieldOfTypeInHierarchy(controllerClass, Intent.class);
             boolean fieldsReady = titleField != null && intentField != null;
             if (fieldsReady) {
                 titleField.setAccessible(true);

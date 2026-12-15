@@ -69,4 +69,51 @@ class TargetMembersTest {
         assertNotNull(field)
         assertEquals("only", field!!.name)
     }
+
+    /** 与主题商店 11622 的设置项控制器同形：标题在父类，子类只有静态 key 常量和跳转目标。 */
+    private open class BaseController(@JvmField val title: String) {
+        @JvmField val icon: Int = 0
+    }
+
+    private class Target
+
+    private class GuideController : BaseController("guide") {
+        @JvmField val target: Target = Target()
+
+        companion object {
+            @JvmField val KEY: String = "user_guide"
+        }
+    }
+
+    /** 旧版同形：子类自己保存标题。 */
+    private class OwnTitleController : BaseController("base") {
+        @JvmField val ownTitle: String = "own"
+    }
+
+    private class TwoTitlesController : BaseController("base") {
+        @JvmField val first: String = "a"
+        @JvmField val second: String = "b"
+    }
+
+    @Test
+    fun hierarchyLookupFindsFieldMovedToSuperclass() {
+        assertNull(TargetMembers.uniqueFieldOfType(GuideController::class.java, String::class.java))
+        val title = TargetMembers.uniqueFieldOfTypeInHierarchy(GuideController::class.java, String::class.java)
+        assertEquals("title", title!!.name)
+        assertEquals(BaseController::class.java, title.declaringClass)
+        val target = TargetMembers.uniqueFieldOfTypeInHierarchy(GuideController::class.java, Target::class.java)
+        assertEquals("target", target!!.name)
+    }
+
+    @Test
+    fun hierarchyLookupPrefersNearestClass() {
+        val field = TargetMembers.uniqueFieldOfTypeInHierarchy(OwnTitleController::class.java, String::class.java)
+        assertEquals("ownTitle", field!!.name)
+    }
+
+    @Test
+    fun hierarchyLookupRejectsAmbiguousNearestClass() {
+        assertNull(TargetMembers.uniqueFieldOfTypeInHierarchy(TwoTitlesController::class.java, String::class.java))
+        assertNull(TargetMembers.uniqueFieldOfTypeInHierarchy(GuideController::class.java, Long::class.java))
+    }
 }
