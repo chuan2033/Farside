@@ -130,7 +130,10 @@ public final class RearCastHost {
             module.log(Log.INFO, TAG, LOG_LABEL + ": receiver registered");
             RuntimeStateReporter.report(module, "rear_cast.receiver", "registered");
             // 会话管理：恢复上次没正常结束的背屏显示参数，注册用户、显示与屏幕状态监听。
-            handler.post(() -> RearDesktopHost.start(module, context, handler));        }
+            handler.post(() -> RearDesktopHost.start(module, context, handler));
+            // 背屏应用避开摄像头：建原生适配背屏的应用索引。
+            handler.post(() -> RearCameraAvoidance.start(module, context, handler));
+        }
     }
 
     @Nullable

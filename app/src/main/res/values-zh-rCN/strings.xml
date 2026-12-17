@@ -556,7 +556,7 @@
     <string name="rear_display_reset_done">已恢复背屏官方密度</string>
     <string name="rear_display_reset_failed">恢复失败，请重启手机后再试</string>
     <string name="rear_avoid_camera_title">背屏应用避开摄像头</string>
-    <string name="rear_avoid_camera_summary">全屏视频、游戏等应用不再显示到摄像头下方，可用宽度会变窄；更新模块后需重启手机一次</string>
+    <string name="rear_avoid_camera_summary">全屏视频、游戏等应用不再显示到摄像头下方，可用宽度会变窄；系统相机等原生适配背屏的应用保持原有布局；更新模块后需重启手机一次</string>
     <string name="panel_tab_apps">应用</string>
     <string name="panel_tab_settings">设置</string>
     <string name="panel_section_system_settings">系统设置</string>

@@ -3,6 +3,16 @@ package hook.HyperBackscreen.hook.system;
 import static hook.HyperBackscreen.hook.util.HookReflection.findClass;
 import static hook.HyperBackscreen.hook.util.HookReflection.findDeclaredMethod;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
 import android.util.Log;
 import android.view.WindowManager;
 
@@ -11,12 +21,18 @@ import androidx.annotation.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import hook.HyperBackscreen.bridge.PrefsBridge;
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.RearCameraPolicy;
+import hook.HyperBackscreen.common.RearNativeApps;
 import hook.HyperBackscreen.hook.ModuleMain;
 
 /**
@@ -29,12 +45,18 @@ import hook.HyperBackscreen.hook.ModuleMain;
  * 窗口在别的屏布局、或开关关闭后的下一次布局时改回原值。应用自己更新窗口参数时 mAttrs 会被整体覆盖，
  * 下一次在背屏布局时重新改写并记下新的原值。
  *
+ * <p>ROM 认定为原生适配背屏的应用（内置名单或清单 {@code miui.rear.policy}，例如系统相机的背屏取景）
+ * 自己按摄像头位置排版，不改写。判定所需的清单声明在系统就绪后由投放线程建成 {@link RearNativeApps}
+ * 快照，应用安装、更新、卸载时按包更新；布局回调只读快照，不访问 PackageManager。
+ *
  * <p>回调在 WindowManager 全局锁内、每个窗口每次布局都会进来：先比 display id，只有背屏窗口才读偏好；
  * 异常只记一次日志，照常交给原方法。
  */
 final class RearCameraAvoidance {
     private static final String TAG = Constants.LOG_TAG;
     private static final String LOG_LABEL = "Rear camera avoidance";
+    private static final int PACKAGE_FLAGS = PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA
+            | PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES;
 
     /** 改写前的设置，按 WindowState 记；窗口销毁后随弱引用回收。只在 WM 全局锁内访问，再加一层自己的锁。 */
     private static final Map<Object, Saved> SAVED = new WeakHashMap<>();
@@ -42,6 +64,21 @@ final class RearCameraAvoidance {
     private static volatile boolean failureLogged;
     @Nullable
     private static volatile String lastAppliedPackage;
+    @Nullable
+    private static volatile String lastNativePackage;
+
+    /** 原生适配背屏的应用；只在投放线程上整体替换。 */
+    @NonNull
+    private static volatile RearNativeApps nativeApps = RearNativeApps.EMPTY;
+    /** WindowState.mActivityRecord 与 ActivityRecord.info；缺失时只按 application 级声明判断。 */
+    @Nullable
+    private static volatile Field windowActivityField;
+    @Nullable
+    private static volatile Field activityInfoField;
+    /** ActivityStarterImpl，用来读 ROM 内置名单。 */
+    @Nullable
+    private static volatile Class<?> starterClass;
+    private static volatile boolean layoutHookInstalled;
 
     private RearCameraAvoidance() {
     }
@@ -78,9 +115,17 @@ final class RearCameraAvoidance {
             // MIUI 扩展字段，AOSP 上没有：缺失时只改 layoutInDisplayCutoutMode。
             Field miuiAlways = declaredField(WindowManager.LayoutParams.class,
                     Constants.SYSTEM_MIUI_ALWAYS_DISPLAY_IN_CUTOUT_FIELD, boolean.class);
+            Class<?> recordClass = findClass(Constants.SYSTEM_ACTIVITY_RECORD_CLASS, loader);
+            if (recordClass != null) {
+                windowActivityField = declaredField(windowClass,
+                        Constants.SYSTEM_WINDOW_STATE_ACTIVITY_RECORD_FIELD, recordClass);
+                activityInfoField = declaredField(recordClass,
+                        Constants.SYSTEM_ACTIVITY_RECORD_INFO_FIELD, ActivityInfo.class);
+            }
+            starterClass = findClass(Constants.SYSTEM_ACTIVITY_STARTER_IMPL_CLASS, loader);
             // 预热远程偏好：首次读取可能走 Binder，不要发生在 WM 锁内。
             PrefsBridge.shouldAvoidRearCamera(module);
-            module.hookMethodIfPresent(layout,
+            layoutHookInstalled = module.hookMethodIfPresent(layout,
                     Constants.SYSTEM_DISPLAY_POLICY_CLASS + "#" + Constants.SYSTEM_LAYOUT_WINDOW_METHOD,
                     chain -> {
                         try {
@@ -95,7 +140,8 @@ final class RearCameraAvoidance {
                         return chain.proceed();
                     });
             module.log(Log.INFO, TAG, LOG_LABEL + ": installed, miuiAlwaysDisplayInCutout="
-                    + (miuiAlways != null));
+                    + (miuiAlways != null) + " activityInfo="
+                    + (windowActivityField != null && activityInfoField != null));
         } catch (Throwable error) {
             module.log(Log.WARN, TAG, LOG_LABEL + ": install failed", error);
         }
@@ -112,6 +158,7 @@ final class RearCameraAvoidance {
         String packageName = attrs.packageName;
         synchronized (SAVED) {
             boolean avoid = RearCameraPolicy.appliesTo(displayId, attrs.type, packageName)
+                    && !isRearNative(module, window, packageName)
                     && PrefsBridge.shouldAvoidRearCamera(module);
             if (avoid) {
                 boolean miuiAlways = miuiAlwaysField != null && miuiAlwaysField.getBoolean(attrs);
@@ -135,6 +182,131 @@ final class RearCameraAvoidance {
                 miuiAlwaysField.setBoolean(attrs, saved.miuiAlwaysInCutout);
             }
         }
+    }
+
+    /** 窗口所属的应用是否原生适配背屏。在 WM 锁内：只读快照与字段。 */
+    private static boolean isRearNative(@NonNull ModuleMain module, @NonNull Object window,
+                                        @Nullable String packageName) throws IllegalAccessException {
+        String activityName = null;
+        Field recordField = windowActivityField;
+        Field infoField = activityInfoField;
+        if (recordField != null && infoField != null) {
+            Object record = recordField.get(window);
+            Object info = record == null ? null : infoField.get(record);
+            if (info instanceof ActivityInfo) activityName = ((ActivityInfo) info).name;
+        }
+        if (!nativeApps.isRearNative(packageName, activityName)) return false;
+        if (packageName != null && !packageName.equals(lastNativePackage)) {
+            lastNativePackage = packageName;
+            module.log(Log.INFO, TAG, LOG_LABEL + ": " + packageName + " is rear-native, layout kept");
+        }
+        return true;
+    }
+
+    // ---- 原生适配背屏的应用索引（投放线程） ----
+
+    /** 系统就绪后在投放线程上调用一次：建索引，之后随应用安装、更新、卸载按包更新。 */
+    static void start(@NonNull ModuleMain module, @NonNull Context context, @NonNull Handler handler) {
+        if (!layoutHookInstalled) return;
+        PackageManager packageManager = context.getPackageManager();
+        Set<String> whitelist = readWhitelist(module);
+        Map<String, RearNativeApps.Declared> declared = new HashMap<>();
+        try {
+            for (PackageInfo info : packageManager.getInstalledPackages(
+                    PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS))) {
+                RearNativeApps.Declared value = declaredOf(info);
+                if (value != null) declared.put(info.packageName, value);
+            }
+        } catch (Throwable error) {
+            module.log(Log.WARN, TAG, LOG_LABEL + ": package scan failed", error);
+        }
+        nativeApps = RearNativeApps.of(whitelist, declared);
+        module.log(Log.INFO, TAG, LOG_LABEL + ": rear-native index ready, whitelist="
+                + nativeApps.whitelistCount() + " declared=" + nativeApps.declaredCount());
+        try {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(Intent.ACTION_PACKAGE_ADDED);
+            filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
+            filter.addAction(Intent.ACTION_PACKAGE_REPLACED);
+            filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
+            filter.addDataScheme("package");
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context receiverContext, Intent intent) {
+                    if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())
+                            && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                        return;
+                    }
+                    Uri data = intent.getData();
+                    String packageName = data == null ? null : data.getSchemeSpecificPart();
+                    if (packageName != null) refresh(module, packageManager, packageName);
+                }
+            }, filter, null, handler, Context.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable error) {
+            module.log(Log.WARN, TAG, LOG_LABEL + ": package receiver unavailable", error);
+        }
+    }
+
+    private static void refresh(@NonNull ModuleMain module, @NonNull PackageManager packageManager,
+                                @NonNull String packageName) {
+        RearNativeApps.Declared value;
+        try {
+            value = declaredOf(packageManager.getPackageInfo(packageName,
+                    PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS)));
+        } catch (PackageManager.NameNotFoundException gone) {
+            value = null;
+        } catch (Throwable error) {
+            module.log(Log.WARN, TAG, LOG_LABEL + ": package refresh failed: " + packageName, error);
+            return;
+        }
+        nativeApps = nativeApps.withPackage(packageName, value);
+    }
+
+    /** ROM 内置名单（ActivityStarterImpl 的静态 Set）；读不到时为空，只按清单声明判断。 */
+    @NonNull
+    private static Set<String> readWhitelist(@NonNull ModuleMain module) {
+        Class<?> owner = starterClass;
+        if (owner == null) return Collections.emptySet();
+        try {
+            Field field = owner.getDeclaredField(Constants.SYSTEM_REAR_METADATA_WHITE_LIST_FIELD);
+            if (!Modifier.isStatic(field.getModifiers()) || !Set.class.isAssignableFrom(field.getType())) {
+                return Collections.emptySet();
+            }
+            field.setAccessible(true);
+            Object value = field.get(null);
+            if (!(value instanceof Set)) return Collections.emptySet();
+            Set<String> result = new HashSet<>();
+            for (Object item : (Set<?>) value) {
+                if (item instanceof String) result.add((String) item);
+            }
+            return result;
+        } catch (Throwable error) {
+            module.log(Log.WARN, TAG, LOG_LABEL + ": rear whitelist unavailable", error);
+            return Collections.emptySet();
+        }
+    }
+
+    /** 应用清单里的 {@code miui.rear.policy}；没有任何声明时为 null。 */
+    @Nullable
+    private static RearNativeApps.Declared declaredOf(@Nullable PackageInfo info) {
+        if (info == null) return null;
+        int appPolicy = policyOf(info.applicationInfo == null ? null : info.applicationInfo.metaData);
+        Map<String, Integer> activities = new HashMap<>();
+        if (info.activities != null) {
+            for (ActivityInfo activity : info.activities) {
+                if (activity == null || activity.metaData == null
+                        || !activity.metaData.containsKey(RearCameraPolicy.REAR_POLICY_KEY)) continue;
+                activities.put(activity.name, policyOf(activity.metaData));
+            }
+        }
+        if (appPolicy == RearCameraPolicy.REAR_POLICY_UNSET && activities.isEmpty()) return null;
+        return new RearNativeApps.Declared(appPolicy, activities);
+    }
+
+    /** 与 ROM 一样按 int 读取，缺失或类型不符时为「未声明」。 */
+    private static int policyOf(@Nullable Bundle metaData) {
+        return metaData == null ? RearCameraPolicy.REAR_POLICY_UNSET
+                : metaData.getInt(RearCameraPolicy.REAR_POLICY_KEY, RearCameraPolicy.REAR_POLICY_UNSET);
     }
 
     @Nullable

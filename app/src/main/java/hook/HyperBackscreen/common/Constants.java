@@ -325,6 +325,12 @@ public final class Constants {
     public static final String SYSTEM_DISPLAY_POLICY_DISPLAY_ID_METHOD = "getDisplayId";
     public static final String SYSTEM_WINDOW_STATE_ATTRS_FIELD = "mAttrs";
     public static final String SYSTEM_MIUI_ALWAYS_DISPLAY_IN_CUTOUT_FIELD = "miuiAlwaysDisplayInCutout";
+    // 窗口所在的 Activity（AOSP）：WindowState.mActivityRecord → ActivityRecord.info。
+    public static final String SYSTEM_ACTIVITY_RECORD_CLASS = "com.android.server.wm.ActivityRecord";
+    public static final String SYSTEM_WINDOW_STATE_ACTIVITY_RECORD_FIELD = "mActivityRecord";
+    public static final String SYSTEM_ACTIVITY_RECORD_INFO_FIELD = "info";
+    // ROM 背屏适用性判定里不看 meta-data 直接放行的内置名单（ActivityStarterImpl 静态 Set<String>）。
+    public static final String SYSTEM_REAR_METADATA_WHITE_LIST_FIELD = "REAR_SCREEN_METADATA_WHITE_LIST";
 
     // Theme store hook targets
     // 注意：以下 R8 混淆名（o5、cmzf、qp5l 等）与目标应用版本绑定，主题商店一更新即可能失效。

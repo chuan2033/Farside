@@ -41,6 +41,20 @@ public class RearCameraPolicyTest {
     }
 
     @Test
+    public void rearNativeFollowsRomDecision() {
+        int unset = RearCameraPolicy.REAR_POLICY_UNSET;
+        int allowed = RearCameraPolicy.REAR_POLICY_ALLOWED;
+        int denied = RearCameraPolicy.REAR_POLICY_NOT_ALLOWED;
+        assertTrue("内置名单直接算原生", RearCameraPolicy.isRearNative(true, denied, unset));
+        assertTrue("application 声明 1（系统相机）", RearCameraPolicy.isRearNative(false, unset, allowed));
+        assertTrue("Activity 声明 1", RearCameraPolicy.isRearNative(false, allowed, unset));
+        assertFalse("Activity 声明 0 优先于 application", RearCameraPolicy.isRearNative(false, denied, allowed));
+        assertTrue("Activity 其它取值看 application", RearCameraPolicy.isRearNative(false, 5, allowed));
+        assertFalse("都没声明", RearCameraPolicy.isRearNative(false, unset, unset));
+        assertFalse("application 声明 0", RearCameraPolicy.isRearNative(false, unset, denied));
+    }
+
+    @Test
     public void neverModeMatchesSystemConstant() {
         assertEquals(android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER,
                 RearCameraPolicy.CUTOUT_MODE_NEVER);
