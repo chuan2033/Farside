@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="battery_enable_title">Battery display</string>
-    <string name="function_battery_color_title">Battery customization</string>
+    <string name="function_battery_color_title">Rear screen battery ring</string>
     <string name="auto_wallpaper_interval_title">Rotate rear-screen wallpaper</string>
     <string name="auto_wallpaper_interval_off">Off</string>
     <string name="auto_wallpaper_interval_one_minute">Every 1 minute</string>
@@ -282,6 +282,7 @@
     <string name="restart_personal_assistant">Personal Assistant</string>
     <string name="restart_system_summary">Selecting this reboots the phone</string>
     <string name="restart_device_confirm">Reboot phone</string>
+    <string name="restart_device_summary">System Framework cannot be restarted on its own. Reboot the phone now so the changes take effect?</string>
     <string name="about_update_view">View update</string>
     <string name="home_root_recheck">Check again</string>
     <string name="home_root_checking">Checking…</string>
@@ -315,7 +316,6 @@
     <string name="common_expanded">Expanded</string>
     <string name="common_collapsed">Collapsed</string>
     <string name="battery_preview_percent_title">Preview level</string>
-    <string name="battery_preview_charging_title">Preview charging</string>
     <string name="battery_layout_reset_done">Defaults restored</string>
     <string name="battery_low_threshold_title">Low battery threshold</string>
     <string name="keep_rear_screen_on_in_game_unavailable">Only available when rear screen timeout is System default</string>

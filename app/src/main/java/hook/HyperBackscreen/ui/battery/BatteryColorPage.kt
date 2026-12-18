@@ -27,8 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
+import hook.HyperBackscreen.ui.components.RestartScope
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
-import hook.HyperBackscreen.ui.components.CardTabRow
+import hook.HyperBackscreen.ui.components.CardGlassTabRow
 import top.yukonga.miuix.kmp.basic.Button
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import android.content.Context
@@ -169,7 +170,7 @@ internal fun BatteryColorPage(
     onBack: () -> Unit
 ) {
     // 预览用的电量与充电状态。当前在改哪个状态的颜色由它推出来（与背屏同一判据），
-    // 所以拖预览电量到 20% 以下就自动切到「低电量」色，点状态标签则把预览跳到该状态的代表电量。
+    // 所以拖预览电量到阈值以下就自动切到「低电量」色，点预览卡片的状态分段条则把预览跳到该状态的代表电量。
     var previewPercent by remember { mutableIntStateOf(BatteryColorSlot.IDLE.previewPercent) }
     var previewCharging by remember { mutableStateOf(false) }
     // 拖动时只改草稿让预览跟手，松手才落偏好：滑杆每帧回调，逐帧写偏好会连带触发
@@ -238,6 +239,8 @@ internal fun BatteryColorPage(
     DetailPageScaffold(
         title = stringResource(R.string.function_battery_color_title),
         onBack = onBack,
+        // 电量环绘制在背屏中心里。
+        restartScopes = listOf(RestartScope.BACKSCREEN),
         // 预览固定在顶栏下方：展开色盘、拖滑杆时都能直接看到背屏效果。
         pinnedHeader = rearScreenGeometry?.let { geometry ->
             {
@@ -273,18 +276,22 @@ internal fun BatteryColorPage(
         }
         item(key = "preview_controls") {
             // 只影响预览，不写任何偏好：用来检查低电量配色、双环在 50% 处的衔接、充电流光等。
+            // 状态分段条同时决定下方「颜色自定义」正在编辑哪个状态的颜色，全页只有这一处切换状态。
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
+                CardGlassTabRow(
+                    tabs = BatteryColorSlot.entries.map { stringResource(it.labelRes) },
+                    selectedIndex = selected.ordinal,
+                    onSelect = { index ->
+                        BatteryColorSlot.entries.getOrNull(index)?.let { previewSlot(it) }
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                )
                 SliderPreference(
                     value = previewPercent.toFloat(),
                     onValueChange = { previewPercent = it.roundToInt().coerceIn(0, 100) },
                     title = stringResource(R.string.battery_preview_percent_title),
                     valueText = "$previewPercent%",
                     valueRange = 0f..100f
-                )
-                SwitchPreference(
-                    checked = previewCharging,
-                    onCheckedChange = { previewCharging = it },
-                    title = stringResource(R.string.battery_preview_charging_title)
                 )
             }
         }
@@ -305,7 +312,7 @@ internal fun BatteryColorPage(
                     // 线条样式：绕模组一整圈的连体轮廓，或上下各一圈的双环。
                     // 摆法与颜色那格一致，两个选项落在同一条底色上；样式只换绘制轨道，
                     // 下面的尺寸参数两种样式共用，切过去不用重调粗细。
-                    CardTabRow(
+                    CardGlassTabRow(
                         tabs = BatteryRingStyle.entries.map { stringResource(it.labelRes) },
                         selectedIndex = draft.ringStyle.ordinal,
                         onSelect = { index ->
@@ -367,7 +374,7 @@ internal fun BatteryColorPage(
                         title = stringResource(R.string.battery_percent_show_title)
                     )
                     AnimatedPreferenceVisibility(visible = percentShown) {
-                            CardTabRow(
+                            CardGlassTabRow(
                                 tabs = BatteryPercentPositionTabs.map {
                                     stringResource(it.labelRes)
                                 },
@@ -404,31 +411,17 @@ internal fun BatteryColorPage(
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 // 颜色自定义排在最下面：色盘展开后很长，夹在中间会把「数字电量」
                 // 顶到屏幕外，想调数字位置得先划过整块调色区。放末尾就不挡事。
-                // 「选哪个状态」本身就是「给谁上色」，跟调色盘是一件事，所以状态
-                // 颜色状态选项与色盘放在同一张卡片，展开时可以直接看到当前编辑的状态。
+                // 编辑哪个状态的颜色由预览卡片的状态分段条决定，这里只选环还是数字。
                 // 分段条左右缩进与卡片内容一致。
                 CollapsibleFunctionGroup(
                     title = stringResource(R.string.battery_color_custom_title)
                 ) {
-                    // 先选给谁上色（环 / 数字），再选哪个状态：两排分段条同一种样式，从上往下读。
-                    CardTabRow(
+                    // 选给谁上色（环 / 数字）；编辑的是预览卡片里当前选中的状态。
+                    CardGlassTabRow(
                         tabs = BatteryColorTarget.entries.map { stringResource(it.labelRes) },
                         selectedIndex = colorTarget.ordinal,
                         onSelect = { index ->
                             BatteryColorTarget.entries.getOrNull(index)?.let { colorTarget = it }
-                        },
-                        modifier = Modifier.padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = BatteryColorTabRowVerticalMargin,
-                            bottom = BatteryColorTabRowVerticalMargin
-                        )
-                    )
-                    CardTabRow(
-                        tabs = BatteryColorSlot.entries.map { stringResource(it.labelRes) },
-                        selectedIndex = selected.ordinal,
-                        onSelect = { index ->
-                            BatteryColorSlot.entries.getOrNull(index)?.let { previewSlot(it) }
                         },
                         modifier = Modifier.padding(
                             start = 16.dp,
@@ -528,7 +521,7 @@ private enum class BatteryLayoutUnit {
 }
 
 /**
- * 电量自定义里的可调项：滑杆、开关与弹窗输入共用这一份元数据，避免几处各写一遍范围。
+ * 背屏电量环页里的可调项：滑杆、开关与弹窗输入共用这一份元数据，避免几处各写一遍范围。
  *
  * 各项按归属分成两组，分别落在「电量环」和「数字电量」两个折叠里，
  * 各自带一个只还原自己那组的「恢复默认」。

@@ -6,29 +6,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 卡片里的分段选择：miuix [TabRowWithContour]，默认配色就是给卡片底色设计的（官方示例同样放在 Card 里）。
- * 各段平分卡片内的宽度。
+ * 卡片里的玻璃分段选择：miuix [GlassSegmentedTabRow]，采样一层卡片底色，
+ * 外观与顶栏固定区的分段条是同一种。各段平分卡片内的宽度。
  */
 @Composable
-internal fun CardTabRow(
+internal fun CardGlassTabRow(
     tabs: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TabRowWithContour(
+    FallbackSegmentedTabRow(
         tabs = tabs,
-        selectedTabIndex = selectedIndex,
-        onTabSelected = onSelect,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
         modifier = modifier.fillMaxWidth(),
-        maxWidth = Dp.Infinity,
     )
 }
 

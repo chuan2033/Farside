@@ -22,6 +22,7 @@ import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
+import hook.HyperBackscreen.ui.components.RestartScope
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.search.SearchTarget
 import hook.HyperBackscreen.ui.search.searchAnchor
@@ -53,7 +54,12 @@ internal fun RearWallpaperPage(
         TextFieldState((customInterval ?: 30).toString())
     }
 
-    DetailPageScaffold(title = stringResource(R.string.rear_wallpaper_title), onBack = onBack) {
+    DetailPageScaffold(
+        title = stringResource(R.string.rear_wallpaper_title),
+        onBack = onBack,
+        // 长按、自动换壁纸、视频续播在背屏中心；壁纸数量、应用修复、视频导入在主题壁纸。
+        restartScopes = listOf(RestartScope.BACKSCREEN, RestartScope.THEME_MANAGER),
+    ) {
         item(key = "wallpaper") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 SwitchPreference(

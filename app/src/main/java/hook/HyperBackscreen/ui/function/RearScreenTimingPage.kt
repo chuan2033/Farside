@@ -4,7 +4,8 @@ import hook.HyperBackscreen.ui.components.AppDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
-import hook.HyperBackscreen.ui.components.CardTabRow
+import hook.HyperBackscreen.ui.components.RestartScope
+import hook.HyperBackscreen.ui.components.CardGlassTabRow
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -48,6 +49,8 @@ internal fun RearScreenTimingPage(
     DetailPageScaffold(
         title = stringResource(R.string.rear_screen_timing_title),
         onBack = onBack,
+        // 息屏时间、定时关屏、游戏保持亮、双击唤醒与熄屏都在 system_server。
+        restartScopes = listOf(RestartScope.SYSTEM),
     ) {
         item(key = "sleep") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
@@ -101,7 +104,7 @@ internal fun RearScreenTimingPage(
                     BasicComponent(
                         title = stringResource(R.string.rear_screen_schedule_mode_title),
                         bottomAction = {
-                            CardTabRow(
+                            CardGlassTabRow(
                                 tabs = RearScreenScheduleMode.entries.map { stringResource(it.labelRes) },
                                 selectedIndex = rearScreenSchedule.scheduleMode.ordinal,
                                 onSelect = { index ->

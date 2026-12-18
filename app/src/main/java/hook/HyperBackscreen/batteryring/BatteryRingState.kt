@@ -25,7 +25,7 @@ internal data class BatteryRingState(
         }
 
     companion object {
-        /** 默认低电量阈值，与系统电池图标换色点一致；用户可在电量自定义里改。 */
+        /** 默认低电量阈值，与系统电池图标换色点一致；用户可在背屏电量环页里改。 */
         const val LOW_PERCENT_THRESHOLD = 20
         fun from(
             level: Int,

@@ -73,8 +73,11 @@ internal fun DetailPageScaffold(
      * 玻璃采样列表层。和 [pinnedHeader] 不同，它不把列表往下推出一块独立区域。
      */
     topBarBottom: (@Composable () -> Unit)? = null,
+    /** 本页设置所在的作用域：非空时顶栏右侧出现重启菜单（[ScopeRestartButton]）。 */
+    restartScopes: List<RestartScope> = emptyList(),
     content: LazyListScope.() -> Unit,
 ) {
+    val restartMenu = rememberScopeRestartMenuState(restartScopes)
     val listState = rememberLazyListState()
     // 从功能页搜索跳过来时，翻到要定位的那一行。
     SearchScrollEffect(listState)
@@ -105,7 +108,10 @@ internal fun DetailPageScaffold(
                         )
                     }
                 },
-                actions = actions,
+                actions = {
+                    if (restartMenu != null) ScopeRestartButton(restartMenu)
+                    actions()
+                },
                 bottomContent = topBarBottom,
             )
         }
@@ -144,7 +150,10 @@ internal fun DetailPageScaffold(
         }
     }
     }
-    CompositionLocalProvider(LocalPageBackdrop provides backdrop) { overlay() }
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        overlay()
+        if (restartMenu != null) ScopeRestartOverlay(restartMenu)
+    }
     }
 }
 

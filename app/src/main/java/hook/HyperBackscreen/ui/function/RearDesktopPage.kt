@@ -30,6 +30,7 @@ import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.DialogButtonRow
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
+import hook.HyperBackscreen.ui.components.RestartScope
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import hook.HyperBackscreen.ui.recorder.RearRecordControls
 import hook.HyperBackscreen.ui.search.SearchTarget
@@ -43,13 +44,12 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
-internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> Unit) {
+internal fun RearDesktopPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val feedback = LocalUiFeedback.current
@@ -64,6 +64,8 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
         title = stringResource(R.string.rear_apps_title),
         onBack = onBack,
         topSpacing = 0.dp,
+        // 背屏桌面、投放、密度与避开摄像头在 system_server，背屏上的界面由背屏中心承载。
+        restartScopes = listOf(RestartScope.SYSTEM, RestartScope.BACKSCREEN),
     ) {
         item(key = "density") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
@@ -145,10 +147,6 @@ internal fun RearDesktopPage(onRearScreenTimingClick: () -> Unit, onBack: () -> 
                             )
                         }
                     }
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.rear_screen_timing_title),
-                    onClick = onRearScreenTimingClick
                 )
             }
         }

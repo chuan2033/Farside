@@ -11,6 +11,8 @@ import hook.HyperBackscreen.ui.function.countEnabledFunctions
 import hook.HyperBackscreen.ui.navigation.HomeNavigationPolicy
 import hook.HyperBackscreen.ui.navigation.HomeRoute
 import hook.HyperBackscreen.ui.components.AppDialog
+import hook.HyperBackscreen.ui.components.LocalScopeRestarter
+import hook.HyperBackscreen.ui.components.RestartScope
 import hook.HyperBackscreen.ui.components.LocalPageBackdrop
 import hook.HyperBackscreen.ui.config.ThemePage
 import hook.HyperBackscreen.ui.theme.LocalThemeState
@@ -186,18 +188,7 @@ private val navItems = HomeNavigationPolicy.mainTabs().map { tab ->
 
 private class TabPageRequest(val index: Int)
 
-private data class RestartScopeItem(
-    val labelRes: Int,
-    val packageName: String
-)
-
-// 顺序与功能页分组保持一致：系统框架、背屏、主题壁纸、超级小爱；智能助理没有对应分组，列在最后。
-private val restartScopeItems = listOf(
-    RestartScopeItem(R.string.restart_system, Constants.SYSTEM_PACKAGE),
-    RestartScopeItem(R.string.restart_backscreen, Constants.TARGET_PACKAGE),
-    RestartScopeItem(R.string.restart_theme_manager, Constants.THEME_STORE_PACKAGE),
-    RestartScopeItem(R.string.restart_personal_assistant, Constants.PERSONAL_ASSISTANT_PACKAGE)
-)
+private val restartScopeItems = RestartScope.entries
 
 /**
  * 二级页转场：新页从右侧滑入，**一级页整体缩小成一张带圆角的卡片**再被盖住。
@@ -440,8 +431,14 @@ internal fun HomeScreen(
         LocalLayoutDirection.current == LayoutDirection.Rtl -> NavSwipeDirection.RightToLeft
         else -> NavSwipeDirection.LeftToRight
     }
+    // 二级页右上角的重启菜单走同一个入口，和主界面「重启作用域」弹窗执行同一套逻辑。
+    val currentRestartScopes by rememberUpdatedState(onRestartScopes)
+    val scopeRestarter = remember { { packages: List<String> -> currentRestartScopes(packages) } }
     Box(Modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalSearchFocus provides searchFocus) {
+    CompositionLocalProvider(
+        LocalSearchFocus provides searchFocus,
+        LocalScopeRestarter provides scopeRestarter,
+    ) {
     NavDisplay(
         backStack = backStack,
         modifier = Modifier.fillMaxSize(),
@@ -583,7 +580,6 @@ internal fun HomeScreen(
                     HomeRoute.RearScreenRecord -> RearScreenRecordPage(onBack = { navigateBackFrom(page) })
                     HomeRoute.RearWidgetPicker -> RearWidgetPickerPage(onBack = { navigateBackFrom(page) })
                     HomeRoute.RearCast, HomeRoute.RearDesktop -> RearDesktopPage(
-                        onRearScreenTimingClick = { openDetail(page, HomeRoute.RearScreenTiming) },
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.Main -> MainContent(

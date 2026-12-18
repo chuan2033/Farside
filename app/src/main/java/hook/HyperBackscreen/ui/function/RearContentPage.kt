@@ -9,6 +9,7 @@ import hook.HyperBackscreen.R
 import hook.HyperBackscreen.lyric.LyricSourceMode
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
+import hook.HyperBackscreen.ui.components.RestartScope
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -30,7 +31,12 @@ internal fun RearContentPage(
     onAddWidget: () -> Unit,
     onBack: () -> Unit,
 ) {
-    DetailPageScaffold(title = stringResource(R.string.rear_content_title), onBack = onBack) {
+    DetailPageScaffold(
+        title = stringResource(R.string.rear_content_title),
+        onBack = onBack,
+        // 背屏遮挡在 system_server；应用卡、小部件、音乐卡片在背屏中心；人脸录入兼容在主题壁纸。
+        restartScopes = listOf(RestartScope.SYSTEM, RestartScope.BACKSCREEN, RestartScope.THEME_MANAGER),
+    ) {
         item(key = "content_options") {
             CardBlock(pressFeedbackType = PressFeedbackType.None) {
                 SwitchPreference(

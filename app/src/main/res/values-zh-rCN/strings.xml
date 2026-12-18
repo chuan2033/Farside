@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="battery_enable_title">电量显示</string>
-    <string name="function_battery_color_title">电量自定义</string>
+    <string name="function_battery_color_title">背屏电量环</string>
     <string name="auto_wallpaper_interval_title">定时切换背屏壁纸</string>
     <string name="auto_wallpaper_interval_off">关闭</string>
     <string name="auto_wallpaper_interval_one_minute">每 1 分钟</string>
@@ -277,6 +277,7 @@
     <string name="restart_personal_assistant">智能助理</string>
     <string name="restart_system_summary">勾选后将直接重启手机</string>
     <string name="restart_device_confirm">重启手机</string>
+    <string name="restart_device_summary">系统框架不能单独重启，要现在重启手机让改动生效吗？</string>
     <string name="about_update_view">查看更新</string>
     <string name="home_root_recheck">重新检测</string>
     <string name="home_root_checking">检测中…</string>
@@ -308,7 +309,6 @@
     <string name="common_expanded">已展开</string>
     <string name="common_collapsed">已收起</string>
     <string name="battery_preview_percent_title">预览电量</string>
-    <string name="battery_preview_charging_title">预览充电状态</string>
     <string name="battery_layout_reset_done">已恢复默认</string>
     <string name="battery_low_threshold_title">低电量阈值</string>
     <string name="keep_rear_screen_on_in_game_unavailable">仅在「背屏息屏时间」为「跟随系统」时可用</string>
