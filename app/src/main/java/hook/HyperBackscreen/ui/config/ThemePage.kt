@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
 import hook.HyperBackscreen.ui.components.CardBlock
-import hook.HyperBackscreen.ui.components.CardTabRow
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.theme.LocalThemeState
@@ -43,7 +42,7 @@ import kotlin.math.roundToInt
 
 /**
  * 主题页，移植自 KernelSU 管理器的「主题」页（ColorPaletteScreenMiuix），按本模块适配：
- * - 颜色部分与 KernelSU 一致：明暗三段 + Monet，Monet 下可选强调色，选了强调色再给色彩风格和色彩标准；
+ * - 颜色部分与 KernelSU 一致：明暗下拉 + Monet，Monet 下可选强调色，选了强调色再给色彩风格和色彩标准；
  * - 底栏相关沿用模块原来的四个开关，另加 KernelSU 的顶栏模糊、横滑返回、页面缩放。
  * 所有改动即时生效。
  */
@@ -62,20 +61,6 @@ internal fun ThemePage(
         title = stringResource(R.string.theme_title),
         onBack = onBack,
     ) {
-        item(key = "brightness") {
-            CardBlock {
-                CardTabRow(
-                    tabs = listOf(
-                        stringResource(R.string.config_theme_mode_system),
-                        stringResource(R.string.config_theme_mode_light),
-                        stringResource(R.string.config_theme_mode_dark),
-                    ),
-                    selectedIndex = state.themeMode.brightnessIndex,
-                    onSelect = state::updateBrightness,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
         item(key = "color") { ColorCard(state) }
         item(key = "bars") {
             BarsCard(
@@ -95,6 +80,16 @@ internal fun ThemePage(
 @Composable
 private fun ColorCard(state: ThemeState) {
     CardBlock(pressFeedbackType = PressFeedbackType.None) {
+        AppDropdownPreference(
+            items = listOf(
+                stringResource(R.string.config_theme_mode_system),
+                stringResource(R.string.config_theme_mode_light),
+                stringResource(R.string.config_theme_mode_dark),
+            ),
+            selectedIndex = state.themeMode.brightnessIndex,
+            title = stringResource(R.string.theme_brightness_title),
+            onSelectedIndexChange = state::updateBrightness,
+        )
         SwitchPreference(
             modifier = Modifier.searchAnchor(SearchTarget.MONET),
             checked = state.monet,

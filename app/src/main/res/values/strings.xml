@@ -487,6 +487,7 @@
     <string name="rear_cast_sleep_main_title">Turn off main screen after casting</string>
     <string name="rear_cast_sleep_main_summary">After an app is cast from the tile or the \"Cast\" card, the main screen turns off and locks while the app stays on the rear screen. Once the rear screen sleeps, the rear home may cover the app; it comes back after you unlock the phone. Restart the phone once after updating the module</string>
     <string name="theme_title">Theme</string>
+    <string name="theme_brightness_title">Color mode</string>
     <string name="theme_monet_short">Monet</string>
     <string name="theme_monet_title">Monet colors</string>
     <string name="theme_monet_summary">Generate the whole palette from the wallpaper or a chosen key color</string>

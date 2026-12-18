@@ -22,7 +22,7 @@ enum class ThemeMode(val index: Int) {
             DARK -> false
         }
 
-    /** 主题页顶部的「跟随系统 / 浅色 / 深色」三段：Monet 与否不影响这里的位置。 */
+    /** 主题页「颜色模式」下拉的「跟随系统 / 浅色 / 深色」三项：Monet 与否不影响这里的位置。 */
     val brightnessIndex: Int
         get() = index % 3
 

@@ -477,6 +477,7 @@
     <string name="rear_cast_sleep_main_title">投到背屏后关闭主屏</string>
     <string name="rear_cast_sleep_main_summary">用磁贴或「投放」卡片投到背屏后，主屏自动熄屏并锁屏，应用在背屏继续显示。背屏息屏后应用可能被背屏首页盖住，解锁手机后自动回到背屏。更新模块后需重启手机一次</string>
     <string name="theme_title">主题</string>
+    <string name="theme_brightness_title">颜色模式</string>
     <string name="theme_monet_short">Monet</string>
     <string name="theme_monet_title">Monet 取色</string>
     <string name="theme_monet_summary">按壁纸或指定的强调色生成整套配色</string>
