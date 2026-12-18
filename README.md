@@ -176,6 +176,8 @@ ksu-module/                  背屏附加资源模块（KernelSU / Magisk）
 
 [GPL-3.0](LICENSE)。不同固件可能存在兼容问题，请按已验证范围使用。
 
+下表列出主要来源。App 的「开源许可」页按项目分组列出全部运行时依赖和移植的代码，另外还有 Kotlin / kotlinx、JetBrains Compose、Material Color Utilities、Poko、注解库、Guava、libxposed 服务接口、FlatBuffers、libcxx、OkHttp / Okio 与 Bouncy Castle，清单维护在 [LicensePage.kt](app/src/main/java/hook/HyperBackscreen/ui/about/LicensePage.kt)。
+
 | 项目 | 许可证 | 用途 |
 | --- | --- | --- |
 | [Miuix](https://github.com/compose-miuix-ui/miuix) | Apache-2.0 | Compose UI、导航及模糊 |
@@ -183,4 +185,7 @@ ksu-module/                  背屏附加资源模块（KernelSU / Magisk）
 | [Modern Xposed](https://central.sonatype.com/artifact/io.github.libxposed/api/102.0.0) | Apache-2.0 | Hook API |
 | [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) | Apache-2.0 | 本地玻璃效果来源 |
 | [JetBrains Markdown](https://github.com/JetBrains/markdown) | Apache-2.0 | 更新说明的 Markdown 解析 |
+| [DexKit](https://github.com/LuckyPray/DexKit) | LGPL-3.0 | 按结构定位宿主混淆成员 |
+| [SuperLyricApi](https://github.com/HChenX/SuperLyricApi) | LGPL-2.1 / LGPL-3.0-or-later | 订阅 SuperLyric 歌词 |
+| [Lyricon](https://github.com/tomakino/lyricon) | Apache-2.0 | 订阅词幕歌词 |
 | [KernelSU](https://github.com/tiann/KernelSU) | GPL-3.0 | 悬浮底栏实现参考 |

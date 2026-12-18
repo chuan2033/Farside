@@ -192,7 +192,7 @@ ksu-module/                  Rear-screen add-on resource module (KernelSU / Magi
 
 [GPL-3.0](LICENSE). This module changes system and host behavior; compatibility can vary by firmware.
 
-The table below lists major sources. The app's Open Source Licenses page groups runtime dependencies and adapted sources, including Kotlin / kotlinx, JetBrains Compose, Material Color Utilities, Poko, annotation libraries, Guava and libxposed service interfaces. The catalog is maintained in [LicensePage.kt](app/src/main/java/hook/HyperBackscreen/ui/about/LicensePage.kt).
+The table below lists major sources. The app's Open Source Licenses page groups runtime dependencies and adapted sources, including Kotlin / kotlinx, JetBrains Compose, Material Color Utilities, Poko, annotation libraries, Guava, libxposed service interfaces, FlatBuffers, libcxx, OkHttp / Okio and Bouncy Castle. The catalog is maintained in [LicensePage.kt](app/src/main/java/hook/HyperBackscreen/ui/about/LicensePage.kt).
 
 | Project | License | Use |
 | --- | --- | --- |
@@ -201,4 +201,7 @@ The table below lists major sources. The app's Open Source Licenses page groups 
 | [Modern Xposed](https://central.sonatype.com/artifact/io.github.libxposed/api/102.0.0) | Apache-2.0 | Hook API |
 | [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) | Apache-2.0 | Source for local glass effects |
 | [JetBrains Markdown](https://github.com/JetBrains/markdown) | Apache-2.0 | Markdown parsing for release notes |
+| [DexKit](https://github.com/LuckyPray/DexKit) | LGPL-3.0 | Structural lookup of obfuscated host members |
+| [SuperLyricApi](https://github.com/HChenX/SuperLyricApi) | LGPL-2.1 / LGPL-3.0-or-later | SuperLyric lyric subscription |
+| [Lyricon](https://github.com/tomakino/lyricon) | Apache-2.0 | Lyricon lyric subscription |
 | [KernelSU](https://github.com/tiann/KernelSU) | GPL-3.0 | Floating navigation reference |

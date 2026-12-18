@@ -20,7 +20,8 @@ private data class LicenseItem(
 private val licenses = listOf(
     LicenseItem(
         // Core and Window come in transitively. The about-page BgEffect background
-        // (ui/components/effect) is copied from the miuix example app and keeps its headers.
+        // (ui/components/effect) and CrossAxisPager are copied from miuix and keep their headers;
+        // the about-page miuix logo (drawable-nodpi/ic_miuix.png) comes from the repo's docs/public/Icon.webp.
         name = "Miuix (UI / Preference / Symbol Icons / Glass / Blur / Material / Squircle / Navigation / BgEffect)",
         license = "Apache-2.0",
         url = "https://github.com/compose-miuix-ui/miuix"
@@ -112,6 +113,36 @@ private val licenses = listOf(
         name = "DexKit",
         license = "LGPL-3.0",
         url = "https://github.com/LuckyPray/DexKit"
+    ),
+    LicenseItem(
+        // DexKit 的依赖：原生库带的 FlatBuffers 运行时。
+        name = "FlatBuffers",
+        license = "Apache-2.0",
+        url = "https://github.com/google/flatbuffers"
+    ),
+    LicenseItem(
+        // DexKit 的依赖：libc++ 的 Prefab 包，POM 指向 topjohnwu/libcxx 的 LICENSE.TXT（LLVM 例外条款）。
+        name = "libcxx (dev.rikka.ndk.thirdparty:cxx)",
+        license = "Apache-2.0 WITH LLVM-exception",
+        url = "https://github.com/topjohnwu/libcxx"
+    ),
+    LicenseItem(
+        // 背屏实时歌词的第二个来源：词幕订阅端（subscriber / contract / lyric model）。
+        name = "Lyricon",
+        license = "Apache-2.0",
+        url = "https://github.com/tomakino/lyricon"
+    ),
+    LicenseItem(
+        // Aegis SDK 的网络层（含 DNS over HTTPS）。
+        name = "OkHttp / Okio",
+        license = "Apache-2.0",
+        url = "https://github.com/square/okhttp"
+    ),
+    LicenseItem(
+        // Aegis SDK 的签名校验与通信加密（Ed25519、HKDF、ChaCha20-Poly1305）。
+        name = "Bouncy Castle (bcprov)",
+        license = "MIT",
+        url = "https://github.com/bcgit/bc-java"
     ),
     LicenseItem(
         // 背屏实时歌词订阅 SuperLyric 3.x / 4.x 服务。仓库 LICENSE 为 LGPL-2.1，
