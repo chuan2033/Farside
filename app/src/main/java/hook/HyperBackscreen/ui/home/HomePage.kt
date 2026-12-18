@@ -63,6 +63,15 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Cycle
+import top.yukonga.miuix.kmp.icon.symbol.LikeSelected
+import top.yukonga.miuix.kmp.icon.symbol.Log1
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.MyDevice
+import top.yukonga.miuix.kmp.icon.symbol.RearScreen
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import hook.HyperBackscreen.ui.components.RowSymbolIcon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -259,16 +268,30 @@ internal fun HomePage(
         }
     }
     CardBlock {
-        BasicComponent(title = stringResource(R.string.home_device), summary = deviceName)
-        BasicComponent(title = stringResource(R.string.home_system_version), summary = hyperOsVersion)
-        BasicComponent(title = stringResource(R.string.home_android_version), summary = systemVersion)
+        BasicComponent(
+            title = stringResource(R.string.home_device),
+            summary = deviceName,
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.MyDevice) }
+        )
+        BasicComponent(
+            title = stringResource(R.string.home_system_version),
+            summary = hyperOsVersion,
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Maintenance) }
+        )
+        BasicComponent(
+            title = stringResource(R.string.home_android_version),
+            summary = systemVersion,
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Cycle) }
+        )
         BasicComponent(
             title = stringResource(R.string.home_theme_store_version),
-            summary = themeStoreVersion ?: "—"
+            summary = themeStoreVersion ?: "—",
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Theme) }
         )
         BasicComponent(
             title = stringResource(R.string.home_backscreen_version),
-            summary = backscreenVersion ?: "—"
+            summary = backscreenVersion ?: "—",
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.RearScreen) }
         )
     }
 
@@ -276,6 +299,7 @@ internal fun HomePage(
         Box(Modifier.fillMaxWidth()) {
             ArrowPreference(
                 title = stringResource(R.string.home_log_title),
+                startAction = { RowSymbolIcon(MiuixIcons.Symbol.Log1) },
                 summary = when (val state = exportState) {
                     LogExportState.Idle -> stringResource(R.string.log_summary)
                     is LogExportState.Running -> stringResource(R.string.log_progress, state.completed, state.total)
@@ -309,6 +333,7 @@ internal fun HomePage(
         ArrowPreference(
             title = stringResource(R.string.about_donate_title),
             summary = stringResource(R.string.about_donate_qr_entry),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.LikeSelected) },
             onClick = onDonateClick
         )
     }

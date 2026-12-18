@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,11 +30,12 @@ import hook.HyperBackscreen.ui.components.AboutArrowPreference
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.theme.HomeUiTokens
-import top.yukonga.miuix.kmp.basic.Icon
+import hook.HyperBackscreen.ui.components.RowImageIcon
+import hook.HyperBackscreen.ui.components.RowSymbolIcon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Update
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -94,27 +94,12 @@ internal fun AboutPage(
             title = "Farside",
             summary = null,
             url = "https://github.com/chuan2033/Farside",
-            startAction = {
-                Image(
-                    painter = painterResource(R.drawable.ic_github),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onBackground)
-                )
-            }
+            startAction = { RowImageIcon(painterResource(R.drawable.ic_github), tinted = true) }
         )
         AboutArrowPreference(
             title = stringResource(R.string.about_update_title),
             summary = null,
-            startAction = {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Update),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MiuixTheme.colorScheme.onBackground
-                )
-            },
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Update) },
             onClick = onAppUpdateClick
         )
     }
@@ -124,11 +109,13 @@ internal fun AboutPage(
         AboutArrowPreference(
             title = stringResource(R.string.about_miuix_summary),
             summary = stringResource(R.string.about_miuix_lib),
-            url = "https://github.com/compose-miuix-ui/miuix"
+            url = "https://github.com/compose-miuix-ui/miuix",
+            startAction = { RowImageIcon(painterResource(R.drawable.ic_miuix), tinted = false) }
         )
         AboutArrowPreference(
             title = stringResource(R.string.about_open_source_licenses),
             summary = stringResource(R.string.about_view_licenses),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Book) },
             onClick = onLicenseClick
         )
     }

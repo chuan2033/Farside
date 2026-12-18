@@ -16,6 +16,15 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import hook.HyperBackscreen.ui.components.RowSymbolIcon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AddCircle
+import top.yukonga.miuix.kmp.icon.symbol.AddWindow
+import top.yukonga.miuix.kmp.icon.symbol.BackupData
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
+import top.yukonga.miuix.kmp.icon.symbol.Translate
 
 @Composable
 internal fun ConfigPage(
@@ -54,6 +63,7 @@ internal fun ConfigPage(
                 else -> 0
             },
             title = stringResource(R.string.config_module_entry_title),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.AddWindow) },
             onSelectedIndexChange = { index ->
                 val position = if (index >= 2) entryPositions[index - 2] else "off"
                 if ((index == 1) != themeSettingsShortcut) onThemeSettingsShortcutChange(index == 1)
@@ -64,13 +74,15 @@ internal fun ConfigPage(
             modifier = Modifier.searchAnchor(SearchTarget.APP_CARD_ENTRY),
             title = stringResource(R.string.config_enable_app_card_title),
             summary = stringResource(R.string.config_enable_app_card_summary),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.AddCircle) },
             onClick = { onEnableAppCardChange(true) }
         )
         SwitchPreference(
             modifier = Modifier.searchAnchor(SearchTarget.HIDE_LAUNCHER_ICON),
             checked = launcherIconHidden,
             onCheckedChange = onLauncherIconHiddenChange,
-            title = stringResource(R.string.config_hide_launcher_icon)
+            title = stringResource(R.string.config_hide_launcher_icon),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Hide) }
         )
         AppDropdownPreference(
             modifier = Modifier.searchAnchor(SearchTarget.LANGUAGE),
@@ -81,6 +93,7 @@ internal fun ConfigPage(
             ),
             selectedIndex = appLanguage.index,
             title = stringResource(R.string.config_language_title),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Translate) },
             onSelectedIndexChange = { index ->
                 onAppLanguageChange(AppLanguage.fromIndex(index))
             }
@@ -93,6 +106,7 @@ internal fun ConfigPage(
         ArrowPreference(
             title = stringResource(R.string.theme_title),
             summary = themeSummary(),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.SystemPersonalization) },
             onClick = onThemeClick
         )
     }
@@ -103,12 +117,14 @@ internal fun ConfigPage(
             modifier = Modifier.searchAnchor(SearchTarget.BACKUP),
             title = stringResource(R.string.config_backup_action_title),
             summary = stringResource(R.string.config_backup_action_summary, PreferencesBackup.FILE_NAME),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.BackupData) },
             onClick = onBackupPreferences
         )
         ArrowPreference(
             modifier = Modifier.searchAnchor(SearchTarget.RESTORE),
             title = stringResource(R.string.config_restore_action_title),
             summary = stringResource(R.string.config_restore_action_summary),
+            startAction = { RowSymbolIcon(MiuixIcons.Symbol.Import) },
             onClick = onRestorePreferences
         )
     }
