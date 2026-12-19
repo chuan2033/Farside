@@ -147,6 +147,7 @@ try {
         "fix-regperm.sh",
         "clear-reareye.sh",
         "fix-aiapp.sh",
+        "restore-appcards.sh",
         "webroot/index.html",
         "webroot/app.js",
         "webroot/style.css",
@@ -174,7 +175,8 @@ try {
         "fix-perms.sh",
         "fix-regperm.sh",
         "clear-reareye.sh",
-        "fix-aiapp.sh"
+        "fix-aiapp.sh",
+        "restore-appcards.sh"
     )) {
         Assert-NoBomNoCr -Archive $archive -Name $scriptName
         $text = Read-ZipText -Archive $archive -Name $scriptName

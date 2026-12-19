@@ -34,6 +34,8 @@ sh "$MODDIR/status.sh" --text > "$WORK/status.txt" 2>&1
 cp "$MODDIR/module.prop" "$WORK/module.prop" 2>/dev/null
 cp "$FARSIDE_STATE_ROOT/service.log" "$WORK/service.log" 2>/dev/null
 cp "$FARSIDE_STATE_ROOT/appcard_owned_ids" "$WORK/appcard_owned_ids" 2>/dev/null
+cp "$FARSIDE_STATE_ROOT/appcard_delivered_ids" "$WORK/appcard_delivered_ids" 2>/dev/null
+cp "$FARSIDE_STATE_ROOT/appcard_removed_ids" "$WORK/appcard_removed_ids" 2>/dev/null
 # appInfo.json 原样打包：排障需要完整的卡片索引。注意其中可能有用户自己生成的
 # AI 卡名称，日志包只由用户手动发出，不会自动上传。
 cp "$FARSIDE_APPINFO" "$WORK/appInfo.json" 2>/dev/null
@@ -67,6 +69,8 @@ if [ -z "$SAVED" ]; then
         echo; echo "===== status ====="; cat "$WORK/status.txt" 2>/dev/null
         echo; echo "===== service.log ====="; cat "$WORK/service.log" 2>/dev/null
         echo; echo "===== owned_ids ====="; cat "$WORK/appcard_owned_ids" 2>/dev/null
+        echo; echo "===== delivered_ids ====="; cat "$WORK/appcard_delivered_ids" 2>/dev/null
+        echo; echo "===== removed_ids ====="; cat "$WORK/appcard_removed_ids" 2>/dev/null
     } > "$SAVED" 2>/dev/null
 fi
 

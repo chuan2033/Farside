@@ -275,7 +275,8 @@ try {
         "fix-perms.sh",
         "fix-regperm.sh",
         "clear-reareye.sh",
-        "fix-aiapp.sh"
+        "fix-aiapp.sh",
+        "restore-appcards.sh"
     )) {
         $source = Join-Path $packagingRoot $fileName
         Require-File -Path $source

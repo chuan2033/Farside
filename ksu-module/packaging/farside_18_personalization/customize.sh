@@ -56,6 +56,7 @@ set_perm "$MODPATH/fix-perms.sh" 0 0 0755
 set_perm "$MODPATH/fix-regperm.sh" 0 0 0755
 set_perm "$MODPATH/clear-reareye.sh" 0 0 0755
 set_perm "$MODPATH/fix-aiapp.sh" 0 0 0755
+set_perm "$MODPATH/restore-appcards.sh" 0 0 0755
 set_perm "$MODPATH/lib.sh" 0 0 0755
 set_perm "$MODPATH/appinfo_utils.sh" 0 0 0644
 set_perm "$MODPATH/appinfo_txn.sh" 0 0 0644

@@ -2,8 +2,8 @@
 # ============================================================================
 # Farside 附加模块 · 共享库
 #
-# 被 status.sh / action.sh / fix-*.sh 共同 source：
-#   · 路径常量
+# 被 status.sh / action.sh / fix-*.sh / restore-appcards.sh 共同 source：
+#   · 路径常量与预置应用卡名称
 #   · mount namespace 修正（ns_reexec）—— 管理器 WebUI 的 exec 在隔离
 #     namespace 里，不修正的话所有「去别处看一眼」的检查都会静默变成「没有」
 #   · 日志
@@ -31,6 +31,19 @@ FARSIDE_TMP=/data/local/tmp
 export FARSIDE_MODID FARSIDE_DATA_ROOT FARSIDE_DATA_PARENT \
        FARSIDE_CONFIG_DIR FARSIDE_APPINFO FARSIDE_STATE_ROOT \
        FARSIDE_APP FARSIDE_LOG FARSIDE_TMP FARSIDE_AIAPP_DIR
+
+# ---- 预置应用卡名称 ---------------------------------------------------------
+card_name() {
+    case "$1" in
+        1c922ed0-d694-508e-8de9-2d8b2ebf59a5) echo 精选台历 ;;
+        36b61506-b02b-5f68-aaa9-7977f6804281) echo 临近日程 ;;
+        44630e40-115e-590f-b81e-a72cae9efab4) echo 隐身模式 ;;
+        04d7ca77-4e02-57b0-b9c3-21d12d3f0620) echo 米家摄像机 ;;
+        62d7c4e8-91a3-5b2f-8c0d-4e1f2a3b4c5d) echo 小米汽车 ;;
+        f05e6e29-5eeb-573c-bf31-f1da128f2b5f) echo 股票行情 ;;
+        *) echo "$1" ;;
+    esac
+}
 
 # ---- 日志 -------------------------------------------------------------------
 klog() {

@@ -45,6 +45,7 @@ APPINFO=$FARSIDE_APPINFO
 STATE_ROOT=$FARSIDE_STATE_ROOT
 RUNLOG=$STATE_ROOT/service.log
 OWNED_IDS=$STATE_ROOT/appcard_owned_ids
+REMOVED_IDS=$STATE_ROOT/appcard_removed_ids
 BASELINE_APPINFO=$STATE_ROOT/appInfo.baseline
 PATCHED_HASH=$STATE_ROOT/appInfo.patched.sha256
 
@@ -419,6 +420,22 @@ if [ -f "$APPINFO" ]; then
     done
     emit app.registry info "已添加卡片" "共 $n_all 张，其中模块预置 $n_mod/6 张在列" ""
     tshow app "·" "已添加 $n_all 张（模块 $n_mod/6）"
+
+    # 用户在「我的应用卡」里删掉的预置卡，service.sh 不再补回
+    if [ -s "$REMOVED_IDS" ]; then
+        removed_names=""
+        removed_n=0
+        while IFS= read -r rid; do
+            [ -n "$rid" ] || continue
+            removed_n=$((removed_n + 1))
+            removed_names="$removed_names $(card_name "$rid")"
+        done < "$REMOVED_IDS"
+        emit app.removed info "已删除的预置卡" \
+            "$removed_n 张：$removed_names。在「我的应用卡」里删掉后，开机不再补回。" \
+            "想加回来就点「恢复预置卡」。" "" "restore_appcards"
+        tshow app "·" "已删除 $removed_n 张预置卡：$removed_names" \
+            "恢复：su -c 'sh $MODDIR/restore-appcards.sh'"
+    fi
 
     if [ -n "$au" ] && [ -n "$env_uid" ] && [ "$au" != "$env_uid" ]; then
         emit app.writable fail "背屏卡片可写" \

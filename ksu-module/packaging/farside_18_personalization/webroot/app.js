@@ -274,6 +274,19 @@ const ACTIONS = {
         titleFail: '修复未完全成功',
         fixOk: '已重启主题商店，回去重新点一次「应用」',
         cmd: 'sh ' + q(MODDIR + '/fix-aiapp.sh')
+    },
+    restore_appcards: {
+        label: '恢复预置卡',
+        busy: '恢复中…',
+        hint: '再点一次就会把删掉的预置卡加回「我的应用卡」',
+        titleOk: '已恢复预置卡',
+        titleNothing: '没有要恢复的卡',
+        titlePartial: '恢复了一部分',
+        titleFail: '没恢复成功',
+        fixOk: '已重启背屏中心，回到背屏即可看到',
+        // 背屏中心正在写卡片索引时同步会等它写完，给足时间
+        timeoutMs: 300000,
+        cmd: 'sh ' + q(MODDIR + '/restore-appcards.sh')
     }
 };
 
@@ -405,7 +418,10 @@ function render(records) {
 
         const rows = document.createElement('div');
         rows.className = 'rows';
-        items.forEach(function (r) { rows.appendChild(makeItem(r, sec.key === 'card', false)); });
+        // 异常和注意项的修复按钮在「需要处理」里；说明项（如已删除的预置卡）的按钮只在这里出现
+        items.forEach(function (r) {
+            rows.appendChild(makeItem(r, sec.key === 'card', r.level === 'info' && !!r.action));
+        });
         fold.appendChild(rows);
 
         detailGroup.appendChild(fold);
@@ -531,7 +547,7 @@ async function runAction(id, btn) {
     const stop = busyStart(a.label);
     await nextPaint();
 
-    const res = await exec(a.cmd, 60000);
+    const res = await exec(a.cmd, a.timeoutMs || 60000);
     const out = (res.stdout || '').trim();
     const ok        = /\bRESULT=ok\b/.test(out);
     const nothing   = /\bRESULT=nothing\b/.test(out);

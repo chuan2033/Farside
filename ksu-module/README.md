@@ -5,15 +5,15 @@ Farside 附加模块的打包工程，产出 zip 模块包（支持 **KernelSU �
 位于主仓的 `ksu-module/` 目录下，**源码与工具脚本受 git 管理**；二进制产物与逆向材料（`analysis/`、`rom_assets/`、`archive/`、`out/*.zip`、`out/*.apk`、`out/screenshots/`）被 `.gitignore` 排除，只留在本地，交付走 GitHub Release 附件。下文路径都相对主仓根目录。
 
 模块 id `mibackscreen_18_personalization`（**不改**，改名会断升级链），显示名「Farside 背屏附加资源」。源码目录名 `farside_18_personalization` 不进模块包，与 id 无关。
-版本以 `ksu-module/packaging/farside_18_personalization/module.prop` 的 `version` / `versionCode` 为准（当前是 `1.6` / `21`），输出名规则 `Farside_v<version>.zip`。
+版本以 `ksu-module/packaging/farside_18_personalization/module.prop` 的 `version` / `versionCode` 为准（当前是 `1.7` / `22`），输出名规则 `Farside_v<version>.zip`。
 
-小米 17 Pro Max 从 OS4.0.10.0 内测起系统自带 18 Pro 系列背屏功能和这些资源，这类系统上不需要安装本模块；更早的系统继续用它补充资源。模块停留在 `1.6`。
+小米 17 Pro Max 从 OS4.0.10.0 内测起系统自带 18 Pro 系列背屏功能和这些资源，这类系统上不需要安装本模块；更早的系统继续用它补充资源。
 
 ## 目录
 
 | 目录 | 内容 |
 | --- | --- |
-| `packaging/farside_18_personalization/` | **模块源码**：`module.prop`、`customize.sh`、`post-fs-data.sh` / `service.sh` / `uninstall.sh` / `action.sh`、`appinfo_txn.sh` / `appinfo_utils.sh`（appInfo.json 事务读改写）、`lib.sh`、`status.sh`（诊断面板）、`fix-*.sh` / `clear-reareye.sh` / `logpack.sh`、`webroot/`（面板前端）。改功能的唯一入口。`mibackscreen_resources/`、`appcard_entries/`、`appcard_appInfo_patch.json` 与 `META-INF/` 不在源码里，由构建脚本从 ROM 生成 |
+| `packaging/farside_18_personalization/` | **模块源码**：`module.prop`、`customize.sh`、`post-fs-data.sh` / `service.sh` / `uninstall.sh` / `action.sh`、`appinfo_txn.sh` / `appinfo_utils.sh`（appInfo.json 事务读改写）、`lib.sh`、`status.sh`（诊断面板）、`fix-*.sh` / `clear-reareye.sh` / `restore-appcards.sh` / `logpack.sh`、`webroot/`（面板前端）。改功能的唯一入口。`mibackscreen_resources/`、`appcard_entries/`、`appcard_appInfo_patch.json` 与 `META-INF/` 不在源码里，由构建脚本从 ROM 生成 |
 | `rom_assets/`（仅本地） | **18 Pro Max 规范化增量资源**（当前 `OS4.0.31.0.XEOCNXM`，不进库）：`manifest.json`（清单与逐文件 SHA-256）以及 `product/` 下 14 套新增壁纸、6 套应用卡与 3 份模板。作为构建与校验脚本的默认 `-RomRoot` |
 | `tools/` | 构建与校验脚本（见下）；设备诊断用模块自带的状态面板（`status.sh`） |
 | `device_popsicle_template/` | 测试机 `popsicle` 的原生模板快照（`normal` / `default` 的 `rearScreen.json`）。构建与校验以其中的 `normal` 为基准：18 Pro Max 模板里不在它里面的条目由模块提供 |
@@ -69,5 +69,6 @@ adb reboot
 
 - **appInfo.json 与 LSPosed 模块共用一把锁**：`appInfo.json` 同目录的 `appInfo.json.mibackscreen.lockd`，`mkdir` 成功即持有、删目录即释放，mtime 超过 30 秒视为陈旧。shell 侧只在「读指纹 → 改 → mv 提交 → 回读校验」这一段持有（`appinfo_utils.sh` 的 `appinfo_locked_call`），最多等 30 秒。两边的协议必须一起改。
 - **改写 appInfo.json 前后做不变量校验**：括号配平、`"resId"` 个数与顶层对象数符合预期（新增 +1、替换不变、删除减相应数量），不符就不提交。临时文件建在 config 目录里（`appInfo.json.mibackscreen.sh.<pid>.<op>.tmp`）。
+- **用户删掉的预置卡不补回**：`service.sh` 在同步开始前和守护窗口结束时，把索引里指向本模块资源的卡记进状态目录的 `appcard_delivered_ids`；之后从索引里消失的卡记进 `appcard_removed_ids`，开机同步与守护窗口都跳过它们。刚追加、还没被记下的卡被宿主重写抹掉时照常补回。`restore-appcards.sh`（面板动作 `restore_appcards`）清掉这两份记录里的对应条目再同步一次，把卡加回来。
 - **post-fs-data 只做轻量清理**（陈旧锁、残留临时文件），资源同步只在 `service.sh` 里做；资源没变（签名 + 清单一致）就跳过复制。
 - **卸载只走 remove_owned / restore_modified**；清理失败时保留状态目录与 data-root，写 `UNINSTALL_INCOMPLETE`，并在状态目录的 `uninstall_retry/` 留一份可手动重跑的卸载脚本。

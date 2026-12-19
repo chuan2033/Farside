@@ -11,6 +11,11 @@ ENTRY_DIR="$MODDIR/appcard_entries"
 STATE_ROOT=/data/adb/mibackscreen_18_personalization_state
 OWNED_IDS="$STATE_ROOT/appcard_owned_ids"
 MODIFIED_IDS="$STATE_ROOT/appcard_modified_ids"
+# 已经在宿主里出现过的卡（开机时仍在索引里，或熬过了守护窗口）。
+# 这类卡之后从索引里消失，就是用户在「我的应用卡」里删掉的。
+DELIVERED_IDS="$STATE_ROOT/appcard_delivered_ids"
+# 用户删掉的卡，之后不再补回；restore-appcards.sh 清掉这份记录后才重新补。
+REMOVED_IDS="$STATE_ROOT/appcard_removed_ids"
 ORIGINAL_ENTRIES="$STATE_ROOT/appcard_original_entries"
 BASELINE_APPINFO="$STATE_ROOT/appInfo.baseline"
 PATCHED_HASH="$STATE_ROOT/appInfo.patched.sha256"
@@ -94,6 +99,7 @@ appcard_index_ready() {
         [ -f "$ready_entry" ] || continue
         ready_name=${ready_entry##*/}
         ready_id=${ready_name%.json}
+        grep -Fxq "$ready_id" "$REMOVED_IDS" 2>/dev/null && continue
         ready_path="$(sed -n 's/.*"mtzPath"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
             "$ready_entry" | head -1)"
         appinfo_has_id "$APPINFO" "$ready_id" || return 1
@@ -254,6 +260,46 @@ remember_modified_id() {
     chmod 0600 "$MODIFIED_IDS" 2>/dev/null
 }
 
+remember_removed_id() {
+    removed_id="$1"
+    mkdir -p "$STATE_ROOT" || return 1
+    if ! grep -Fxq "$removed_id" "$REMOVED_IDS" 2>/dev/null; then
+        printf '%s\n' "$removed_id" >> "$REMOVED_IDS" || return 1
+    fi
+    chmod 0600 "$REMOVED_IDS" 2>/dev/null
+}
+
+forget_removed_id() {
+    [ -f "$REMOVED_IDS" ] || return 0
+    grep -Fxv "$1" "$REMOVED_IDS" > "$REMOVED_IDS.tmp.$$" 2>/dev/null
+    mv -f "$REMOVED_IDS.tmp.$$" "$REMOVED_IDS" 2>/dev/null
+    chmod 0600 "$REMOVED_IDS" 2>/dev/null
+}
+
+# 记下当前索引里指向本模块资源的卡。调用时机只有两处：
+#   · 同步开始前 —— 这时索引里的卡是上一次开机留下的，宿主启动时已经读进内存，
+#     不会再被宿主的整体重写抹掉；
+#   · 守护窗口结束时 —— 卡已经熬过开机后宿主的重写。
+# 刚追加、还可能被宿主重写抹掉的卡不在这两处，守护窗口照常补回。
+record_delivered_cards() {
+    [ -d "$ENTRY_DIR" ] || return 0
+    [ -s "$APPINFO" ] || return 0
+    mkdir -p "$STATE_ROOT" || return 1
+    for delivered_entry in "$ENTRY_DIR"/*.json; do
+        [ -f "$delivered_entry" ] || continue
+        delivered_name=${delivered_entry##*/}
+        delivered_id=${delivered_name%.json}
+        grep -Fxq "$delivered_id" "$DELIVERED_IDS" 2>/dev/null && continue
+        delivered_path="$(sed -n 's/.*"mtzPath"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+            "$delivered_entry" | head -1)"
+        appinfo_has_id "$APPINFO" "$delivered_id" || continue
+        appinfo_contains_path "$APPINFO" "$delivered_path" || continue
+        printf '%s\n' "$delivered_id" >> "$DELIVERED_IDS" || return 1
+    done
+    [ -f "$DELIVERED_IDS" ] && chmod 0600 "$DELIVERED_IDS" 2>/dev/null
+    return 0
+}
+
 # ---------------------------------------------------------------------------
 # 一次应用卡事务。
 #
@@ -307,6 +353,11 @@ sync_appcard_index() {
         entry_path="$(sed -n 's/.*"mtzPath"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$entry" | head -1)"
 
         if appinfo_has_id "$APPINFO" "$entry_id"; then
+            # 删掉的卡又出现在索引里（用户在宿主里重新添加），按正常卡继续维护
+            if grep -Fxq "$entry_id" "$REMOVED_IDS" 2>/dev/null; then
+                forget_removed_id "$entry_id"
+                logi "app card back in index: $entry_id"
+            fi
             if appinfo_contains_path "$APPINFO" "$entry_path"; then
                 if ! grep -Fxq "$entry_id" "$MODIFIED_IDS" 2>/dev/null; then
                     remember_owned_id "$entry_id"
@@ -349,6 +400,17 @@ sync_appcard_index() {
             fi
             SYNC_CHANGED=1
             logi "app card path updated: $entry_id"
+            continue
+        fi
+
+        grep -Fxq "$entry_id" "$REMOVED_IDS" 2>/dev/null && continue
+        if grep -Fxq "$entry_id" "$DELIVERED_IDS" 2>/dev/null; then
+            if ! remember_removed_id "$entry_id"; then
+                logi "app card fail: record removed ($entry_id)"
+                sync_txn_finish 1
+                return 1
+            fi
+            logi "app card removed by user, not restoring: $entry_id"
             continue
         fi
 
@@ -436,6 +498,8 @@ else
     logi "appinfo lock unavailable, proceeding without lock"
 fi
 
+record_delivered_cards || logi "app card: record delivered ids failed"
+
 appcard_settled=0
 if appcard_index_ready; then
     appcard_settled=1
@@ -500,6 +564,8 @@ logi "service finished changed=$SYNC_CHANGED"
 # 做法：
 #   开机后在一个有限时间窗内复查若干次 —— 每次都比对「资源是否都在」，
 #   缺了就补。窗口有限，不是常驻守护，不会长期耗电。
+#   已经在宿主里出现过、之后才消失的卡是用户删掉的，记进 appcard_removed_ids，
+#   不在补回之列（见 record_delivered_cards）。
 #   每次同步都走同一套事务保护，宿主正在写就下一轮再说。
 #
 # 窗口结束时只有「守护窗口里真的补写过」才再重启一次背屏中心；第一阶段的改动
@@ -542,6 +608,9 @@ if [ "$SYNC_CHANGED" = "1" ]; then
     kill_host com.xiaomi.subscreencenter
     logi "app card guard: host restarted to reload index"
 fi
-[ "$guard_max_rounds" -gt 0 ] && logi "guard window closed"
+if [ "$guard_max_rounds" -gt 0 ]; then
+    record_delivered_cards || logi "app card: record delivered ids failed"
+    logi "guard window closed"
+fi
 
 exit 0

@@ -514,7 +514,7 @@ internal object FeedbackLogExporter {
             "state=/data/adb/mibackscreen_18_personalization_state; " +
             "echo; echo '=== Farside KSU runtime state ==='; " +
             "if [ -d \"\$state\" ]; then ls -lZ \"\$state\" 2>&1; " +
-            "for f in \"\$state\"/*.log \"\$state\"/appcard_owned_ids; do [ -f \"\$f\" ] || continue; echo; echo \"--- \$f (tail) ---\"; tail -c 65536 \"\$f\" 2>&1; done; " +
+            "for f in \"\$state\"/*.log \"\$state\"/appcard_owned_ids \"\$state\"/appcard_delivered_ids \"\$state\"/appcard_removed_ids; do [ -f \"\$f\" ] || continue; echo; echo \"--- \$f (tail) ---\"; tail -c 65536 \"\$f\" 2>&1; done; " +
             "else echo \"MISSING: \$state (module never ran, or an old module version without state logging)\"; fi; " +
             "echo; echo '=== Farside resource dir expected by the app ==='; " +
             "res=/data/system/theme_magic/users/\$(am get-current-user 2>/dev/null)/mibackscreen_18; " +

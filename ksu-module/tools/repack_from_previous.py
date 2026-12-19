@@ -33,7 +33,7 @@ DATA_ROOT = "/data/system/theme_magic/users/0/mibackscreen_18"
 TOP_LEVEL = [
     "module.prop", "skip_mount", "customize.sh", "post-fs-data.sh", "service.sh", "uninstall.sh",
     "appinfo_utils.sh", "appinfo_txn.sh", "lib.sh", "status.sh", "action.sh", "logpack.sh",
-    "fix-perms.sh", "fix-regperm.sh", "clear-reareye.sh", "fix-aiapp.sh",
+    "fix-perms.sh", "fix-regperm.sh", "clear-reareye.sh", "fix-aiapp.sh", "restore-appcards.sh",
 ]
 WEBROOT = ["index.html", "app.js", "style.css"]
 UPDATE_BINARY = "META-INF/com/google/android/update-binary"

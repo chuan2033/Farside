@@ -188,6 +188,8 @@ ksu-module/                  Rear-screen add-on resource module (KernelSU / Magi
 
 `ksu-module/` is the companion KernelSU / Magisk module that syncs 18 Pro Max rear-screen personalization and app-card resources to the device. Resources are extracted from a ROM at build time; the repository only keeps scripts. Folders containing Xiaomi files (`analysis/`, `archive/`, `out/*.zip`) stay local, and the packaged zip ships as a Release attachment. See [ksu-module/README.md](ksu-module/README.md) for building and validation. Systems that ship the 18 Pro rear-screen features (17 Pro Max from the OS4.0.10.0 beta) provide these resources themselves and do not need the add-on.
 
+Preset app cards added by the add-on (desk calendar, upcoming events, incognito mode, Xiaomi Home camera, Xiaomi car, stocks) stay removed after you delete them under "My app cards"; booting does not add them back. To get them back, open the add-on status panel and tap "恢复预置卡" (restore preset cards) in the Rear Screen Center section.
+
 ## License and acknowledgements
 
 [GPL-3.0](LICENSE). This module changes system and host behavior; compatibility can vary by firmware.
