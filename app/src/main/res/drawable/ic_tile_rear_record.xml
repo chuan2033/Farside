@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 控制中心「背屏录屏」磁贴 / 录屏通知图标：手机轮廓 + 顶部背屏 + 录制圆点。由系统着色，这里只用白色。 -->
+<!-- 控制中心「背屏录屏」磁贴 / 录屏通知图标：实心机身背面，镂空背屏和录制按钮。由系统着色，这里只用白色。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,11 +8,5 @@
     <path
         android:fillColor="#FFFFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M8,2h8a2,2 0,0 1,2 2v16a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-16a2,2 0,0 1,2 -2zM8,4v16h8v-16z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M9.5,5.5h5v3.5h-5z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,12.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+        android:pathData="M9.2,3H14.8A4,4 0,0 1,18.8 7V17A4,4 0,0 1,14.8 21H9.2A4,4 0,0 1,5.2 17V7A4,4 0,0 1,9.2 3Z M9.7,5.6H14.3A1.8,1.8 0,0 1,16.1 7.4V9.2A1.8,1.8 0,0 1,14.3 11H9.7A1.8,1.8 0,0 1,7.9 9.2V7.4A1.8,1.8 0,0 1,9.7 5.6Z M12,12.9A2.7,2.7 0,1 0,12 18.3A2.7,2.7 0,1 0,12 12.9Z M12,14.3A1.3,1.3 0,1 0,12 16.9A1.3,1.3 0,1 0,12 14.3Z" />
 </vector>
