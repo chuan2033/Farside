@@ -50,6 +50,10 @@ public final class Constants {
     public static final String KEY_BATTERY_PERCENT_SHADOW = "battery_percent_shadow";
     /** 听歌时电量环改用歌曲封面的颜色（只替换未充电、非低电量时的颜色）："1" 开（默认）/ "0" 关。 */
     public static final String KEY_BATTERY_MUSIC_COLOR = "battery_music_color";
+    /** 背屏息屏显示（AOD）时也显示电量环与数字电量："1" 显示（默认）/ "0" 隐藏。 */
+    public static final String KEY_BATTERY_RING_AOD = "battery_ring_aod";
+    /** 息屏显示时的电量线条粗细（背屏像素）；亮屏线条更细时取亮屏的值。 */
+    public static final String KEY_BATTERY_RING_AOD_STROKE = "battery_ring_aod_stroke";
     public static final String KEY_AUTO_WALLPAPER_INTERVAL_MINUTES =
             "auto_wallpaper_interval_minutes";
     // 定时切换的挑图方式：sequential = 按列表顺序循环，random = 每次随机且不与当前重复。

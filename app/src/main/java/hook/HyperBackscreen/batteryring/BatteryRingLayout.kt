@@ -35,6 +35,10 @@ internal data class BatteryRingLayout(
     val percentShadowEnabled: Boolean = DEFAULT_PERCENT_SHADOW,
     /** 听歌时电量环改用歌曲封面的颜色（充电、低电量时仍用各自的颜色）。 */
     val musicColorEnabled: Boolean = DEFAULT_MUSIC_COLOR,
+    /** 背屏息屏显示（AOD）时是否继续显示，显示时按 [BatteryRingAod] 的规则降低烧屏风险。 */
+    val aodVisible: Boolean = DEFAULT_AOD_VISIBLE,
+    /** 息屏显示时的线条粗细，单位：背屏像素。亮屏线条更细时按亮屏的画，见 [BatteryRingAod.strokeWidth]。 */
+    val aodStrokeWidth: Int = DEFAULT_AOD_STROKE,
 ) {
     /**
      * 逐项落盘的键值对，[of] 的反向操作。
@@ -54,6 +58,8 @@ internal data class BatteryRingLayout(
         Constants.KEY_BATTERY_CHARGE_SWEEP to encode(chargeSweepEnabled),
         Constants.KEY_BATTERY_PERCENT_SHADOW to encode(percentShadowEnabled),
         Constants.KEY_BATTERY_MUSIC_COLOR to encode(musicColorEnabled),
+        Constants.KEY_BATTERY_RING_AOD to encode(aodVisible),
+        Constants.KEY_BATTERY_RING_AOD_STROKE to encode(aodStrokeWidth),
     )
 
     companion object {
@@ -96,6 +102,10 @@ internal data class BatteryRingLayout(
         /** 旧版本数字固定带投影，默认开，升级后观感不变。 */
         const val DEFAULT_PERCENT_SHADOW = true
         const val DEFAULT_MUSIC_COLOR = true
+        /** 息屏时能看电量是电量环的主要用处，默认显示。 */
+        const val DEFAULT_AOD_VISIBLE = true
+        /** 等于 AOD 平移的总范围：线宽不超过它时，平移一轮下来没有始终点亮的像素。 */
+        const val DEFAULT_AOD_STROKE = 2 * BatteryRingAod.SHIFT_PX
 
         /** 低电量阈值的可调区间与默认值；默认 20 与系统电池图标换色点一致。 */
         const val LOW_THRESHOLD_MIN = 5
@@ -170,6 +180,8 @@ internal data class BatteryRingLayout(
             chargeSweepEnabled = DEFAULT_CHARGE_SWEEP,
             percentShadowEnabled = DEFAULT_PERCENT_SHADOW,
             musicColorEnabled = DEFAULT_MUSIC_COLOR,
+            aodVisible = DEFAULT_AOD_VISIBLE,
+            aodStrokeWidth = DEFAULT_AOD_STROKE,
         )
 
         /**
@@ -230,6 +242,13 @@ internal data class BatteryRingLayout(
                 percentShadowEnabled = read(Constants.KEY_BATTERY_PERCENT_SHADOW)?.trim() != TRACK_OFF,
                 // 默认开：只有明确的 "0" 才关。
                 musicColorEnabled = read(Constants.KEY_BATTERY_MUSIC_COLOR)?.trim() != TRACK_OFF,
+                // 默认显示：旧版本没有这个键时息屏照常显示，只有明确的 "0" 才隐藏。
+                aodVisible = read(Constants.KEY_BATTERY_RING_AOD)?.trim() != TRACK_OFF,
+                aodStrokeWidth = clamp(
+                    read(Constants.KEY_BATTERY_RING_AOD_STROKE),
+                    RING_STROKE_MIN,
+                    RING_STROKE_MAX,
+                    DEFAULT_AOD_STROKE),
             )
         }
 

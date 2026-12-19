@@ -840,13 +840,18 @@ public final class SubScreenCenterHooks {
                     if (chain.getThisObject() instanceof View panel) {
                         AutoWallpaperRotationHost.onPanelStateChanged(panel);
                     }
-                    // 同一个方法只能挂一次，歌词的息屏联动也从这里转发（参数是 inAod）。
+                    // 同一个方法只能挂一次，歌词与电量环的息屏联动也从这里转发（参数是 inAod）。
                     Object inAod = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
                     if (inAod instanceof Boolean) {
                         try {
                             RearLyricHost.onAodChanged((Boolean) inAod);
                         } catch (Throwable error) {
                             module.log(Log.DEBUG, Constants.LOG_TAG, "Rear lyric AOD sync failed: " + error);
+                        }
+                        try {
+                            BatteryRingHost.onAodChanged((Boolean) inAod);
+                        } catch (Throwable error) {
+                            module.log(Log.DEBUG, Constants.LOG_TAG, "Battery ring AOD sync failed: " + error);
                         }
                     }
                     return result;

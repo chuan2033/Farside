@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Looper
+import android.os.PowerManager
 import android.view.ViewGroup
 import hook.HyperBackscreen.BuildConfig
 import hook.HyperBackscreen.bridge.PrefsBridge
@@ -24,6 +26,20 @@ object BatteryRingHost {
     /** 只弱引用：Activity 销毁时 release() 没被调用到，也不会被这里一直攥着。 */
     private var syncReceiverActivityRef = WeakReference<Activity>(null)
     private val syncReceiverActivity: Activity? get() = syncReceiverActivityRef.get()
+
+    /**
+     * 背屏当前是否处在息屏显示（AOD）。AOD 是背屏桌面里壁纸面板的一个状态，桌面不会因此暂停，
+     * 电量环一直挂着，所以要由面板的 AOD 切换回调告诉它；新挂上的电量环按这里的最新状态起步。
+     */
+    @Volatile
+    private var inAod = false
+
+    @JvmStatic
+    fun onAodChanged(aod: Boolean) {
+        inAod = aod
+        val view = ring ?: return
+        if (Looper.myLooper() == Looper.getMainLooper()) view.setAod(aod) else view.post { view.setAod(inAod) }
+    }
 
     @JvmStatic
     fun show(activity: Activity, module: XposedModule) {
@@ -119,8 +135,21 @@ object BatteryRingHost {
             activity, geometry, colors(), percentColors(), position, layout(position),
         )
         ring = view
+        // 面板重建时宿主不一定再回调一次「退出 AOD」：背屏显示组已经是唤醒状态，就不按 AOD 画。
+        if (rearInteractive(activity) == true) inAod = false
+        view.setAod(inAod)
         parent.addView(view, ViewGroup.LayoutParams(-1, -1))
     }
+
+    /**
+     * 背屏显示组是否处于唤醒（Awake）状态。全屏 AOD 时显示屏状态仍是 ON，要按显示 id 查显示组：
+     * `PowerManager#isInteractive(int)` 是隐藏接口，查不到时返回 null，交给 AOD 回调决定。
+     */
+    private fun rearInteractive(activity: Activity): Boolean? = runCatching {
+        val power = activity.getSystemService(PowerManager::class.java) ?: return null
+        val method = PowerManager::class.java.getMethod("isInteractive", Int::class.javaPrimitiveType)
+        method.invoke(power, Constants.SYSTEM_SECONDARY_DISPLAY_ID) as? Boolean
+    }.getOrNull()
 
     @JvmStatic
     fun release(activity: Activity) {

@@ -77,4 +77,29 @@ class BatteryRingLayoutTest {
         assertEquals("0", entries[Constants.KEY_BATTERY_MUSIC_COLOR])
         assertEquals(false, BatteryRingLayout.of(BatteryPercentPosition.RIGHT) { entries[it] }.musicColorEnabled)
     }
+
+    @Test
+    fun aodVisibleDefaultsOnAndOnlyExplicitZeroHidesIt() {
+        // 旧版本没有这个键：升级后息屏照常显示。
+        assertEquals(true, layout().aodVisible)
+        assertEquals(true, BatteryRingLayout.defaultFor(BatteryPercentPosition.RIGHT).aodVisible)
+        assertEquals(true, layout(Constants.KEY_BATTERY_RING_AOD to "garbage").aodVisible)
+        assertEquals(false, layout(Constants.KEY_BATTERY_RING_AOD to " 0 ").aodVisible)
+        val off = BatteryRingLayout.defaultFor(BatteryPercentPosition.RIGHT).copy(aodVisible = false)
+        val entries = off.entries(BatteryPercentPosition.RIGHT).toMap()
+        assertEquals("0", entries[Constants.KEY_BATTERY_RING_AOD])
+        assertEquals(false, BatteryRingLayout.of(BatteryPercentPosition.RIGHT) { entries[it] }.aodVisible)
+    }
+
+    @Test
+    fun aodStrokeDefaultsToSixAndIsClampedLikeTheAwakeStroke() {
+        assertEquals(6, layout().aodStrokeWidth)
+        assertEquals(6, layout(Constants.KEY_BATTERY_RING_AOD_STROKE to "abc").aodStrokeWidth)
+        assertEquals(BatteryRingLayout.RING_STROKE_MIN, layout(Constants.KEY_BATTERY_RING_AOD_STROKE to "1").aodStrokeWidth)
+        assertEquals(BatteryRingLayout.RING_STROKE_MAX, layout(Constants.KEY_BATTERY_RING_AOD_STROKE to "99").aodStrokeWidth)
+        val custom = BatteryRingLayout.defaultFor(BatteryPercentPosition.RIGHT).copy(aodStrokeWidth = 9)
+        val entries = custom.entries(BatteryPercentPosition.RIGHT).toMap()
+        assertEquals("9", entries[Constants.KEY_BATTERY_RING_AOD_STROKE])
+        assertEquals(9, BatteryRingLayout.of(BatteryPercentPosition.RIGHT) { entries[it] }.aodStrokeWidth)
+    }
 }

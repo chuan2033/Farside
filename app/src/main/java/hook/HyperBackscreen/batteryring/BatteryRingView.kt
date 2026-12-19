@@ -83,6 +83,18 @@ internal class BatteryRingView(
     private var colorAnimator: ValueAnimator? = null
     private val argbEvaluator = ArgbEvaluator()
 
+    /** 背屏是否处在息屏显示（AOD）。由 [BatteryRingHost] 按宿主的 AOD 切换回调设置。 */
+    private var inAod = false
+    /** AOD 下当前的平移步数，见 [BatteryRingAod.shift]；退出 AOD 回到 0。 */
+    private var aodShiftStep = 0
+    private val aodShiftTick = object : Runnable {
+        override fun run() {
+            aodShiftStep = (aodShiftStep + 1) % BatteryRingAod.stepCount
+            invalidate()
+            postDelayed(this, BatteryRingAod.SHIFT_INTERVAL_MS)
+        }
+    }
+
     init {
         isClickable = false
         isFocusable = false
@@ -101,6 +113,7 @@ internal class BatteryRingView(
             registered = true
             battery?.let(::update)
         }
+        updateAodShift()
     }
 
     override fun onDetachedFromWindow() {
@@ -109,6 +122,7 @@ internal class BatteryRingView(
         colorAnimator?.cancel()
         colorAnimator = null
         RearMusicAccent.removeListener(accentListener)
+        removeCallbacks(aodShiftTick)
         stopSweep()
         if (registered) runCatching { context.unregisterReceiver(receiver) }
         registered = false
@@ -122,6 +136,35 @@ internal class BatteryRingView(
             displayedPercent = state?.percent?.toFloat() ?: 0f
         }
         updateSweep()
+        updateAodShift()
+    }
+
+    /**
+     * 进出息屏显示。进入时停掉流光与数值动画、从原位开始定时平移；退出时回到原位，恢复亮屏画法。
+     * 设置里关掉「AOD 显示电量环」时，AOD 期间整个不画。
+     */
+    fun setAod(aod: Boolean) {
+        if (inAod == aod) return
+        inAod = aod
+        aodShiftStep = 0
+        if (aod) {
+            animator?.cancel()
+            colorAnimator?.cancel()
+            colorFraction = 1f
+            displayedPercent = state?.percent?.toFloat() ?: displayedPercent
+        }
+        textPaint.clearShadowLayer()
+        if (!aod && layout.percentShadowEnabled) applyPercentShadow(textPaint)
+        updateSweep()
+        updateAodShift()
+        invalidate()
+    }
+
+    private fun updateAodShift() {
+        removeCallbacks(aodShiftTick)
+        if (inAod && layout.aodVisible && isAttachedToWindow && windowVisibility == VISIBLE) {
+            postDelayed(aodShiftTick, BatteryRingAod.SHIFT_INTERVAL_MS)
+        }
     }
 
     fun refresh() {
@@ -147,7 +190,7 @@ internal class BatteryRingView(
             return
         }
         if (previous == null || previous.percent == next.percent
-            || windowVisibility != VISIBLE || preview != null) {
+            || windowVisibility != VISIBLE || preview != null || inAod) {
             displayedPercent = next.percent.toFloat()
         } else if (previous.percent != next.percent) {
             animator = ValueAnimator.ofFloat(displayedPercent, next.percent.toFloat()).apply {
@@ -161,7 +204,7 @@ internal class BatteryRingView(
     }
 
     private fun updateSweep() {
-        val shouldRun = layout.chargeSweepEnabled && state?.charging == true &&
+        val shouldRun = layout.chargeSweepEnabled && state?.charging == true && !inAod &&
             isAttachedToWindow && windowVisibility == VISIBLE
         if (shouldRun && sweepAnimator == null) {
             sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -227,6 +270,19 @@ internal class BatteryRingView(
         val current = state ?: return
         // A rotated or inset window must not place a calibrated ring over unrelated content.
         if (!geometry.matchesSize(width, height)) return
+        if (inAod && !layout.aodVisible) return
+        if (inAod) {
+            val (dx, dy) = BatteryRingAod.shift(aodShiftStep)
+            canvas.save()
+            canvas.translate(dx.toFloat(), dy.toFloat())
+            drawRing(canvas, current)
+            canvas.restore()
+        } else {
+            drawRing(canvas, current)
+        }
+    }
+
+    private fun drawRing(canvas: Canvas, current: BatteryRingState) {
         // 用户覆盖色优先；未覆盖时沿用 SystemUI 电池资源色，取不到再回落默认三色。
         val stateColor = overrides.overrideFor(current) ?: colors.getOrPut(current.colorRole) {
             runCatching {
@@ -236,18 +292,29 @@ internal class BatteryRingView(
             }.getOrDefault(current.fallbackColor)
         }
         // 听歌时普通状态改用封面颜色；充电、低电量表达的是电池状态，保持原来的颜色。
-        val accent = musicAccent.takeIf { layout.musicColorEnabled && !current.charging && !current.isLow }
-        val color = animatedColor(accent ?: stateColor)
+        // AOD 下固定用状态色并压暗：封面取色会随换歌整圈重画，息屏时没有必要。
+        val color = if (inAod) {
+            BatteryRingAod.dimmed(stateColor)
+        } else {
+            val accent = musicAccent.takeIf { layout.musicColorEnabled && !current.charging && !current.isLow }
+            animatedColor(accent ?: stateColor)
+        }
+        val strokeWidth = if (inAod) {
+            BatteryRingAod.strokeWidth(layout.ringStrokeWidth, layout.aodStrokeWidth)
+        } else {
+            layout.ringStrokeWidth
+        }.toFloat()
         // 底轨先铺满整圈，已充部分随后盖在上面。放在电量判断之外：0% 时更要画，
-        // 否则电量见底反而整圈消失，看起来像功能坏了。
+        // 否则电量见底反而整圈消失，看起来像功能坏了。AOD 下按用户设置照画，
+        // 颜色从已压暗的线条色派生、随画布一起平移。
         if (layout.ringTrackVisible) {
             paint.color = trackColorOf(color)
-            paint.strokeWidth = layout.ringStrokeWidth.toFloat()
+            paint.strokeWidth = strokeWidth
             ringPaths.forEach { canvas.drawPath(it, paint) }
         }
         if (displayedPercent > 0f) {
             paint.color = color
-            paint.strokeWidth = layout.ringStrokeWidth.toFloat()
+            paint.strokeWidth = strokeWidth
             if (displayedPercent >= 100f) {
                 // 满电直接画整条轨道：省掉分段拼接，闭合处也不会留一道接缝。
                 ringPaths.forEach { canvas.drawPath(it, paint) }
@@ -268,7 +335,11 @@ internal class BatteryRingView(
             layout.percentOffsetXPercent,
             layout.percentOffsetYPercent,
         )?.let { anchor ->
-            textPaint.color = percentOverrides.resolve(current, color)
+            textPaint.color = if (inAod) {
+                BatteryRingAod.dimmed(percentOverrides.resolve(current, stateColor))
+            } else {
+                percentOverrides.resolve(current, color)
+            }
             val metrics = textPaint.fontMetrics
             val baseline = anchor.y - (metrics.ascent + metrics.descent) / 2f
             canvas.drawText("${current.percent}%", anchor.x, baseline, textPaint)

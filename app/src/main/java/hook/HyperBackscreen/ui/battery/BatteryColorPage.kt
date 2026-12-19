@@ -536,6 +536,11 @@ private enum class BatteryLayoutField(
 ) {
     RING_TRACK(R.string.battery_ring_track_title, BatteryLayoutUnit.PIXEL, toggle = true),
     CHARGE_SWEEP(R.string.battery_charge_sweep_title, BatteryLayoutUnit.PIXEL, toggle = true),
+    AOD_VISIBLE(
+        R.string.battery_ring_aod_title, BatteryLayoutUnit.PIXEL, toggle = true,
+        summaryRes = R.string.battery_ring_aod_summary,
+    ),
+    AOD_STROKE(R.string.battery_ring_aod_stroke_title, BatteryLayoutUnit.PIXEL),
     PERCENT_SHADOW(R.string.battery_percent_shadow_title, BatteryLayoutUnit.PIXEL, toggle = true),
     MUSIC_COLOR(
         R.string.battery_music_color_title, BatteryLayoutUnit.PIXEL, toggle = true,
@@ -552,6 +557,8 @@ private enum class BatteryLayoutField(
     fun read(layout: BatteryRingLayout): Int = when (this) {
         RING_TRACK -> if (layout.ringTrackVisible) 1 else 0
         CHARGE_SWEEP -> if (layout.chargeSweepEnabled) 1 else 0
+        AOD_VISIBLE -> if (layout.aodVisible) 1 else 0
+        AOD_STROKE -> layout.aodStrokeWidth
         PERCENT_SHADOW -> if (layout.percentShadowEnabled) 1 else 0
         MUSIC_COLOR -> if (layout.musicColorEnabled) 1 else 0
         RING_SCALE -> layout.ringScalePercent
@@ -566,6 +573,8 @@ private enum class BatteryLayoutField(
     fun write(layout: BatteryRingLayout, value: Int): BatteryRingLayout = when (this) {
         RING_TRACK -> layout.copy(ringTrackVisible = value != 0)
         CHARGE_SWEEP -> layout.copy(chargeSweepEnabled = value != 0)
+        AOD_VISIBLE -> layout.copy(aodVisible = value != 0)
+        AOD_STROKE -> layout.copy(aodStrokeWidth = value)
         PERCENT_SHADOW -> layout.copy(percentShadowEnabled = value != 0)
         MUSIC_COLOR -> layout.copy(musicColorEnabled = value != 0)
         RING_SCALE -> layout.copy(ringScalePercent = value)
@@ -586,14 +595,14 @@ private enum class BatteryLayoutField(
         PERCENT_X -> BatteryRingLayout.percentOffsetXRange(position)
         PERCENT_Y -> BatteryRingLayout.PERCENT_OFFSET_MIN..BatteryRingLayout.PERCENT_OFFSET_MAX
         RING_SCALE -> BatteryRingLayout.RING_SCALE_MIN..BatteryRingLayout.RING_SCALE_MAX
-        RING_STROKE -> BatteryRingLayout.RING_STROKE_MIN..BatteryRingLayout.RING_STROKE_MAX
+        RING_STROKE, AOD_STROKE -> BatteryRingLayout.RING_STROKE_MIN..BatteryRingLayout.RING_STROKE_MAX
         PERCENT_TEXT_SIZE ->
             BatteryRingLayout.PERCENT_TEXT_SIZE_MIN..BatteryRingLayout.PERCENT_TEXT_SIZE_MAX
         PERCENT_TEXT_WEIGHT ->
             BatteryRingLayout.PERCENT_TEXT_WEIGHT_MIN..BatteryRingLayout.PERCENT_TEXT_WEIGHT_MAX
         LOW_THRESHOLD -> BatteryRingLayout.LOW_THRESHOLD_MIN..BatteryRingLayout.LOW_THRESHOLD_MAX
         // 开关不用区间，给个占位值让调用方不必特判。
-        RING_TRACK, CHARGE_SWEEP, PERCENT_SHADOW, MUSIC_COLOR -> 0..1
+        RING_TRACK, CHARGE_SWEEP, AOD_VISIBLE, PERCENT_SHADOW, MUSIC_COLOR -> 0..1
     }
 
     /**
@@ -602,6 +611,12 @@ private enum class BatteryLayoutField(
      */
     fun defaultValueFor(position: BatteryPercentPosition): Int =
         read(BatteryRingLayout.defaultFor(position))
+
+    /** 只在另一项打开时才有意义的项：「AOD 线条粗细」跟着「AOD 显示电量环」显隐。 */
+    fun shownIn(layout: BatteryRingLayout): Boolean = when (this) {
+        AOD_STROKE -> layout.aodVisible
+        else -> true
+    }
 
     /** 偏移量带符号显示（+0 没有意义，按 0 处理）；线条大小带百分号；粗细、字号与字重是纯数值。 */
     fun format(value: Int): String = when (unit) {
@@ -612,10 +627,12 @@ private enum class BatteryLayoutField(
     }
 }
 
-/** 「电量环」折叠里的可调项：底轨开关、充电流光开关、线条大小、线条粗细。 */
+/** 「电量环」折叠里的可调项：底轨开关、充电流光开关、息屏显示开关、线条大小、线条粗细。 */
 private val BatteryRingFields = listOf(
     BatteryLayoutField.RING_TRACK,
     BatteryLayoutField.CHARGE_SWEEP,
+    BatteryLayoutField.AOD_VISIBLE,
+    BatteryLayoutField.AOD_STROKE,
     BatteryLayoutField.RING_SCALE,
     BatteryLayoutField.RING_STROKE
 )
@@ -639,7 +656,45 @@ private val BatteryPercentFields = listOf(
  * 在哪个折叠里点就还原哪个折叠，不会连带动另一组。
  */
 @Composable
-private fun BatteryLayoutFieldGroup(
+private fun BatteryLayoutFieldRow(
+    field: BatteryLayoutField,
+    draft: BatteryRingLayout,
+    percentPosition: BatteryPercentPosition,
+    onDraftChange: (BatteryRingLayout) -> Unit,
+    onCommit: (BatteryRingLayout) -> Unit,
+    onEditRequest: (BatteryLayoutField) -> Unit,
+) {
+    if (field.toggle) {
+        SwitchPreference(
+            checked = field.read(draft) != 0,
+            onCheckedChange = { checked ->
+                // 开关没有拖动过程，不用草稿：一次算好就直接落盘。
+                val next = field.write(draft, if (checked) 1 else 0)
+                onDraftChange(next)
+                onCommit(next)
+            },
+            title = stringResource(field.titleRes),
+            summary = field.summaryRes?.let { stringResource(it) }
+        )
+        return
+    }
+    val range = field.rangeFor(percentPosition)
+    // 位置一换，旧值可能落在新区间外（右侧 +10 切到左侧），显示与滑杆都先夹一下。
+    val value = field.read(draft).coerceIn(range.first, range.last)
+    SliderPreference(
+        value = value.toFloat(),
+        onValueChange = { onDraftChange(field.write(draft, it.roundToInt())) },
+        title = stringResource(field.titleRes),
+        valueText = field.format(value),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        onValueChangeFinished = { onCommit(draft) },
+        // 点标题行弹出精确输入：滑杆用来快速试，弹窗用来把数值定死。
+        onClick = { onEditRequest(field) }
+    )
+}
+
+@Composable
+private fun ColumnScope.BatteryLayoutFieldGroup(
     fields: List<BatteryLayoutField>,
     draft: BatteryRingLayout,
     percentPosition: BatteryPercentPosition,
@@ -652,33 +707,9 @@ private fun BatteryLayoutFieldGroup(
     showReset: Boolean = true,
 ) {
     fields.forEach { field ->
-        if (field.toggle) {
-            SwitchPreference(
-                checked = field.read(draft) != 0,
-                onCheckedChange = { checked ->
-                    // 开关没有拖动过程，不用草稿：一次算好就直接落盘。
-                    val next = field.write(draft, if (checked) 1 else 0)
-                    onDraftChange(next)
-                    onCommit(next)
-                },
-                title = stringResource(field.titleRes),
-                summary = field.summaryRes?.let { stringResource(it) }
-            )
-            return@forEach
+        AnimatedPreferenceVisibility(visible = field.shownIn(draft)) {
+            BatteryLayoutFieldRow(field, draft, percentPosition, onDraftChange, onCommit, onEditRequest)
         }
-        val range = field.rangeFor(percentPosition)
-        // 位置一换，旧值可能落在新区间外（右侧 +10 切到左侧），显示与滑杆都先夹一下。
-        val value = field.read(draft).coerceIn(range.first, range.last)
-        SliderPreference(
-            value = value.toFloat(),
-            onValueChange = { onDraftChange(field.write(draft, it.roundToInt())) },
-            title = stringResource(field.titleRes),
-            valueText = field.format(value),
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            onValueChangeFinished = { onCommit(draft) },
-            // 点标题行弹出精确输入：滑杆用来快速试，弹窗用来把数值定死。
-            onClick = { onEditRequest(field) }
-        )
     }
     if (!showReset) return
     val feedback = LocalUiFeedback.current

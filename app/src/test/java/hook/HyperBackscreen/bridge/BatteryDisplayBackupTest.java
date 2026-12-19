@@ -47,4 +47,11 @@ public class BatteryDisplayBackupTest {
         assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, " 0 "));
         assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "on"));
     }
+
+    @Test
+    public void ringAodBackupAcceptsOnlyZeroOrOne() {
+        assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_RING_AOD, "1"));
+        assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_RING_AOD, " 0 "));
+        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_RING_AOD, "off"));
+    }
 }
