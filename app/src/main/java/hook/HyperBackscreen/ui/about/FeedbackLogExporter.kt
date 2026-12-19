@@ -67,14 +67,19 @@ internal object FeedbackLogExporter {
      * 判据必须是「前缀 + 保留期」，不能逐个枚举具体名字：导出物早期叫
      * `MiBackscreen-diag-*.txt`，后来改名成 `MiBackscreen-feedback-*`，而清理规则
      * 只认新前缀 —— 老文件从此永远留在缓存里（实测 2026-10-13 仍有 7 个 10-07/10-08 的 diag）。
+     * 所以改名后旧前缀要留在 [LEGACY_ARCHIVE_PREFIXES] 里继续清理。
      */
-    private const val ARCHIVE_PREFIX = "MiBackscreen-"
+    private const val ARCHIVE_PREFIX = "Farside-"
+    private val LEGACY_ARCHIVE_PREFIXES = listOf("MiBackscreen-")
+    private val ARCHIVE_PREFIXES = listOf(ARCHIVE_PREFIX) + LEGACY_ARCHIVE_PREFIXES
     private const val PARTIAL_SUFFIX = ".partial"
     private const val ARCHIVE_RETENTION_DAYS = 1L
 
     /** 数据库副本的暂存目录前缀；只在一次导出过程中存在，残留的随时可删。 */
-    private const val STAGING_DIR_PREFIX = ARCHIVE_PREFIX + "database-"
-    private const val LEGACY_STAGING_DIR_PREFIX = "database-"
+    private const val STAGING_DIR_NAME = "database-"
+    private const val STAGING_DIR_PREFIX = ARCHIVE_PREFIX + STAGING_DIR_NAME
+    /** 历史暂存目录：最早没有模块前缀，之后带 `MiBackscreen-` 前缀。 */
+    private val STAGING_DIR_PREFIXES = ARCHIVE_PREFIXES.map { it + STAGING_DIR_NAME } + STAGING_DIR_NAME
 
     private data class DatabaseSnapshot(
         val files: List<File>,
@@ -93,8 +98,8 @@ internal object FeedbackLogExporter {
             purgeStaleArchives(appContext)
 
             val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + "-${System.nanoTime()}"
-            val output = File(directory, "MiBackscreen-feedback-$timestamp.zip")
-            val partialOutput = File(directory, "MiBackscreen-feedback-$timestamp.partial").also { partial = it }
+            val output = File(directory, "${ARCHIVE_PREFIX}feedback-$timestamp.zip")
+            val partialOutput = File(directory, "${ARCHIVE_PREFIX}feedback-$timestamp$PARTIAL_SUFFIX").also { partial = it }
             // 暂存目录也带模块前缀：导出中途进程被杀、finally 没执行时，
             // 下次 purgeStaleArchives 能认出并清掉这份主题商店数据库副本。
             val databaseDirectory = File(directory, "$STAGING_DIR_PREFIX$timestamp")
@@ -178,7 +183,7 @@ internal object FeedbackLogExporter {
      * 清掉缓存目录里的历史产物。
      *
      * `cache/feedback` 是本模块独占的目录，所以判据只按「本模块产物前缀 + 保留期」，
-     * 不逐个枚举具体名字（改名一次就会漏掉一批，见 [ARCHIVE_PREFIX]）。
+     * 不逐个枚举具体名字（改名一次就会漏掉一批，见 [ARCHIVE_PREFIX]），旧前缀的产物同样清理。
      * `*.partial` 是写到一半的中间产物，永远不可用，任何年龄都直接删。
      *
      * 除了导出前清一次，应用启动时也会清一次（[hook.HyperBackscreen.app.ModuleApp]）——
@@ -195,14 +200,12 @@ internal object FeedbackLogExporter {
         var removed = 0
         files.forEach { file ->
             // 暂存目录（含数据库副本，涉及隐私）：正常导出结束就会删，留下来的都是被中断的残留，
-            // 不看保留期直接整目录删除。旧版本的 `database-*` 命名也一并清理。
+            // 不看保留期直接整目录删除。旧版本的暂存目录命名也一并清理。
             if (file.isDirectory) {
-                if ((file.name.startsWith(STAGING_DIR_PREFIX) || file.name.startsWith(LEGACY_STAGING_DIR_PREFIX)) &&
-                    file.deleteRecursively()
-                ) removed++
+                if (STAGING_DIR_PREFIXES.any { file.name.startsWith(it) } && file.deleteRecursively()) removed++
                 return@forEach
             }
-            if (!file.isFile || !file.name.startsWith(ARCHIVE_PREFIX)) return@forEach
+            if (!file.isFile || ARCHIVE_PREFIXES.none { file.name.startsWith(it) }) return@forEach
             val partial = file.name.endsWith(PARTIAL_SUFFIX)
             if (!partial && file.lastModified() >= expireBefore) return@forEach
             if (file.delete()) removed++
