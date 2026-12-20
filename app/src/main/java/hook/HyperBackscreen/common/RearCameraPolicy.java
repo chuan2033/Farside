@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
  * <p>背屏 976×596，系统给它声明了左侧 296 px 的 cutout（摄像头）。声明了 cutout 模式
  * {@code SHORT_EDGES} / {@code ALWAYS}、或被 MIUI 标成 {@code miuiAlwaysDisplayInCutout} 的窗口会画到摄像头下面；
  * 开关打开时，背屏上的应用窗口在布局时一律按 {@code NEVER} 处理，窗口离开背屏后改回原值。
- * ROM 认定为原生适配背屏的应用（如系统相机的背屏取景）自己按摄像头位置排版，保持原样。
+ * 系统预装应用和 ROM 认定为原生适配背屏的应用自己按摄像头位置排版，保持原样（见 {@link RearNativeApps#keepsLayout}）。
  */
 public final class RearCameraPolicy {
     /** WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER。 */

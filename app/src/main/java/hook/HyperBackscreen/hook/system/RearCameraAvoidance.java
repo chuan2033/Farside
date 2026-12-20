@@ -4,10 +4,12 @@ import static hook.HyperBackscreen.hook.util.HookReflection.findClass;
 import static hook.HyperBackscreen.hook.util.HookReflection.findDeclaredMethod;
 
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -45,9 +47,10 @@ import hook.HyperBackscreen.hook.ModuleMain;
  * 窗口在别的屏布局、或开关关闭后的下一次布局时改回原值。应用自己更新窗口参数时 mAttrs 会被整体覆盖，
  * 下一次在背屏布局时重新改写并记下新的原值。
  *
- * <p>ROM 认定为原生适配背屏的应用（内置名单或清单 {@code miui.rear.policy}，例如系统相机的背屏取景）
- * 自己按摄像头位置排版，不改写。判定所需的清单声明在系统就绪后由投放线程建成 {@link RearNativeApps}
- * 快照，应用安装、更新、卸载时按包更新；布局回调只读快照，不访问 PackageManager。
+ * <p>系统预装应用（含更新过的，如相机取景、相册背屏预览）和 ROM 认定为原生适配背屏的应用
+ * （内置名单或清单 {@code miui.rear.policy}）自己按摄像头位置排版，不改写。判定所需的预装标记与清单声明
+ * 在系统就绪后由投放线程建成 {@link RearNativeApps} 快照，应用安装、更新、卸载时按包更新；
+ * 布局回调只读快照，不访问 PackageManager。
  *
  * <p>回调在 WindowManager 全局锁内、每个窗口每次布局都会进来：先比 display id，只有背屏窗口才读偏好；
  * 异常只记一次日志，照常交给原方法。
@@ -75,6 +78,11 @@ final class RearCameraAvoidance {
     private static volatile Field windowActivityField;
     @Nullable
     private static volatile Field activityInfoField;
+    /** ActivityRecord#getTask() 与 Task.realActivity；缺失时不看任务根组件。 */
+    @Nullable
+    private static volatile Method taskMethod;
+    @Nullable
+    private static volatile Field taskRealActivityField;
     /** ActivityStarterImpl，用来读 ROM 内置名单。 */
     @Nullable
     private static volatile Class<?> starterClass;
@@ -121,6 +129,13 @@ final class RearCameraAvoidance {
                         Constants.SYSTEM_WINDOW_STATE_ACTIVITY_RECORD_FIELD, recordClass);
                 activityInfoField = declaredField(recordClass,
                         Constants.SYSTEM_ACTIVITY_RECORD_INFO_FIELD, ActivityInfo.class);
+                Class<?> taskClass = findClass(Constants.SYSTEM_TASK_CLASS, loader);
+                Method getTask = findDeclaredMethod(recordClass, Constants.SYSTEM_ACTIVITY_RECORD_GET_TASK_METHOD);
+                if (taskClass != null && getTask != null && getTask.getReturnType() == taskClass) {
+                    taskMethod = getTask;
+                    taskRealActivityField = declaredField(taskClass,
+                            Constants.SYSTEM_TASK_REAL_ACTIVITY_FIELD, ComponentName.class);
+                }
             }
             starterClass = findClass(Constants.SYSTEM_ACTIVITY_STARTER_IMPL_CLASS, loader);
             // 预热远程偏好：首次读取可能走 Binder，不要发生在 WM 锁内。
@@ -141,7 +156,8 @@ final class RearCameraAvoidance {
                     });
             module.log(Log.INFO, TAG, LOG_LABEL + ": installed, miuiAlwaysDisplayInCutout="
                     + (miuiAlways != null) + " activityInfo="
-                    + (windowActivityField != null && activityInfoField != null));
+                    + (windowActivityField != null && activityInfoField != null)
+                    + " taskRoot=" + (taskMethod != null && taskRealActivityField != null));
         } catch (Throwable error) {
             module.log(Log.WARN, TAG, LOG_LABEL + ": install failed", error);
         }
@@ -158,7 +174,7 @@ final class RearCameraAvoidance {
         String packageName = attrs.packageName;
         synchronized (SAVED) {
             boolean avoid = RearCameraPolicy.appliesTo(displayId, attrs.type, packageName)
-                    && !isRearNative(module, window, packageName)
+                    && !keepsLayout(module, window, packageName)
                     && PrefsBridge.shouldAvoidRearCamera(module);
             if (avoid) {
                 boolean miuiAlways = miuiAlwaysField != null && miuiAlwaysField.getBoolean(attrs);
@@ -184,21 +200,36 @@ final class RearCameraAvoidance {
         }
     }
 
-    /** 窗口所属的应用是否原生适配背屏。在 WM 锁内：只读快照与字段。 */
-    private static boolean isRearNative(@NonNull ModuleMain module, @NonNull Object window,
-                                        @Nullable String packageName) throws IllegalAccessException {
+    /** 窗口所属的应用是否保持原布局（系统预装或原生适配背屏）。在 WM 锁内：只读快照与字段。 */
+    private static boolean keepsLayout(@NonNull ModuleMain module, @NonNull Object window,
+                                       @Nullable String packageName) throws IllegalAccessException {
         String activityName = null;
+        ComponentName root = null;
         Field recordField = windowActivityField;
         Field infoField = activityInfoField;
-        if (recordField != null && infoField != null) {
-            Object record = recordField.get(window);
-            Object info = record == null ? null : infoField.get(record);
+        Object record = recordField == null ? null : recordField.get(window);
+        if (record != null && infoField != null) {
+            Object info = infoField.get(record);
             if (info instanceof ActivityInfo) activityName = ((ActivityInfo) info).name;
         }
-        if (!nativeApps.isRearNative(packageName, activityName)) return false;
+        Method getTask = taskMethod;
+        Field realActivity = taskRealActivityField;
+        if (record != null && getTask != null && realActivity != null) {
+            try {
+                Object task = getTask.invoke(record);
+                Object value = task == null ? null : realActivity.get(task);
+                if (value instanceof ComponentName) root = (ComponentName) value;
+            } catch (ReflectiveOperationException | IllegalArgumentException ignored) {
+                // 取不到任务根组件时只按窗口自己的应用判断。
+            }
+        }
+        if (!nativeApps.keepsLayout(packageName, activityName,
+                root == null ? null : root.getPackageName(), root == null ? null : root.getClassName())) {
+            return false;
+        }
         if (packageName != null && !packageName.equals(lastNativePackage)) {
             lastNativePackage = packageName;
-            module.log(Log.INFO, TAG, LOG_LABEL + ": " + packageName + " is rear-native, layout kept");
+            module.log(Log.INFO, TAG, LOG_LABEL + ": " + packageName + " is system or rear-native, layout kept");
         }
         return true;
     }
@@ -211,18 +242,21 @@ final class RearCameraAvoidance {
         PackageManager packageManager = context.getPackageManager();
         Set<String> whitelist = readWhitelist(module);
         Map<String, RearNativeApps.Declared> declared = new HashMap<>();
+        Set<String> system = new HashSet<>();
         try {
             for (PackageInfo info : packageManager.getInstalledPackages(
                     PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS))) {
                 RearNativeApps.Declared value = declaredOf(info);
                 if (value != null) declared.put(info.packageName, value);
+                if (isSystem(info)) system.add(info.packageName);
             }
         } catch (Throwable error) {
             module.log(Log.WARN, TAG, LOG_LABEL + ": package scan failed", error);
         }
-        nativeApps = RearNativeApps.of(whitelist, declared);
+        nativeApps = RearNativeApps.of(whitelist, declared, system);
         module.log(Log.INFO, TAG, LOG_LABEL + ": rear-native index ready, whitelist="
-                + nativeApps.whitelistCount() + " declared=" + nativeApps.declaredCount());
+                + nativeApps.whitelistCount() + " declared=" + nativeApps.declaredCount()
+                + " system=" + nativeApps.systemCount());
         try {
             IntentFilter filter = new IntentFilter();
             filter.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -249,17 +283,22 @@ final class RearCameraAvoidance {
 
     private static void refresh(@NonNull ModuleMain module, @NonNull PackageManager packageManager,
                                 @NonNull String packageName) {
-        RearNativeApps.Declared value;
+        PackageInfo info;
         try {
-            value = declaredOf(packageManager.getPackageInfo(packageName,
-                    PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS)));
+            info = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS));
         } catch (PackageManager.NameNotFoundException gone) {
-            value = null;
+            info = null;
         } catch (Throwable error) {
             module.log(Log.WARN, TAG, LOG_LABEL + ": package refresh failed: " + packageName, error);
             return;
         }
-        nativeApps = nativeApps.withPackage(packageName, value);
+        nativeApps = nativeApps.withPackage(packageName, declaredOf(info), isSystem(info));
+    }
+
+    /** 系统预装应用；从应用商店更新过的预装应用同样带 FLAG_SYSTEM。 */
+    private static boolean isSystem(@Nullable PackageInfo info) {
+        return info != null && info.applicationInfo != null
+                && (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
     }
 
     /** ROM 内置名单（ActivityStarterImpl 的静态 Set）；读不到时为空，只按清单声明判断。 */

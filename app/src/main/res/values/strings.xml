@@ -570,7 +570,7 @@
     <string name="rear_display_reset_done">Stock rear density restored</string>
     <string name="rear_display_reset_failed">Restore failed. Restart the phone and try again</string>
     <string name="rear_avoid_camera_title">Keep rear apps clear of the camera</string>
-    <string name="rear_avoid_camera_summary">Apps stay clear of the camera, leaving a narrower width; apps built for the rear screen, such as the camera, are unaffected. Restart the phone once after updating the module</string>
+    <string name="rear_avoid_camera_summary">Apps stay clear of the camera, leaving a narrower width; system apps and apps built for the rear screen are unaffected. Restart the phone once after updating the module</string>
     <string name="panel_tab_apps">Apps</string>
     <string name="panel_tab_settings">Settings</string>
     <string name="panel_section_system_settings">System settings</string>

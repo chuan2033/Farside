@@ -64,7 +64,7 @@
 | Apply rear density to cast apps | On | Apps cast to the rear screen also use the rear density, restored when pulled back |
 | Turn off main screen after casting | Off | After an app is cast from the tile or the cast card, the main screen turns off and locks while the app stays on the rear screen. Reboot once after updating the module. See the steps below |
 | Restore stock rear density | Button | After confirmation, closes or moves back the apps open on the rear screen, clears any custom rear density (including values set with `wm density`) and restarts the rear screen center |
-| Keep rear apps clear of the camera | Off | Full-screen videos, games and other apps no longer extend under the camera; usable width becomes narrower. Apps built for the rear screen, such as the system camera, keep their own layout. Reboot once after updating the module |
+| Keep rear apps clear of the camera | Off | Full-screen videos, games and other apps no longer extend under the camera; usable width becomes narrower. System apps, apps built for the rear screen, and screens they open (such as the photo preview from the rear camera's thumbnail) keep their own layout. Reboot once after updating the module |
 | Rear screen recording | — | Requires root, can pause, saves to `Movies/Farside` |
 
 When the rear screen sleeps on timeout, apps opened from the rear desktop or cast to the rear screen are kept; they return to the rear screen when it turns on again and the phone is unlocked.

@@ -333,6 +333,10 @@ public final class Constants {
     public static final String SYSTEM_ACTIVITY_RECORD_CLASS = "com.android.server.wm.ActivityRecord";
     public static final String SYSTEM_WINDOW_STATE_ACTIVITY_RECORD_FIELD = "mActivityRecord";
     public static final String SYSTEM_ACTIVITY_RECORD_INFO_FIELD = "info";
+    // 窗口所在任务的根组件（AOSP）：ActivityRecord#getTask() → Task.realActivity。
+    public static final String SYSTEM_ACTIVITY_RECORD_GET_TASK_METHOD = "getTask";
+    public static final String SYSTEM_TASK_CLASS = "com.android.server.wm.Task";
+    public static final String SYSTEM_TASK_REAL_ACTIVITY_FIELD = "realActivity";
     // ROM 背屏适用性判定里不看 meta-data 直接放行的内置名单（ActivityStarterImpl 静态 Set<String>）。
     public static final String SYSTEM_REAR_METADATA_WHITE_LIST_FIELD = "REAR_SCREEN_METADATA_WHITE_LIST";
 
