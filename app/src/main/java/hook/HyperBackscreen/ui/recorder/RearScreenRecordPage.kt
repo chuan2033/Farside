@@ -37,6 +37,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 internal fun RearScreenRecordPage(onBack: () -> Unit) {
     DetailPageScaffold(title = stringResource(R.string.rear_record_title), onBack = onBack) {
         item { RearRecordControls() }
+        item { RearRecordShellSettings() }
     }
 }
 
@@ -58,7 +59,9 @@ internal fun RearRecordControls() {
     LaunchedEffect(Unit) {
         RearScreenRecorder.events.collect { event ->
             val message = when (event) {
-                is RearRecorderEvent.Saved -> resources.getString(R.string.rear_record_saved, event.displayName)
+                is RearRecorderEvent.Saved -> resources.getString(
+                    if (event.shellMissing) R.string.rear_record_saved_without_shell else R.string.rear_record_saved,
+                    event.displayName)
                 is RearRecorderEvent.Failed -> resources.getString(event.messageRes)
             }
             feedback?.show(message)

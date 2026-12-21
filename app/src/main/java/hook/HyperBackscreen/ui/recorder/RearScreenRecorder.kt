@@ -3,16 +3,22 @@ package hook.HyperBackscreen.ui.recorder
 import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
+import android.os.FileUtils
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.common.Constants
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.util.UUID
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,7 +52,8 @@ internal sealed interface RearRecorderState {
 
 /** 一次录制的结果，界面收到后弹提示；没有界面在听时改用 Toast。 */
 internal sealed interface RearRecorderEvent {
-    data class Saved(val displayName: String) : RearRecorderEvent
+    /** [shellMissing] 为 true 表示开了带壳，但外壳拿不到或合成失败，保存的是无壳视频。 */
+    data class Saved(val displayName: String, val shellMissing: Boolean = false) : RearRecorderEvent
     data class Failed(@get:StringRes val messageRes: Int) : RearRecorderEvent
 }
 
@@ -130,7 +137,7 @@ internal object RearScreenRecorder {
             check(dir.isDirectory || dir.mkdir())
             // 仅在进程首次录制时清理遗留片段，后续片段由各自的保存任务清理。
             if (!cleanedStagingDirectory) {
-                dir.listFiles()?.filter { it.name.startsWith("clip-") && it.extension == "mp4" }
+                dir.listFiles()?.filter { (it.name.startsWith("clip-") || it.name.startsWith("shell-")) && it.extension == "mp4" }
                     ?.forEach { it.delete() }
                 cleanedStagingDirectory = true
             }
@@ -251,9 +258,11 @@ internal object RearScreenRecorder {
         }
         val segments = current.segments.toList()
         val wasPaused = current.wasPaused
+        // 外壳设置在停止录制时定下来，之后改设置只影响下一段录像。
+        val shell = RearShellStore.request(context)
         exports.submit {
             try {
-                emit(context, saveToGallery(context, segments, wasPaused))
+                emit(context, saveToGallery(context, segments, wasPaused, shell))
             } catch (error: Exception) {
                 Log.w(TAG, "Cannot publish recording id=${current.id}", error)
                 emit(context, RearRecorderEvent.Failed(R.string.rear_record_failed_save))
@@ -282,11 +291,24 @@ internal object RearScreenRecorder {
         error("screenrecord did not finish")
     }
 
-    private fun saveToGallery(context: Context, segments: List<RecordedSegment>, wasPaused: Boolean): RearRecorderEvent {
+    private fun saveToGallery(
+        context: Context,
+        segments: List<RecordedSegment>,
+        wasPaused: Boolean,
+        shell: RearShellRequest?,
+    ): RearRecorderEvent {
         if (segments.isEmpty()) return RearRecorderEvent.Failed(R.string.rear_record_failed_empty)
         for (segment in segments) {
             // screenrecord 创建的文件归 root 所有，后台保存前交还给模块。
             check(RootShell.run(RearRecordScripts.returnSegment(segment.file, android.os.Process.myUid()), 10)?.exitCode == 0)
+        }
+        val asset = shell?.let {
+            try {
+                RearShellStore.load(context, it.resourceId, it.style)
+            } catch (error: Exception) {
+                Log.w(TAG, "Shell resource ${it.resourceId} unavailable", error)
+                null
+            }
         }
         val displayName = "Backscreen_" +
             SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date()) + ".mp4"
@@ -299,20 +321,57 @@ internal object RearScreenRecorder {
         }
         val uri = checkNotNull(resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values))
         try {
-            checkNotNull(resolver.openFileDescriptor(uri, "rw")).use {
-                if (wasPaused) writeRearRecording(it.fileDescriptor, segments)
-                else copyRearRecording(it.fileDescriptor, segments.single().file)
+            val shelled = checkNotNull(resolver.openFileDescriptor(uri, "rw")).use {
+                if (asset == null) {
+                    writeRaw(it.fileDescriptor, segments, wasPaused)
+                    false
+                } else composeWithShell(context, it.fileDescriptor, segments, wasPaused, asset)
             }
             values.clear()
             values.put(MediaStore.Video.Media.IS_PENDING, 0)
             check(resolver.update(uri, values, null, null) == 1)
-            Log.i(TAG, "Published $displayName mode=${if (wasPaused) "merge" else "copy"} segments=${segments.size}")
-            return RearRecorderEvent.Saved(displayName)
+            Log.i(TAG, "Published $displayName mode=${if (wasPaused) "merge" else "copy"} segments=${segments.size} " +
+                "shell=${if (shelled) "${shell?.color}/${shell?.style?.prefValue}" else "none"}")
+            return RearRecorderEvent.Saved(displayName, shellMissing = shell != null && !shelled)
         } catch (error: Exception) {
             resolver.delete(uri, null, null)
             throw error
         }
     }
+    private fun writeRaw(output: FileDescriptor, segments: List<RecordedSegment>, wasPaused: Boolean) {
+        if (wasPaused) writeRearRecording(output, segments)
+        else copyRearRecording(output, segments.single().file)
+    }
+
+    /**
+     * 先把片段整理成一个临时 MP4，再套壳写进相册文件。合成失败时清空相册文件改写无壳视频，录像不丢。
+     * @return 是否成功套上外壳
+     */
+    private fun composeWithShell(
+        context: Context,
+        output: FileDescriptor,
+        segments: List<RecordedSegment>,
+        wasPaused: Boolean,
+        asset: RearShellAsset,
+    ): Boolean {
+        val raw = File.createTempFile("shell-", ".mp4", File(context.cacheDir, "rear-record"))
+        try {
+            FileOutputStream(raw).use { writeRaw(it.fd, segments, wasPaused) }
+            try {
+                RearShellVideoComposer.compose(raw, output, asset)
+                return true
+            } catch (error: Exception) {
+                Log.w(TAG, "Shell composition failed, saving the plain recording", error)
+            }
+            Os.ftruncate(output, 0)
+            Os.lseek(output, 0, OsConstants.SEEK_SET)
+            FileInputStream(raw).use { check(FileUtils.copy(it.fd, output) == raw.length()) }
+            return false
+        } finally {
+            raw.delete()
+        }
+    }
+
     private sealed interface Resolution {
         data class Resolved(val ids: RearDisplayIds) : Resolution
         data object NoRoot : Resolution
@@ -339,7 +398,9 @@ internal object RearScreenRecorder {
         if (mutableEvents.subscriptionCount.value > 0 && mutableEvents.tryEmit(event)) return
         // 页面已经不在（切后台 / 已销毁）：用 Toast 告知结果。
         val message = when (event) {
-            is RearRecorderEvent.Saved -> context.getString(R.string.rear_record_saved, event.displayName)
+            is RearRecorderEvent.Saved -> context.getString(
+                if (event.shellMissing) R.string.rear_record_saved_without_shell else R.string.rear_record_saved,
+                event.displayName)
             is RearRecorderEvent.Failed -> context.getString(event.messageRes)
         }
         mainHandler.post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }

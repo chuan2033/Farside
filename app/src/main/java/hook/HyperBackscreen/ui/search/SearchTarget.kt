@@ -69,6 +69,7 @@ internal enum class SearchTarget(
     REAR_CAST(listOf(RearDesktop), R.string.rear_cast_title, R.string.rear_cast_tile_usage_summary),
     CAST_SLEEP_MAIN(listOf(RearDesktop), R.string.rear_cast_sleep_main_title, R.string.rear_cast_sleep_main_summary),
     REAR_RECORD(listOf(RearDesktop), R.string.rear_record_title),
+    REAR_RECORD_SHELL(listOf(RearDesktop), R.string.rear_record_shell_title, R.string.rear_record_shell_summary),
 
     BATTERY_RING(listOf(BatteryColor), R.string.function_battery_color_title, anchored = false),
 

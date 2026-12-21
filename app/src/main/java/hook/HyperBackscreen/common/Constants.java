@@ -86,6 +86,10 @@ public final class Constants {
     public static final String KEY_BOTTOM_BAR_BLUR = "bottom_bar_blur";
     public static final String KEY_SHOW_FUNCTION_COUNT = "show_function_count";
     public static final String KEY_CHECK_UPDATES = "check_updates";
+    /** 背屏录屏带壳：开关、外壳样式（full / half）、背壳颜色代码（空 = 本机颜色）。只在模块 App 里用。 */
+    public static final String KEY_REAR_RECORD_SHELL = "rear_record_shell";
+    public static final String KEY_REAR_RECORD_SHELL_STYLE = "rear_record_shell_style";
+    public static final String KEY_REAR_RECORD_SHELL_COLOR = "rear_record_shell_color";
     /** Aegis 灰度分桶与内测名单用的设备标识：首次使用时随机生成，之后保持不变。只在本地，不进备份。 */
     public static final String KEY_AEGIS_DEVICE_ID = "aegis_device_id";
     /** 从更新弹窗打开过下载的版本（versionCode、releaseId、assetId），新版本首次启动时上报「已安装」。只在本地，不进备份。 */

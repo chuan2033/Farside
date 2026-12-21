@@ -33,6 +33,7 @@ import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.RestartScope
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import hook.HyperBackscreen.ui.recorder.RearRecordControls
+import hook.HyperBackscreen.ui.recorder.RearRecordShellSettings
 import hook.HyperBackscreen.ui.search.SearchTarget
 import hook.HyperBackscreen.ui.search.searchAnchor
 import kotlinx.coroutines.Dispatchers
@@ -157,6 +158,7 @@ internal fun RearDesktopPage(onBack: () -> Unit) {
                 modifier = Modifier.searchAnchor(SearchTarget.REAR_RECORD),
             )
             RearRecordControls()
+            RearRecordShellSettings()
         }
     }
 

@@ -100,7 +100,10 @@ public final class PrefsBridge {
             Constants.KEY_LIQUID_GLASS,
             Constants.KEY_BOTTOM_BAR_STYLE,
             Constants.KEY_BOTTOM_BAR_BLUR,
-            Constants.KEY_SHOW_FUNCTION_COUNT));
+            Constants.KEY_SHOW_FUNCTION_COUNT,
+            Constants.KEY_REAR_RECORD_SHELL,
+            Constants.KEY_REAR_RECORD_SHELL_STYLE,
+            Constants.KEY_REAR_RECORD_SHELL_COLOR));
 
     public static final boolean DEFAULT_DISABLE_LONG_PRESS_EDIT = true;
     public static final boolean DEFAULT_REMOVE_WALLPAPER_LIMIT = true;
@@ -164,6 +167,9 @@ public final class PrefsBridge {
     /** 三种底栏共用的背景模糊开关；默认开，保持与旧版观感一致。 */
     private static final boolean DEFAULT_BOTTOM_BAR_BLUR = true;
     private static final boolean DEFAULT_SHOW_FUNCTION_COUNT = true;
+    private static final boolean DEFAULT_REAR_RECORD_SHELL = false;
+    private static final String DEFAULT_REAR_RECORD_SHELL_STYLE = "full";
+    private static final String DEFAULT_REAR_RECORD_SHELL_COLOR = "";
     /** 启动时自动检查 GitHub Release 是否有新版；默认开。 */
     private static final boolean DEFAULT_CHECK_UPDATES = true;
     public static final boolean DEFAULT_DISABLE_REAR_SCREEN_COVER = false;
@@ -241,6 +247,7 @@ public final class PrefsBridge {
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_LIQUID_GLASS, DEFAULT_LIQUID_GLASS);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_BOTTOM_BAR_BLUR, DEFAULT_BOTTOM_BAR_BLUR);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_SHOW_FUNCTION_COUNT, DEFAULT_SHOW_FUNCTION_COUNT);
+        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_RECORD_SHELL, DEFAULT_REAR_RECORD_SHELL);
 
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_COLOR_IDLE, DEFAULT_BATTERY_COLOR);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_COLOR_CHARGING, DEFAULT_BATTERY_COLOR);
@@ -295,6 +302,8 @@ public final class PrefsBridge {
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_APP_WIDGETS, DEFAULT_REAR_APP_WIDGETS);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_DESKTOP_FAVORITES, DEFAULT_REAR_DESKTOP_APPS);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_DESKTOP_RECENTS, DEFAULT_REAR_DESKTOP_APPS);
+        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_RECORD_SHELL_STYLE, DEFAULT_REAR_RECORD_SHELL_STYLE);
+        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_RECORD_SHELL_COLOR, DEFAULT_REAR_RECORD_SHELL_COLOR);
     }
 
     private PrefsBridge() {
@@ -1071,6 +1080,11 @@ public final class PrefsBridge {
             case Constants.KEY_BOTTOM_BAR_STYLE:
                 return "standard".equals(value) || "floating".equals(value)
                         || "liquid".equals(value) || "glass".equals(value) ? value : null;
+            case Constants.KEY_REAR_RECORD_SHELL_STYLE:
+                return "full".equals(value) || "half".equals(value) ? value : null;
+            case Constants.KEY_REAR_RECORD_SHELL_COLOR:
+                // 空串表示跟随本机背壳颜色；颜色代码是两位大写字母，不认识的代码读取时回退到本机颜色。
+                return value.isEmpty() || value.matches("[A-Z]{2}") ? value : null;
             case Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES:
             case Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES:
             case Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES:
@@ -1460,6 +1474,37 @@ public final class PrefsBridge {
                 .putBoolean(Constants.KEY_FLOATING_NAV_BAR, !"standard".equals(style))
                 .putBoolean(Constants.KEY_LIQUID_GLASS, "liquid".equals(style))
                 .apply();
+    }
+
+    public static boolean readRearRecordShell(@NonNull Context context) {
+        return local(context).getBoolean(Constants.KEY_REAR_RECORD_SHELL, DEFAULT_REAR_RECORD_SHELL);
+    }
+
+    public static void writeRearRecordShell(@NonNull Context context, boolean enabled) {
+        local(context).edit().putBoolean(Constants.KEY_REAR_RECORD_SHELL, enabled).apply();
+    }
+
+    @NonNull
+    public static String readRearRecordShellStyle(@NonNull Context context) {
+        String value = local(context).getString(Constants.KEY_REAR_RECORD_SHELL_STYLE, DEFAULT_REAR_RECORD_SHELL_STYLE);
+        return "half".equals(value) ? "half" : DEFAULT_REAR_RECORD_SHELL_STYLE;
+    }
+
+    public static void writeRearRecordShellStyle(@NonNull Context context, @NonNull String style) {
+        if (!"full".equals(style) && !"half".equals(style)) {
+            throw new IllegalArgumentException("Unknown shell style: " + style);
+        }
+        local(context).edit().putString(Constants.KEY_REAR_RECORD_SHELL_STYLE, style).apply();
+    }
+
+    @NonNull
+    public static String readRearRecordShellColor(@NonNull Context context) {
+        String value = local(context).getString(Constants.KEY_REAR_RECORD_SHELL_COLOR, DEFAULT_REAR_RECORD_SHELL_COLOR);
+        return value == null ? DEFAULT_REAR_RECORD_SHELL_COLOR : value;
+    }
+
+    public static void writeRearRecordShellColor(@NonNull Context context, @NonNull String color) {
+        local(context).edit().putString(Constants.KEY_REAR_RECORD_SHELL_COLOR, color).apply();
     }
 
     public static boolean readBottomBarBlur(@NonNull Context context) {
