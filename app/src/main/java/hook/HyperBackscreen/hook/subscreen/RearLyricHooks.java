@@ -6,6 +6,7 @@ import static hook.HyperBackscreen.hook.util.HookReflection.findDeclaredMethod;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.media.MediaMetadata;
 import android.util.Log;
 
@@ -48,6 +49,7 @@ public final class RearLyricHooks {
     private static final String SCREEN_ELEMENT_ROOT = "com.miui.maml.ScreenElementRoot";
     private static final String MAML_VIEW = "com.miui.maml.component.MamlView";
     private static final String RESOURCE_MANAGER = "com.miui.maml.ResourceManager";
+    private static final String TEXT_ELEMENT = "com.miui.maml.elements.TextScreenElement";
     /** 背屏自带音乐卡片里歌手行 Text 的名字（smart_assistant/music/manifest.xml）。 */
     private static final String STOCK_ARTIST_TEXT = "album_artist_text";
 
@@ -208,8 +210,27 @@ public final class RearLyricHooks {
                     return replaced != null ? chain.proceed(new Object[]{replaced}) : chain.proceed();
                 });
         if (fed) RearLyricHost.onNativeFeedHooked();
+        boolean karaoke = installKaraokeHook(classLoader);
         module.log(Log.INFO, Constants.LOG_TAG, "Native lyric hooks: template="
-                + (manifestRoot != null) + " feed=" + fed);
+                + (manifestRoot != null) + " feed=" + fed + " karaoke=" + karaoke);
+    }
+
+    /**
+     * {@code TextScreenElement.doRender(Canvas)}：沉浸式歌词页的当前句有逐字时间时由模块逐字绘制，
+     * 见 {@link RearLyricHost#beginKaraoke}；画不了时和其他 Text 元素一样交给宿主。
+     */
+    private boolean installKaraokeHook(@NonNull ClassLoader classLoader) {
+        Class<?> text = findClass(TEXT_ELEMENT, classLoader);
+        Method render = text == null ? null : findDeclaredMethod(text, "doRender", Canvas.class);
+        return module.hookMethodIfPresent(render, TEXT_ELEMENT + "#doRender", chain -> {
+            List<Object> args = chain.getArgs();
+            Object element = chain.getThisObject();
+            if (element != null && args.size() == 1 && args.get(0) instanceof Canvas canvas) {
+                Object frame = RearLyricHost.beginKaraoke(element);
+                if (frame != null && RearLyricHost.drawKaraoke(element, canvas, frame)) return null;
+            }
+            return chain.proceed();
+        });
     }
 
     private void installAodCommandHook(@NonNull ClassLoader classLoader) {

@@ -81,7 +81,48 @@ internal object RearLyricHost {
         var replacementSource: MediaMetadata? = null
         var replacementLrc: String? = null
         var replacement: MediaMetadata? = null
+
+        // ---- 歌词页当前句的逐字高亮（见 [beginKaraoke]），只在主线程读写 ----
+        /** 模板里的当前句 Text 元素。 */
+        var karaokeText: WeakReference<Any>? = null
+        var karaoke: KaraokeSource? = null
+        /** 调试日志：上一次记录逐字高亮的那一句的开始时间。 */
+        var karaokeLogged: Long? = null
+        var karaokeFrames = 0
     }
+
+    /**
+     * 一张卡片逐字高亮要用的整首歌词和进度。歌词、播放状态变化时更新，绘制时只按 [anchor] 外推进度。
+     * [appOffsetMs] 是这个 App 的歌词偏移；[hostOffsetMs] 是模板的 `lyricOffset`，宿主换句时提前这么多，
+     * 只在认句子时加上（和宿主显示的那一句一致），算唱到哪个字时不加。
+     */
+    private data class KaraokeSource(
+        val document: LyricDocument,
+        val appOffsetMs: Long,
+        val hostOffsetMs: Long,
+        val anchor: ProgressAnchor?,
+        /** [anchor] 取到的时刻（uptimeMillis）。 */
+        val anchorAt: Long,
+    )
+
+    /** 一帧逐字高亮：当前句的排版、位置和这一帧每个字唱到了多少。 */
+    private class KaraokeFrame(
+        val layout: android.text.Layout,
+        val left: Float,
+        val top: Float,
+        val words: List<NativeKaraoke.Word>,
+        val playing: Boolean,
+        val aod: Boolean,
+    )
+
+    /** 歌词页当前句的 Text 元素和它所属的音乐卡片；绘制 Hook 按它挑出要处理的元素。 */
+    private class KaraokeTarget(val text: WeakReference<Any>, val music: WeakReference<Any>)
+
+    @Volatile private var karaokeTargets: List<KaraokeTarget> = emptyList()
+    /** 已经请求了逐字高亮的下一帧（主线程读写）。 */
+    private var karaokeFramePending = false
+    private var textMembers: TextMembers? = null
+    private var textMembersFailed = false
 
     /** 按时间轴驱动时最长多久按进度校正一次（拖动进度条不一定有回调）。 */
     private const val TIMELINE_MAX_DELAY_MS = 1500L
@@ -89,6 +130,22 @@ internal object RearLyricHost {
     private const val ENTER_AOD_DEFER_MS = 80L
     /** 退出 AOD 后歌手行要先播完回位动画（约 0.5s），期间不写歌词，否则歌词按歌手名的居中位置滑回来。 */
     private const val EXIT_AOD_HOLD_MS = 700L
+    /** 逐字高亮播放中多久重新取一次进度快照。 */
+    private const val KARAOKE_ANCHOR_REFRESH_MS = 1000L
+    // 逐字效果和 Farside 音乐卡片一致（RearMusicCardView.drawLineAt）：唱过的部分提亮，唱的时候字往上浮，
+    // 一秒以上的长音唱的时候略微放大并发光。长度都按字号的比例。
+    /** 唱过的部分在宿主歌词颜色上往白色靠近的比例。 */
+    private const val KARAOKE_SUNG_LIGHTEN = 0.6f
+    /** 唱到的位置之前渐变的宽度；唱到的位置之后不提亮。 */
+    private const val KARAOKE_SOFT_EDGE = 0.35f
+    /** 唱完的字往上浮的高度（Farside 音乐卡片 5 / 50）。 */
+    private const val KARAOKE_LIFT = 0.1f
+    private const val KARAOKE_LONG_WORD_MS = 1_000L
+    private const val KARAOKE_EMPHASIS_SCALE = 0.06f
+    private const val KARAOKE_GLOW_RADIUS = 0.4f
+    private const val KARAOKE_GLOW_ALPHA = 150
+    /** 息屏时逐字高亮两帧之间的间隔。 */
+    private const val KARAOKE_AOD_FRAME_MS = 33L
 
     private val lock = Any()
     private val main by lazy { Handler(Looper.getMainLooper()) }
@@ -207,7 +264,9 @@ internal object RearLyricHost {
         val candidates = synchronized(lock) { latestBySource.values.toList() }
         val line = RearLyricPolicy.pickLine(candidates, cardPackage, title, appSetting.source)
         val document = NativeLyricFeed.documentFor(true, line, cardPackage, title) ?: return null
-        if (hostHasLyric(card, refl, metadata)) return null
+        // 元数据自带歌词时保留宿主的；有逐字时间时换成我们的：自带歌词（如 QQ 音乐的 LRC）每句开始时间和逐字歌词
+        // 差 0.2–2 秒，宿主按它换句，逐字点亮就对不上。
+        if (hostHasLyric(card, refl, metadata) && !document.hasWordTiming) return null
         if (card.lrcDocument !== document || card.lrcOffset != appSetting.offsetMs || card.lrcText == null) {
             card.lrcText = NativeLyricFeed.lrc(document, appSetting.offsetMs)
             card.lrcDocument = document
@@ -387,6 +446,9 @@ internal object RearLyricHost {
             if (inAod == aod) return
             inAod = aod
             aodHoldUntil = 0L
+        }
+        if (hook.HyperBackscreen.BuildConfig.DEBUG) {
+            log(Log.INFO, "Rear lyric AOD -> $aod from " + Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName })
         }
         // AOD 下也显示歌词时退出前后歌手行都是歌词，不用等回位动画。
         val hold = !aod && !isShowInAod()
@@ -703,6 +765,7 @@ internal object RearLyricHost {
             }
             val line = pushed?.let { RearLyricPolicy.resolveLine(it, progress?.position, title) }
             val nativeDirty = applyNative(card, refl, element, enabled, pushed, cardPackage)
+            updateKaraoke(card, refl, element, enabled, pushed, cardPackage, title, appSetting.offsetMs)
             // 自带卡片的沉浸式歌词页接手了这个 App 的歌词：歌名行、歌手行保持原样。
             val nativeMode = card.stock && card.nativePage &&
                 refl.templateLyricPage(element, NativeLyricFeed.appSupported(enabled, pushed, cardPackage))
@@ -779,8 +842,11 @@ internal object RearLyricHost {
         cardPackage: String?,
     ): Boolean {
         var dirty = false
-        if (card.nativePage && refl.setNativeFlag(element, NativeLyricFeed.appSupported(enabled, pushed, cardPackage))) {
-            dirty = true
+        if (card.nativePage) {
+            val supported = NativeLyricFeed.appSupported(enabled, pushed, cardPackage)
+            if (refl.setRootFlag(element, NativeLyricTemplate.FLAG_VAR, supported)) dirty = true
+            // 背屏实时歌词开着时，歌词页息屏也播换句动画（逐字高亮同样息屏也画）。
+            if (refl.setRootFlag(element, NativeLyricTemplate.AOD_ANIM_VAR, enabled)) dirty = true
         }
         if (nativeFeedHooked) {
             val metadata = refl.metadata(element)
@@ -790,6 +856,286 @@ internal object RearLyricHost {
             }
         }
         return dirty
+    }
+
+    // ---- 沉浸式歌词页逐字高亮 ----
+
+    /**
+     * 记下这张卡片歌词页的当前句 Text 和逐字高亮要用的整首歌词、进度；有歌词时请求重绘一帧，
+     * 之后由绘制本身接着请求下一帧（[endKaraoke]）。主线程调用。
+     */
+    private fun updateKaraoke(
+        card: Card,
+        refl: Reflection,
+        element: Any,
+        enabled: Boolean,
+        pushed: LyricLineUpdate?,
+        cardPackage: String?,
+        title: String?,
+        appOffsetMs: Int,
+    ) {
+        if (!card.nativePage) return
+        val text = card.karaokeText?.get() ?: refl.findInRoot(element, NativeLyricTemplate.CURRENT_LINE_TEXT)?.also { found ->
+            card.karaokeText = WeakReference(found)
+            karaokeTargets = karaokeTargets.filter { it.text.get() != null && it.music.get() != null } +
+                KaraokeTarget(WeakReference(found), WeakReference(element))
+        } ?: return
+        // 宿主自带歌词的 App（QQ 音乐等）同样可以用 SuperLyric / 词幕的逐字时间：按显示的文字对齐，对不上就不画。
+        val document = NativeLyricFeed.documentFor(enabled, pushed, cardPackage, title)
+        card.karaoke = document?.let {
+            KaraokeSource(
+                document = it,
+                appOffsetMs = appOffsetMs.toLong(),
+                hostOffsetMs = refl.hostLyricOffset(element),
+                anchor = ProgressAnchor.freshest(refl.progress(element), pushed?.anchor),
+                anchorAt = SystemClock.uptimeMillis(),
+            )
+        }
+        if (card.karaoke != null) textMembers(text)?.requestUpdate(text)
+    }
+
+    /**
+     * 当前句 Text 绘制之前（`TextScreenElement.doRender`）：算出这一帧每个字唱到了多少。
+     * 返回 null 时宿主原样绘制，否则由 [drawKaraoke] 代替宿主画这一句。主线程调用。
+     */
+    @JvmStatic
+    fun beginKaraoke(text: Any): Any? {
+        val targets = karaokeTargets
+        if (targets.isEmpty()) return null
+        val target = targets.firstOrNull { it.text.get() === text } ?: return null
+        return try {
+            karaokeFrame(target, text)
+        } catch (error: Throwable) {
+            log(Log.DEBUG, "Karaoke frame failed: $error")
+            null
+        }
+    }
+
+    private fun karaokeFrame(target: KaraokeTarget, text: Any): KaraokeFrame? {
+        val music = target.music.get() ?: return null
+        val (card, aod) = synchronized(lock) {
+            (cards[music] ?: return null) to (inAod || SystemClock.uptimeMillis() < aodHoldUntil)
+        }
+        var source = card.karaoke ?: return null
+        val now = SystemClock.uptimeMillis()
+        // 拖动进度条不一定有回调：播放中每秒重新取一次进度快照。
+        if (source.anchor?.playing == true && now - source.anchorAt > KARAOKE_ANCHOR_REFRESH_MS) {
+            val refl = reflection() ?: return null
+            source = source.copy(anchor = refl.progress(music) ?: source.anchor, anchorAt = now)
+            card.karaoke = source
+        }
+        val anchor = source.anchor ?: return null
+        val members = textMembers(text) ?: return null
+        val layout = members.layout(text) ?: return null
+        val displayed = layout.text.toString()
+        val position = anchor.positionAt(SystemClock.elapsedRealtime()) + source.appOffsetMs
+        val line = NativeKaraoke.matchLine(source.document, displayed, position + source.hostOffsetMs) ?: return null
+        val words = NativeKaraoke.words(displayed, line, position) ?: return null
+        if (hook.HyperBackscreen.BuildConfig.DEBUG) {
+            if (card.karaokeLogged != line.start) {
+                log(
+                    Log.INFO,
+                    "Karaoke line start=${line.start} pos=$position host=${reflection()?.hostPosition(music)} " +
+                        "anchor=${anchor.position}@${anchor.playing} aod=$aod textSize=${layout.paint.textSize} width=${layout.width} words=${line.words.size} chars=${displayed.length} " +
+                        "(previous line frames=${card.karaokeFrames})",
+                )
+                card.karaokeLogged = line.start
+                card.karaokeFrames = 0
+            }
+            card.karaokeFrames++
+        }
+        // 一句唱完、还没换句的时候不再请求下一帧，停在整句唱完的样子。
+        val playing = anchor.playing && words.any { it.fill < 1f }
+        return KaraokeFrame(layout, members.left(text), members.top(text), words, playing, aod)
+    }
+
+    /**
+     * 代替宿主画当前句：画笔的颜色和透明度按宿主 doRender 的算法设置（`getColor()`，透明度再乘元素透明度），
+     * 字形、字号、模糊沿用宿主这一帧的画笔。画成功返回 true；失败返回 false，由宿主原样绘制。
+     */
+    @JvmStatic
+    fun drawKaraoke(text: Any, canvas: android.graphics.Canvas, frame: Any?): Boolean {
+        val karaoke = frame as? KaraokeFrame ?: return false
+        val members = textMembers(text) ?: return false
+        val paint = karaoke.layout.paint
+        val save = canvas.save()
+        try {
+            paint.color = members.color(text)
+            paint.alpha = mixAlpha(paint.alpha, members.alpha(text))
+            canvas.translate(karaoke.left, karaoke.top)
+            for (word in karaoke.words) drawWord(canvas, karaoke.layout, word)
+        } catch (error: Throwable) {
+            log(Log.DEBUG, "Karaoke draw failed: $error")
+            return false
+        } finally {
+            paint.shader = null
+            paint.clearShadowLayer()
+            canvas.restoreToCount(save)
+        }
+        if (karaoke.playing && !karaokeFramePending) {
+            // 一帧里宿主可能画好几次：下一帧只请求一次。息屏时按模板换句动画的帧率（30）画，亮屏时跟着屏幕刷新。
+            karaokeFramePending = true
+            val ref = WeakReference(text)
+            val next = Runnable {
+                karaokeFramePending = false
+                ref.get()?.let { textMembers(it)?.requestUpdate(it) }
+            }
+            if (karaoke.aod) {
+                main.postDelayed(next, KARAOKE_AOD_FRAME_MS)
+            } else {
+                android.view.Choreographer.getInstance().postFrameCallback { next.run() }
+            }
+        }
+        return true
+    }
+
+    /**
+     * 画一个字（排版坐标）。先按宿主颜色画整个字，再把唱过的部分用提亮的颜色叠上去，唱到的位置之前渐变；
+     * 字随唱过的比例往上浮，长音唱的时候略微放大并发光。一个字被换行分开时按行分段，唱过的比例按总宽度分配。
+     */
+    private fun drawWord(canvas: android.graphics.Canvas, layout: android.text.Layout, word: NativeKaraoke.Word) {
+        val paint = layout.paint
+        val text = layout.text
+        val size = paint.textSize
+        val base = paint.color
+        val baseAlpha = paint.alpha
+        val lift = KARAOKE_LIFT * size * easeOut(word.fill)
+        val emphasis = if (word.duration >= KARAOKE_LONG_WORD_MS && word.fill > 0f && word.fill < 1f) {
+            kotlin.math.sin(Math.PI * word.fill).toFloat()
+        } else {
+            0f
+        }
+        val segments = (layout.getLineForOffset(word.start)..layout.getLineForOffset(word.end - 1)).map { row ->
+            val start = maxOf(word.start, layout.getLineStart(row))
+            val end = minOf(word.end, layout.getLineEnd(row))
+            val x = layout.getPrimaryHorizontal(start)
+            Triple(row, start until end, x to x + paint.measureText(text, start, end))
+        }.filter { !it.second.isEmpty() }
+        val total = segments.sumOf { (it.third.second - it.third.first).toDouble() }.toFloat()
+        var sung = total * word.fill
+        val sungColor = lighten(base, KARAOKE_SUNG_LIGHTEN)
+        for ((row, range, span) in segments) {
+            val (left, right) = span
+            val baseline = layout.getLineBaseline(row) - lift
+            canvas.save()
+            if (emphasis > 0f) {
+                val grow = 1f + KARAOKE_EMPHASIS_SCALE * emphasis
+                canvas.scale(grow, grow, (left + right) / 2f, baseline - size * 0.35f)
+            }
+            paint.shader = null
+            paint.clearShadowLayer()
+            paint.color = base
+            canvas.drawText(text, range.first, range.last + 1, left, baseline, paint)
+            val local = sung.coerceIn(0f, right - left)
+            sung -= right - left
+            if (local > 0f) {
+                paint.color = sungColor
+                paint.alpha = baseAlpha
+                if (local < right - left) {
+                    val edge = left + local
+                    paint.shader = android.graphics.LinearGradient(
+                        edge - size * KARAOKE_SOFT_EDGE, 0f, edge, 0f,
+                        sungColor or 0xFF000000.toInt(), sungColor and 0x00FFFFFF,
+                        android.graphics.Shader.TileMode.CLAMP,
+                    )
+                }
+                if (emphasis > 0f) {
+                    val glow = (emphasis * KARAOKE_GLOW_ALPHA * baseAlpha / 255f).toInt()
+                    paint.setShadowLayer(size * KARAOKE_GLOW_RADIUS, 0f, 0f, android.graphics.Color.argb(glow, 255, 255, 255))
+                }
+                canvas.drawText(text, range.first, range.last + 1, left, baseline, paint)
+            }
+            canvas.restore()
+        }
+        paint.shader = null
+        paint.clearShadowLayer()
+        paint.color = base
+    }
+
+    /** 和 MAML `Utils.mixAlpha` 一样：两个 0–255 的透明度相乘。 */
+    private fun mixAlpha(a: Int, b: Int): Int = when {
+        a >= 255 -> b
+        b >= 255 -> a
+        else -> Math.round(a * b / 255f)
+    }
+
+    private fun easeOut(t: Float): Float {
+        val inv = 1f - t.coerceIn(0f, 1f)
+        return 1f - inv * inv * inv
+    }
+
+    /** [argb] 的 RGB 往白色靠近 [amount]，透明度不变。 */
+    private fun lighten(argb: Int, amount: Float): Int {
+        fun channel(value: Int) = (value + (255 - value) * amount).toInt().coerceIn(0, 255)
+        return android.graphics.Color.argb(
+            android.graphics.Color.alpha(argb),
+            channel(android.graphics.Color.red(argb)),
+            channel(android.graphics.Color.green(argb)),
+            channel(android.graphics.Color.blue(argb)),
+        )
+    }
+
+    private fun textMembers(text: Any): TextMembers? {
+        if (textMembers != null || textMembersFailed) return textMembers
+        textMembers = TextMembers.of(text.javaClass)
+        if (textMembers == null) {
+            textMembersFailed = true
+            log(Log.WARN, "Karaoke disabled: TextScreenElement members missing")
+        }
+        return textMembers
+    }
+
+    /** `TextScreenElement` 上要用到的成员，全部是 MAML 稳定名。 */
+    private class TextMembers(
+        private val textLayout: Field,
+        private val getLeft: Method,
+        private val getTop: Method,
+        private val getWidth: Method,
+        private val getHeight: Method,
+        private val rendererController: Method,
+        private val getColor: Method,
+        private val getAlpha: Method,
+    ) {
+        fun layout(text: Any): android.text.Layout? = textLayout.get(text) as? android.text.Layout
+
+        /** 宿主 doRender 画字用的颜色和元素透明度（0–255）。 */
+        fun color(text: Any): Int = getColor.invoke(text) as Int
+
+        fun alpha(text: Any): Int = getAlpha.invoke(text) as Int
+
+        /** 和宿主 doRender 一样，文字的左上角是 `getLeft(0, 宽)`、`getTop(0, 高)`。 */
+        fun left(text: Any): Float = getLeft.invoke(text, 0f, getWidth.invoke(text) as Float) as Float
+
+        fun top(text: Any): Float = getTop.invoke(text, 0f, getHeight.invoke(text) as Float) as Float
+
+        /** 让 Text 所在的渲染控制器（歌词页的 Layer）重绘一帧。 */
+        fun requestUpdate(text: Any) {
+            runCatching {
+                val controller = rendererController.invoke(text) ?: return
+                controller.javaClass.getMethod("requestUpdate").invoke(controller)
+            }
+        }
+
+        companion object {
+            private const val TEXT_CLASS = "com.miui.maml.elements.TextScreenElement"
+
+            fun of(type: Class<*>): TextMembers? = runCatching {
+                var owner: Class<*>? = type
+                while (owner != null && owner.name != TEXT_CLASS) owner = owner.superclass
+                val text = owner ?: return null
+                val float = Float::class.javaPrimitiveType
+                TextMembers(
+                    textLayout = text.getDeclaredField("mTextLayout").apply { isAccessible = true },
+                    getLeft = text.getMethod("getLeft", float, float),
+                    getTop = text.getMethod("getTop", float, float),
+                    getWidth = text.getMethod("getWidth"),
+                    getHeight = text.getMethod("getHeight"),
+                    rendererController = text.getMethod("getRendererController"),
+                    getColor = text.getMethod("getColor").takeIf { it.returnType == Int::class.javaPrimitiveType } ?: return null,
+                    getAlpha = text.getMethod("getAlpha").takeIf { it.returnType == Int::class.javaPrimitiveType } ?: return null,
+                )
+            }.getOrNull()
+        }
     }
 
     /**
@@ -899,13 +1245,13 @@ internal object RearLyricHost {
             return runCatching { lyric.javaClass.getMethod("size").invoke(lyric) as? Int }.getOrNull()
         }
 
-        /** 根变量 [NativeLyricTemplate.FLAG_VAR] 写成 [on]；值没变或写不了返回 false。 */
-        fun setNativeFlag(element: Any, on: Boolean): Boolean {
+        /** 根变量 [name]（[NativeLyricTemplate.FLAG_VAR] 等）写成 [on]；值没变或写不了返回 false。 */
+        fun setRootFlag(element: Any, name: String, on: Boolean): Boolean {
             val variables = variables(element) ?: return false
             val value = if (on) 1.0 else 0.0
-            if (readDouble(variables, NativeLyricTemplate.FLAG_VAR) == value) return false
+            if (readDouble(variables, name) == value) return false
             variables.javaClass.getMethod("put", String::class.java, Double::class.javaPrimitiveType)
-                .invoke(variables, NativeLyricTemplate.FLAG_VAR, value)
+                .invoke(variables, name, value)
             return true
         }
 
@@ -926,10 +1272,24 @@ internal object RearLyricHost {
             val hostLines = runCatching {
                 nativeLyric?.get(element)?.let { it.javaClass.getMethod("size").invoke(it) as? Int } ?: 0
             }.getOrNull()
-            return "[flag=${read(NativeLyricTemplate.FLAG_VAR)} supported=${read(NativeLyricTemplate.APP_SUPPORTED_VAR)} " +
+            return "[flag=${read(NativeLyricTemplate.FLAG_VAR)} aodAnim=${read(NativeLyricTemplate.AOD_ANIM_VAR)} supported=${read(NativeLyricTemplate.APP_SUPPORTED_VAR)} " +
                 "immersive=${read(NativeLyricTemplate.IMMERSIVE_ENABLED_VAR)} page=${read("isLyricPage")} hostLines=$hostLines " +
                 "hostCurrent='${runCatching { lyricCurrentVar.get(element)?.let { getString.invoke(it) } }.getOrNull()}']"
         }
+
+        /** 卡片模板里叫 [name] 的元素；找不到返回 null。 */
+        fun findInRoot(element: Any, name: String): Any? = runCatching {
+            val root = element.javaClass.getMethod("getRoot").invoke(element) ?: return@runCatching null
+            root.javaClass.getMethod("findElement", String::class.java).invoke(root, name)
+        }.getOrNull()
+
+        /** 调试日志：模板里 `music_control.music_position`（宿主自己的播放进度）。 */
+        fun hostPosition(element: Any): Double? = variables(element)?.let { readDouble(it, "music_control.music_position") }
+
+        /** 宿主换句用的进度提前量（模板 `lyricOffset`）；取不到按 0。 */
+        fun hostLyricOffset(element: Any): Long = runCatching {
+            element.javaClass.getMethod("getLyricOffset").invoke(element) as? Long
+        }.getOrNull() ?: 0L
 
         private fun variables(element: Any): Any? = runCatching { getVariables?.invoke(element) }.getOrNull()
 
