@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.MediaMetadata
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -26,6 +27,10 @@ import java.util.WeakHashMap
  *
  * - 只改背屏自带的音乐卡片（卡片 XML 里有 `album_artist_text`），其余 MusicControl（用户主题里的）
  *   只写 `music_control.lyric_current`，让本来就引用歌词变量的主题也能显示；
+ * - 有整首歌词、元数据里又没有宿主能用的歌词时，把整首歌词写成 LRC 交给宿主解析（[lyricMetadata]），
+ *   上一句、当前句、后两句和行号由宿主按进度更新，模板的沉浸式歌词页和引用歌词变量的主题都能用；
+ * - 自带卡片的模板有沉浸式歌词页（[NativeLyricTemplate]）并且这个 App 能进歌词页时，歌词由歌词页显示，
+ *   不改歌名行和歌手行（模板按歌名行判断换歌）；
  * - 条件不满足（见 [RearLyricPolicy.lyricToShow]）时恢复原歌名和歌手名；
  * - 所有 MAML 变量写入和 requestUpdate 都在背屏中心主线程做；SuperLyric 回调在 Binder 线程，先切回来；
  * - 注册 / 注销订阅（Binder 调用）放到后台线程；
@@ -36,9 +41,15 @@ import java.util.WeakHashMap
 internal object RearLyricHost {
     private const val TAG = Constants.LOG_TAG
     private const val MUSIC_CONTROL_CLASS = "com.miui.maml.elements.MusicControlScreenElement"
+    private const val LYRIC_PARSER_CLASS = "com.miui.maml.music.MusicLyricParser"
+    /** 宿主读歌词的元数据键（`MusicControlScreenElement.METADATA_KEY_LYRIC`）。 */
+    private const val METADATA_KEY_LYRIC = "android.media.metadata.LYRIC"
 
-    /** 一张音乐卡片的附加状态。不能引用卡片本身（WeakHashMap 的值强引用键会导致泄漏）。 */
-    private class Card(val stock: Boolean) {
+    /**
+     * 一张音乐卡片的附加状态。不能引用卡片本身（WeakHashMap 的值强引用键会导致泄漏）。
+     * [nativePage]：卡片模板有沉浸式歌词页（已由 [NativeLyricTemplate] 打过补丁）。
+     */
+    private class Card(val stock: Boolean, val nativePage: Boolean) {
         /** 宿主最近一次 updateAlbum 写入的歌名 / 歌手名（车载歌词已换回真实值）；恢复时用。 */
         var originalTitle: String? = null
         var originalArtist: String? = null
@@ -52,6 +63,24 @@ internal object RearLyricHost {
         var knownTitle: String? = null
         var knownDuration: Long = -1L
         var lastRestoredTitle: String? = null
+
+        // ---- 交给宿主解析的整首歌词（见 [lyricMetadata]），只在主线程读写 ----
+        /** 宿主现在用的是我们给的这份 LRC；null 表示宿主用的是元数据里原有的（或没有歌词）。 */
+        var fedLrc: String? = null
+        var fedLines = 0
+        var fedSource: LyricSourceKind? = null
+        /** LRC 按（整首歌词对象, 偏移）缓存，同一首每次都是同一个字符串。 */
+        var lrcDocument: LyricDocument? = null
+        var lrcOffset = 0
+        var lrcText: String? = null
+        /** 元数据里原有的歌词文本，以及宿主能不能把它解析成歌词。 */
+        var hostRaw: String? = null
+        var hostRawChecked = false
+        var hostHasLyric = false
+        /** 最近一次替换出的元数据，按（原元数据对象, LRC）缓存。 */
+        var replacementSource: MediaMetadata? = null
+        var replacementLrc: String? = null
+        var replacement: MediaMetadata? = null
     }
 
     /** 按时间轴驱动时最长多久按进度校正一次（拖动进度条不一定有回调）。 */
@@ -71,6 +100,8 @@ internal object RearLyricHost {
     private var appContext: Context? = null
     /** system_server 转交的 SuperLyric Binder 已放进本进程的服务缓存（见 [SuperLyricHandover]）。 */
     @Volatile private var superLyricHandedOver = false
+    /** `handleLyric` 的 Hook 已装上：只有装上了，主动调用 handleLyric 才会换成我们的歌词。 */
+    @Volatile private var nativeFeedHooked = false
     /** 各来源最近一次的歌词，最近收到的在前；按卡片正在播放的 App 挑一份用（[RearLyricPolicy.pickLine]）。 */
     private val latestBySource = LinkedHashMap<LyricSourceKind, LyricLineUpdate>()
     private var launcherResumed = false
@@ -117,9 +148,103 @@ internal object RearLyricHost {
     // ---- 卡片生命周期（由 Hook 调用，可能不在主线程） ----
 
     @JvmStatic
-    fun onCardCreated(element: Any, stock: Boolean) {
-        synchronized(lock) { cards[element] = Card(stock) }
+    fun onCardCreated(element: Any, stock: Boolean, nativePage: Boolean) {
+        synchronized(lock) { cards[element] = Card(stock, nativePage) }
         runOnMain { applyCard(element) }
+    }
+
+    // ---- 沉浸式歌词页 ----
+
+    /** 宿主刚解析出的模板 DOM（`ResourceManager.getManifestRoot` 的返回值）：有沉浸式歌词页时放宽应用名单。 */
+    @JvmStatic
+    fun patchTemplate(root: Any?) {
+        val element = root as? org.w3c.dom.Element ?: return
+        runCatching { NativeLyricTemplate.patch(element) }
+            .onFailure { log(Log.DEBUG, "Native lyric template patch failed: $it") }
+    }
+
+    @JvmStatic
+    fun onNativeFeedHooked() {
+        nativeFeedHooked = true
+    }
+
+    /**
+     * `handleLyric(MediaMetadata)` 之前：要把整首歌词交给宿主时返回替换后的元数据（歌词写在
+     * `android.media.metadata.LYRIC`，清掉宿主优先读的 DISPLAY_DESCRIPTION），否则返回 null 用原参数。
+     * 宿主自己能从元数据解析出歌词时不替换。
+     */
+    @JvmStatic
+    fun lyricMetadata(element: Any, metadata: Any?): Any? {
+        val original = metadata as? MediaMetadata ?: return null
+        val card = synchronized(lock) { cards[element] } ?: return null
+        val refl = reflection() ?: return null
+        return try {
+            val feed = nativeFeed(card, refl, element, original)
+            card.fedLrc = null
+            card.fedLines = 0
+            card.fedSource = null
+            if (feed == null) return null
+            val replaced = replacementOf(card, original, feed.lrc)
+            card.fedLrc = feed.lrc
+            card.fedLines = feed.lines
+            card.fedSource = feed.source
+            replaced
+        } catch (error: Throwable) {
+            card.fedLrc = null
+            log(Log.DEBUG, "Native lyric feed failed: $error")
+            null
+        }
+    }
+
+    private class NativeFeed(val lrc: String, val lines: Int, val source: LyricSourceKind?)
+
+    /** 这张卡片现在该交给宿主的 LRC；不该给（开关关着、没有整首歌词、宿主自己有歌词）返回 null。 */
+    private fun nativeFeed(card: Card, refl: Reflection, element: Any, metadata: MediaMetadata): NativeFeed? {
+        if (!isEnabled()) return null
+        val cardPackage = refl.clientPackage(element)
+        val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+        val appSetting = LyricAppSettings.of(appSettings(), cardPackage)
+        val candidates = synchronized(lock) { latestBySource.values.toList() }
+        val line = RearLyricPolicy.pickLine(candidates, cardPackage, title, appSetting.source)
+        val document = NativeLyricFeed.documentFor(true, line, cardPackage, title) ?: return null
+        if (hostHasLyric(card, refl, metadata)) return null
+        if (card.lrcDocument !== document || card.lrcOffset != appSetting.offsetMs || card.lrcText == null) {
+            card.lrcText = NativeLyricFeed.lrc(document, appSetting.offsetMs)
+            card.lrcDocument = document
+            card.lrcOffset = appSetting.offsetMs
+        }
+        return NativeFeed(card.lrcText!!, document.lines.size, line?.source)
+    }
+
+    /** 元数据里原有的歌词（宿主先读 DISPLAY_DESCRIPTION，空时读 LYRIC）用宿主的解析器能解析出歌词。 */
+    private fun hostHasLyric(card: Card, refl: Reflection, metadata: MediaMetadata): Boolean {
+        val raw = metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION)?.takeIf { it.isNotEmpty() }
+            ?: metadata.getString(METADATA_KEY_LYRIC)?.takeIf { it.isNotEmpty() }
+        if (card.hostRawChecked && card.hostRaw == raw) return card.hostHasLyric
+        if (raw == null) {
+            card.hostRaw = null
+            card.hostRawChecked = true
+            card.hostHasLyric = false
+            return false
+        }
+        card.hostRaw = raw
+        card.hostRawChecked = true
+        // 解析器不可用时按「宿主有歌词」处理，不替换。
+        card.hostHasLyric = (refl.parseLyricSize(raw) ?: Int.MAX_VALUE) >= NativeLyricFeed.MIN_LINES
+        return card.hostHasLyric
+    }
+
+    private fun replacementOf(card: Card, original: MediaMetadata, lrc: String): MediaMetadata {
+        val cached = card.replacement
+        if (cached != null && card.replacementSource === original && card.replacementLrc === lrc) return cached
+        val built = MediaMetadata.Builder(original)
+            .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, null)
+            .putString(METADATA_KEY_LYRIC, lrc)
+            .build()
+        card.replacementSource = original
+        card.replacementLrc = lrc
+        card.replacement = built
+        return built
     }
 
     @JvmStatic
@@ -577,27 +702,31 @@ internal object RearLyricHost {
                 null
             }
             val line = pushed?.let { RearLyricPolicy.resolveLine(it, progress?.position, title) }
+            val nativeDirty = applyNative(card, refl, element, enabled, pushed, cardPackage)
+            // 自带卡片的沉浸式歌词页接手了这个 App 的歌词：歌名行、歌手行保持原样。
+            val nativeMode = card.stock && card.nativePage &&
+                refl.templateLyricPage(element, NativeLyricFeed.appSupported(enabled, pushed, cardPackage))
             // Farside 音乐卡片接管了画面：原卡片的歌名行、歌手行和歌词变量都恢复原样，歌词由新卡片显示。
             val takenOver = card.stock && RearMusicCardHost.isTakenOver(element)
-            val text = if (takenOver) null else RearLyricPolicy.lyricToShow(line, state)
-            reportCard(card, state, line, takenOver)
+            val text = if (takenOver || nativeMode) null else RearLyricPolicy.lyricToShow(line, state)
+            reportCard(card, state, line, takenOver, nativeMode)
             // 发布方只推了全量歌词、不逐句推送时，按时间轴在下一句开始时再刷新。
             val sameApp = pushed?.session?.publisher.let { it.isNullOrBlank() || it == state.cardPackage }
             val onScreen = if (aod) state.showInAod else state.cardVisible && resumed
-            if (!takenOver && pushed != null && sameApp && state.enabled && state.cardPlaying && onScreen) {
+            if (!takenOver && !nativeMode && pushed != null && sameApp && state.enabled && state.cardPlaying && onScreen) {
                 RearLyricPolicy.nextTimelineDelay(pushed, progress?.position, progress?.speed ?: 1f, title, TIMELINE_MAX_DELAY_MS)
                     ?.let(::scheduleTick)
             }
             if (hook.HyperBackscreen.BuildConfig.DEBUG) {
                 val trace = "line='${line?.text}' pub=${line?.session?.publisher} paused=${line?.paused} " +
                     "timeline=${pushed?.timeline?.lines?.size} pos=${progress?.position} v4pos=${pushed?.anchor?.position} " +
-                    "state=$state stock=${card.stock} -> show='${text}'"
+                    "state=$state stock=${card.stock} native=${refl.describeNative(element)} -> show='${text}'"
                 if (trace != card.lastTrace) {
                     card.lastTrace = trace
                     log(Log.INFO, "lyric trace: $trace")
                 }
             }
-            var dirty = false
+            var dirty = nativeDirty
             synchronized(lock) {
                 if (card.stock) {
                     // 显示歌词时：歌名行 = 当前这句，歌手行 = 「歌名 - 歌手」（和车载歌词同一种排版）。
@@ -638,13 +767,46 @@ internal object RearLyricHost {
     }
 
     /**
+     * 沉浸式歌词页的应用名单开关写进卡片根变量；我们要给宿主的歌词和宿主现在用的不一致时，
+     * 让宿主按当前元数据重新读一次歌词（经过 [lyricMetadata] 换成我们的）。返回是否需要重绘。主线程调用。
+     */
+    private fun applyNative(
+        card: Card,
+        refl: Reflection,
+        element: Any,
+        enabled: Boolean,
+        pushed: LyricLineUpdate?,
+        cardPackage: String?,
+    ): Boolean {
+        var dirty = false
+        if (card.nativePage && refl.setNativeFlag(element, NativeLyricFeed.appSupported(enabled, pushed, cardPackage))) {
+            dirty = true
+        }
+        if (nativeFeedHooked) {
+            val metadata = refl.metadata(element)
+            if (metadata != null) {
+                val want = nativeFeed(card, refl, element, metadata)?.lrc
+                if (want != card.fedLrc && refl.handleLyric(element, metadata)) dirty = true
+            }
+        }
+        return dirty
+    }
+
+    /**
      * 卡片上歌词显不显示、为什么，写进运行状态日志。来源对不上时带上两边的包名和歌名，
      * 这是「收到了歌词但卡片不显示」最常见的原因。
      */
-    private fun reportCard(card: Card, state: LyricCardState, line: LyricLineUpdate?, takenOver: Boolean) {
+    private fun reportCard(card: Card, state: LyricCardState, line: LyricLineUpdate?, takenOver: Boolean, nativeMode: Boolean) {
         val key = if (card.stock) "lyric.stock_card" else "lyric.theme_card"
+        val feed = card.fedLrc?.let { "fed source=${card.fedSource?.stateName ?: "unknown"} lines=${card.fedLines}" }
+            ?: if (card.hostRawChecked && card.hostHasLyric) "host_lyric" else "none"
+        report(if (card.stock) "lyric.native_feed" else "lyric.theme_native_feed", feed)
         if (takenOver) {
             report(key, "taken_over_by_music_card")
+            return
+        }
+        if (nativeMode) {
+            report(key, "native_lyric_page")
             return
         }
         val verdict = RearLyricPolicy.verdict(line, state)
@@ -718,7 +880,67 @@ internal object RearLyricHost {
         private val setValue: Method,
         private val getString: Method,
         private val metadataField: Field?,
+        private val handleLyric: Method?,
+        private val parseLyric: Method?,
+        private val getVariables: Method?,
     ) {
+        /** 卡片当前的元数据（宿主在 handleLyric 之前写入）。 */
+        fun metadata(element: Any): MediaMetadata? =
+            runCatching { metadataField?.get(element) as? MediaMetadata }.getOrNull()
+
+        /** 让宿主按 [metadata] 重新读一次歌词，返回宿主的结果（歌词有没有变）；方法不存在返回 false。 */
+        fun handleLyric(element: Any, metadata: MediaMetadata): Boolean =
+            handleLyric?.invoke(element, metadata) == true
+
+        /** 用宿主的解析器解析 [raw]，返回句数；解析器不可用返回 null。 */
+        fun parseLyricSize(raw: String): Int? {
+            val method = parseLyric ?: return null
+            val lyric = runCatching { method.invoke(null, raw) }.getOrElse { return null } ?: return 0
+            return runCatching { lyric.javaClass.getMethod("size").invoke(lyric) as? Int }.getOrNull()
+        }
+
+        /** 根变量 [NativeLyricTemplate.FLAG_VAR] 写成 [on]；值没变或写不了返回 false。 */
+        fun setNativeFlag(element: Any, on: Boolean): Boolean {
+            val variables = variables(element) ?: return false
+            val value = if (on) 1.0 else 0.0
+            if (readDouble(variables, NativeLyricTemplate.FLAG_VAR) == value) return false
+            variables.javaClass.getMethod("put", String::class.java, Double::class.javaPrimitiveType)
+                .invoke(variables, NativeLyricTemplate.FLAG_VAR, value)
+            return true
+        }
+
+        /**
+         * 模板的沉浸式歌词页会接手这个 App 的歌词：宿主「沉浸式歌词」开关开着，并且 App 在名单里
+         * （[flag] 是我们刚写的名单开关，模板要到下一帧才重新判断，先按它算）。
+         */
+        fun templateLyricPage(element: Any, flag: Boolean): Boolean {
+            val variables = variables(element) ?: return false
+            if (readDouble(variables, NativeLyricTemplate.IMMERSIVE_ENABLED_VAR) != 1.0) return false
+            return flag || readDouble(variables, NativeLyricTemplate.APP_SUPPORTED_VAR) == 1.0
+        }
+
+        /** 调试日志：模板歌词页相关变量和宿主当前歌词的句数。 */
+        fun describeNative(element: Any): String {
+            val variables = variables(element)
+            fun read(name: String) = variables?.let { readDouble(it, name) }?.toInt()
+            val hostLines = runCatching {
+                nativeLyric?.get(element)?.let { it.javaClass.getMethod("size").invoke(it) as? Int } ?: 0
+            }.getOrNull()
+            return "[flag=${read(NativeLyricTemplate.FLAG_VAR)} supported=${read(NativeLyricTemplate.APP_SUPPORTED_VAR)} " +
+                "immersive=${read(NativeLyricTemplate.IMMERSIVE_ENABLED_VAR)} page=${read("isLyricPage")} hostLines=$hostLines " +
+                "hostCurrent='${runCatching { lyricCurrentVar.get(element)?.let { getString.invoke(it) } }.getOrNull()}']"
+        }
+
+        private fun variables(element: Any): Any? = runCatching { getVariables?.invoke(element) }.getOrNull()
+
+        /** 数值变量的当前值；模板里没有这个变量返回 null。 */
+        private fun readDouble(variables: Any, name: String): Double? = runCatching {
+            val type = variables.javaClass
+            if (type.getMethod("existsDouble", String::class.java).invoke(variables, name) != true) return@runCatching null
+            val index = type.getMethod("registerDoubleVariable", String::class.java).invoke(variables, name) as Int
+            type.getMethod("getDouble", Int::class.javaPrimitiveType).invoke(variables, index) as? Double
+        }.getOrNull()
+
         fun artist(element: Any): String? = artistVar.get(element)?.let { getString.invoke(it) as? String }
 
         /** 卡片歌名行变量（music_control.title）当前的值；和 [title]（元数据里的歌名）不同。 */
@@ -847,6 +1069,16 @@ internal object RearLyricHost {
                     setValue = setValue,
                     getString = getString,
                     metadataField = field(music, "mMetadata"),
+                    // 下面三项只有新版宿主（沉浸式歌词页）才用得到，缺了只是不给宿主送歌词。
+                    handleLyric = runCatching {
+                        music.getDeclaredMethod("handleLyric", MediaMetadata::class.java).apply { isAccessible = true }
+                    }.getOrNull(),
+                    parseLyric = runCatching {
+                        Class.forName(LYRIC_PARSER_CLASS, false, music.classLoader)
+                            .getMethod("parseLyric", String::class.java)
+                            .takeIf { java.lang.reflect.Modifier.isStatic(it.modifiers) }
+                    }.getOrNull(),
+                    getVariables = runCatching { music.getMethod("getVariables") }.getOrNull(),
                 )
             }
         }

@@ -6,6 +6,7 @@ import static hook.HyperBackscreen.hook.util.HookReflection.findDeclaredMethod;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.media.MediaMetadata;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -20,6 +21,7 @@ import java.util.List;
 
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.hook.ModuleMain;
+import hook.HyperBackscreen.lyric.NativeLyricTemplate;
 import hook.HyperBackscreen.lyric.RearLyricHost;
 import hook.HyperBackscreen.rearmusic.RearMusicCardHost;
 
@@ -45,6 +47,7 @@ public final class RearLyricHooks {
     private static final String SCREEN_ELEMENT = "com.miui.maml.elements.ScreenElement";
     private static final String SCREEN_ELEMENT_ROOT = "com.miui.maml.ScreenElementRoot";
     private static final String MAML_VIEW = "com.miui.maml.component.MamlView";
+    private static final String RESOURCE_MANAGER = "com.miui.maml.ResourceManager";
     /** 背屏自带音乐卡片里歌手行 Text 的名字（smart_assistant/music/manifest.xml）。 */
     private static final String STOCK_ARTIST_TEXT = "album_artist_text";
 
@@ -78,10 +81,11 @@ public final class RearLyricHooks {
         boolean created = module.hookConstructorIfPresent(constructor, MUSIC_CONTROL + "#<init>", chain -> {
             Object result = chain.proceed();
             Object dom = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
-            RearLyricHost.onCardCreated(chain.getThisObject(), isStockCard(dom));
+            RearLyricHost.onCardCreated(chain.getThisObject(), isStockCard(dom), hasNativeLyricPage(dom));
             return result;
         });
         if (!created) return;
+        installNativeLyricHooks(classLoader, music);
 
         module.hookMethodIfPresent(findDeclaredMethod(screenElement, "show", boolean.class),
                 SCREEN_ELEMENT + "#show", chain -> {
@@ -175,9 +179,51 @@ public final class RearLyricHooks {
         module.log(Log.INFO, Constants.LOG_TAG, "Rear music card hooks installed");
     }
 
+    /**
+     * 新版背屏中心音乐卡片的沉浸式歌词页（MAML 稳定名）：
+     * <ul>
+     *   <li>{@code ResourceManager.getManifestRoot()} 之后：模板 DOM 交给根节点加载前放宽歌词页的应用名单，
+     *       见 {@link NativeLyricTemplate}；</li>
+     *   <li>{@code MusicControlScreenElement.handleLyric(MediaMetadata)} 之前：元数据里没有宿主能用的歌词时，
+     *       换成带整首歌词 LRC 的元数据，见 {@link RearLyricHost#lyricMetadata}。</li>
+     * </ul>
+     * 旧版宿主没有这两处时跳过，背屏歌词照旧写歌名行和歌手行。
+     */
+    private void installNativeLyricHooks(@NonNull ClassLoader classLoader, @NonNull Class<?> music) {
+        Class<?> resourceManager = findClass(RESOURCE_MANAGER, classLoader);
+        Method manifestRoot = resourceManager == null ? null : findDeclaredMethod(resourceManager, "getManifestRoot");
+        if (manifestRoot != null && Element.class.isAssignableFrom(manifestRoot.getReturnType())) {
+            module.hookMethodIfPresent(manifestRoot, RESOURCE_MANAGER + "#getManifestRoot", chain -> {
+                Object result = chain.proceed();
+                RearLyricHost.patchTemplate(result);
+                return result;
+            });
+        }
+        boolean fed = module.hookMethodIfPresent(findDeclaredMethod(music, "handleLyric", MediaMetadata.class),
+                MUSIC_CONTROL + "#handleLyric", chain -> {
+                    List<Object> args = chain.getArgs();
+                    Object replaced = args.size() == 1
+                            ? RearLyricHost.lyricMetadata(chain.getThisObject(), args.get(0))
+                            : null;
+                    return replaced != null ? chain.proceed(new Object[]{replaced}) : chain.proceed();
+                });
+        if (fed) RearLyricHost.onNativeFeedHooked();
+        module.log(Log.INFO, Constants.LOG_TAG, "Native lyric hooks: template="
+                + (manifestRoot != null) + " feed=" + fed);
+    }
+
     private void installAodCommandHook(@NonNull ClassLoader classLoader) {
         // MamlView#sendCommand 和视频壁纸共用一个 Hook。
         MamlCommandHook.addInterceptor(module, classLoader, RearLyricHost::beforeMamlCommand);
+    }
+
+    /** 卡片所在的模板有沉浸式歌词页（模板 DOM 已打过补丁）。 */
+    private static boolean hasNativeLyricPage(@Nullable Object dom) {
+        try {
+            return dom instanceof Element element && NativeLyricTemplate.INSTANCE.hasNativePage(element);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /** 卡片 DOM 里能找到 {@code <Text name="album_artist_text">} 才是背屏自带的音乐卡片。 */
