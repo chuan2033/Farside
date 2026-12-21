@@ -16,6 +16,7 @@ import android.os.BatteryManager
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import hook.HyperBackscreen.rearmusic.HostMiPalette
 import hook.HyperBackscreen.rearmusic.RearMusicAccent
 
 @SuppressLint("ViewConstructor", "DiscouragedApi")
@@ -68,11 +69,22 @@ internal class BatteryRingView(
         override fun onReceive(context: Context, intent: Intent) { update(intent) }
     }
 
-    /** 正在播放的歌曲封面颜色（[RearMusicAccent]），没有在听歌时为 null。 */
+    /** 正在播放的歌曲封面颜色（[RearMusicAccent]），按「取色方式」选好；没有在听歌时为 null。 */
     private var musicAccent: Int? = null
-    private val accentListener = RearMusicAccent.Listener { color ->
-        musicAccent = color
+    private val accentListener = RearMusicAccent.Listener { colors ->
+        musicAccent = accentOf(colors)
         invalidate()
+    }
+
+    /**
+     * 小米取色要等宿主卡片取完色再算（约 2.5 秒）：换歌时先保持上一首的颜色，算好再换，不在中间闪一下鲜艳色。
+     * 宿主没有小米取色库时用鲜艳色。
+     */
+    private fun accentOf(colors: RearMusicAccent.Colors?): Int? = when {
+        colors == null -> null
+        layout.musicColor == BatteryMusicColor.MIPALETTE ->
+            colors.miPalette ?: musicAccent.takeIf { HostMiPalette.available } ?: colors.vivid
+        else -> colors.vivid
     }
 
     /** 线条颜色变化（换歌、开始 / 停止听歌、充电状态变化）时从旧颜色渐变到新颜色。 */
@@ -109,9 +121,9 @@ internal class BatteryRingView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (layout.musicColorEnabled) {
-            musicAccent = RearMusicAccent.color
-            RearMusicAccent.addListener(accentListener)
+        if (layout.musicColor != BatteryMusicColor.OFF) {
+            musicAccent = accentOf(RearMusicAccent.colors)
+            RearMusicAccent.addListener(accentListener, wantsMiPalette = layout.musicColor == BatteryMusicColor.MIPALETTE)
         }
         runCatching {
             val battery = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
@@ -368,11 +380,15 @@ internal class BatteryRingView(
                 if (id == 0) current.fallbackColor else resources.getColor(id, null)
             }.getOrDefault(current.fallbackColor)
         }
-        // 听歌时普通状态改用封面颜色；充电、低电量表达的是电池状态，保持原来的颜色。
+        // 听歌时普通状态改用封面颜色；充电（默认）、低电量表达的是电池状态，保持原来的颜色。
         // AOD 下固定用状态色并压暗：封面取色会随换歌整圈重画，息屏时没有必要。进出 AOD 时两种颜色按过渡进度混合。
         val aod = aodAmount
         val awakeColor = if (aod < 1f) {
-            val accent = musicAccent.takeIf { layout.musicColorEnabled && !current.charging && !current.isLow }
+            // 「充电时也跟随」打开时充电也用封面颜色，充电流光随线条颜色一起变。
+            val accent = musicAccent.takeIf {
+                layout.musicColor != BatteryMusicColor.OFF && !current.isLow &&
+                    (!current.charging || layout.musicColorWhileCharging)
+            }
             animatedColor(accent ?: stateColor)
         } else {
             stateColor

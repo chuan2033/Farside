@@ -42,10 +42,19 @@ public class BatteryDisplayBackupTest {
     }
 
     @Test
-    public void musicColorBackupAcceptsOnlyZeroOrOne() {
+    public void musicColorBackupAcceptsTheThreeChoices() {
         assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "1"));
         assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, " 0 "));
+        assertEquals("2", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "2"));
+        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "3"));
         assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "on"));
+    }
+
+    @Test
+    public void musicColorChargingBackupAcceptsOnlyZeroOrOne() {
+        assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "1"));
+        assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "0"));
+        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "2"));
     }
 
     @Test

@@ -48,8 +48,10 @@ public final class Constants {
     public static final String KEY_BATTERY_CHARGE_SWEEP = "battery_charge_sweep";
     /** 百分比数字下方的投影："1" 开（默认，与旧版本固定投影一致）/ "0" 关。 */
     public static final String KEY_BATTERY_PERCENT_SHADOW = "battery_percent_shadow";
-    /** 听歌时电量环改用歌曲封面的颜色（只替换未充电、非低电量时的颜色）："1" 开（默认）/ "0" 关。 */
+    /** 听歌时电量环改用歌曲封面的颜色（不替换低电量时的颜色）："0" 关 / "1" 鲜艳色（默认）/ "2" 小米取色。 */
     public static final String KEY_BATTERY_MUSIC_COLOR = "battery_music_color";
+    /** 充电时听歌也改用封面颜色（KEY_BATTERY_MUSIC_COLOR 开着时有效）："1" 开 / "0" 关（默认）。 */
+    public static final String KEY_BATTERY_MUSIC_COLOR_CHARGING = "battery_music_color_charging";
     /** 背屏息屏显示（AOD）时也显示电量环与数字电量："1" 显示（默认）/ "0" 隐藏。 */
     public static final String KEY_BATTERY_RING_AOD = "battery_ring_aod";
     /** 息屏显示时的电量线条粗细（背屏像素）；亮屏线条更细时取亮屏的值。 */

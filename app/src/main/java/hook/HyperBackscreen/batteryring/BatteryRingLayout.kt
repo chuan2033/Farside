@@ -33,8 +33,10 @@ internal data class BatteryRingLayout(
     val chargeSweepEnabled: Boolean = DEFAULT_CHARGE_SWEEP,
     /** 百分比数字下方是否带投影（浅色壁纸上靠它托住白字，深色壁纸上可以关掉求干净）。 */
     val percentShadowEnabled: Boolean = DEFAULT_PERCENT_SHADOW,
-    /** 听歌时电量环改用歌曲封面的颜色（充电、低电量时仍用各自的颜色）。 */
-    val musicColorEnabled: Boolean = DEFAULT_MUSIC_COLOR,
+    /** 听歌时电量环改用歌曲封面的颜色及取色方式（充电、低电量时仍用各自的颜色）。 */
+    val musicColor: BatteryMusicColor = BatteryMusicColor.DEFAULT,
+    /** 充电时听歌也改用封面颜色（[musicColor] 不是关时有效）；低电量仍用自己的颜色。 */
+    val musicColorWhileCharging: Boolean = DEFAULT_MUSIC_COLOR_CHARGING,
     /** 背屏息屏显示（AOD）时是否继续显示，显示时按 [BatteryRingAod] 的规则降低烧屏风险。 */
     val aodVisible: Boolean = DEFAULT_AOD_VISIBLE,
     /** 息屏显示时的线条粗细，单位：背屏像素。亮屏线条更细时按亮屏的画，见 [BatteryRingAod.strokeWidth]。 */
@@ -57,7 +59,8 @@ internal data class BatteryRingLayout(
         Constants.KEY_BATTERY_LOW_THRESHOLD to encode(lowThresholdPercent),
         Constants.KEY_BATTERY_CHARGE_SWEEP to encode(chargeSweepEnabled),
         Constants.KEY_BATTERY_PERCENT_SHADOW to encode(percentShadowEnabled),
-        Constants.KEY_BATTERY_MUSIC_COLOR to encode(musicColorEnabled),
+        Constants.KEY_BATTERY_MUSIC_COLOR to musicColor.prefValue,
+        Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING to encode(musicColorWhileCharging),
         Constants.KEY_BATTERY_RING_AOD to encode(aodVisible),
         Constants.KEY_BATTERY_RING_AOD_STROKE to encode(aodStrokeWidth),
     )
@@ -101,7 +104,8 @@ internal data class BatteryRingLayout(
         const val DEFAULT_CHARGE_SWEEP = true
         /** 旧版本数字固定带投影，默认开，升级后观感不变。 */
         const val DEFAULT_PERCENT_SHADOW = true
-        const val DEFAULT_MUSIC_COLOR = true
+        /** 充电颜色表达的是电池状态，默认充电时不跟随封面。 */
+        const val DEFAULT_MUSIC_COLOR_CHARGING = false
         /** 息屏时能看电量是电量环的主要用处，默认显示。 */
         const val DEFAULT_AOD_VISIBLE = true
         /** 等于 AOD 平移的总范围：线宽不超过它时，平移一轮下来没有始终点亮的像素。 */
@@ -179,7 +183,8 @@ internal data class BatteryRingLayout(
             lowThresholdPercent = DEFAULT_LOW_THRESHOLD,
             chargeSweepEnabled = DEFAULT_CHARGE_SWEEP,
             percentShadowEnabled = DEFAULT_PERCENT_SHADOW,
-            musicColorEnabled = DEFAULT_MUSIC_COLOR,
+            musicColor = BatteryMusicColor.DEFAULT,
+            musicColorWhileCharging = DEFAULT_MUSIC_COLOR_CHARGING,
             aodVisible = DEFAULT_AOD_VISIBLE,
             aodStrokeWidth = DEFAULT_AOD_STROKE,
         )
@@ -240,8 +245,10 @@ internal data class BatteryRingLayout(
                 chargeSweepEnabled = read(Constants.KEY_BATTERY_CHARGE_SWEEP)?.trim() != TRACK_OFF,
                 // 同样默认开：旧版本没有这个键、数字一直带投影，只有明确的 "0" 才去掉。
                 percentShadowEnabled = read(Constants.KEY_BATTERY_PERCENT_SHADOW)?.trim() != TRACK_OFF,
-                // 默认开：只有明确的 "0" 才关。
-                musicColorEnabled = read(Constants.KEY_BATTERY_MUSIC_COLOR)?.trim() != TRACK_OFF,
+                // 默认开（鲜艳色）：只有明确的 "0" 才关。
+                musicColor = BatteryMusicColor.fromPref(read(Constants.KEY_BATTERY_MUSIC_COLOR)),
+                // 默认关：只有明确的 "1" 才开，旧版本没有这个键时充电颜色照旧。
+                musicColorWhileCharging = read(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING)?.trim() == TRACK_ON,
                 // 默认显示：旧版本没有这个键时息屏照常显示，只有明确的 "0" 才隐藏。
                 aodVisible = read(Constants.KEY_BATTERY_RING_AOD)?.trim() != TRACK_OFF,
                 aodStrokeWidth = clamp(

@@ -141,6 +141,7 @@ public final class PrefsBridge {
     public static final String DEFAULT_BATTERY_CHARGE_SWEEP = "1";
     public static final String DEFAULT_BATTERY_PERCENT_SHADOW = "1";
     public static final String DEFAULT_BATTERY_MUSIC_COLOR = "1";
+    public static final String DEFAULT_BATTERY_MUSIC_COLOR_CHARGING = "0";
     public static final String DEFAULT_BATTERY_RING_AOD = "1";
     /** 与 AOD 平移的总范围（±3 像素）相等：线宽不超过它时没有始终点亮的像素。 */
     public static final String DEFAULT_BATTERY_RING_AOD_STROKE = "6";
@@ -274,6 +275,7 @@ public final class PrefsBridge {
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_CHARGE_SWEEP, DEFAULT_BATTERY_CHARGE_SWEEP);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_SHADOW, DEFAULT_BATTERY_PERCENT_SHADOW);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_MUSIC_COLOR, DEFAULT_BATTERY_MUSIC_COLOR);
+        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, DEFAULT_BATTERY_MUSIC_COLOR_CHARGING);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_AOD, DEFAULT_BATTERY_RING_AOD);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_AOD_STROKE, DEFAULT_BATTERY_RING_AOD_STROKE);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_AUTO_WALLPAPER_INTERVAL_MINUTES, DEFAULT_AUTO_WALLPAPER_INTERVAL_MINUTES);
@@ -714,6 +716,8 @@ public final class PrefsBridge {
                 return DEFAULT_BATTERY_PERCENT_SHADOW;
             case Constants.KEY_BATTERY_MUSIC_COLOR:
                 return DEFAULT_BATTERY_MUSIC_COLOR;
+            case Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING:
+                return DEFAULT_BATTERY_MUSIC_COLOR_CHARGING;
             case Constants.KEY_BATTERY_RING_AOD:
                 return DEFAULT_BATTERY_RING_AOD;
             case Constants.KEY_BATTERY_RING_AOD_STROKE:
@@ -1034,9 +1038,12 @@ public final class PrefsBridge {
             case Constants.KEY_BATTERY_RING_TRACK:
             case Constants.KEY_BATTERY_CHARGE_SWEEP:
             case Constants.KEY_BATTERY_PERCENT_SHADOW:
-            case Constants.KEY_BATTERY_MUSIC_COLOR:
             case Constants.KEY_BATTERY_RING_AOD:
+            case Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING:
                 return value.equals("0") || value.equals("1") ? value : null;
+            case Constants.KEY_BATTERY_MUSIC_COLOR:
+                // 关 / 鲜艳色 / 小米取色，见 BatteryMusicColor。
+                return value.equals("0") || value.equals("1") || value.equals("2") ? value : null;
             case Constants.KEY_BATTERY_RING_STYLE:
                 return value.equals("contour") || value.equals("twin") ? value : null;
             case Constants.KEY_REAR_LYRIC_SOURCE:
@@ -2208,6 +2215,7 @@ public final class PrefsBridge {
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_CHARGE_SWEEP);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_SHADOW);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_MUSIC_COLOR);
+            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_AOD);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_AOD_STROKE);
             flushUiStringPreference(
@@ -2396,6 +2404,11 @@ public final class PrefsBridge {
                     remotePrefs,
                     Constants.KEY_BATTERY_MUSIC_COLOR,
                     DEFAULT_BATTERY_MUSIC_COLOR);
+            syncStringKey(
+                    localPrefs,
+                    remotePrefs,
+                    Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING,
+                    DEFAULT_BATTERY_MUSIC_COLOR_CHARGING);
             syncStringKey(
                     localPrefs,
                     remotePrefs,

@@ -62,7 +62,12 @@
     <string name="battery_ring_aod_summary">颜色变淡、每 2 分钟微移位置以减少烧屏；线条粗细不超过 6 时不会一直点亮同一处像素。重新进入背屏桌面后生效</string>
     <string name="battery_ring_aod_stroke_title">AOD 线条粗细</string>
     <string name="battery_music_color_title">听歌时跟随封面取色</string>
-    <string name="battery_music_color_summary">播放音乐时电量环改用歌曲封面的颜色，充电和低电量仍用各自的颜色；重新进入背屏桌面后生效</string>
+    <string name="battery_music_color_summary">播放音乐时电量环改用歌曲封面的颜色，低电量仍用低电量颜色，充电时按下面的开关。鲜艳色挑封面里最鲜艳的颜色；小米取色和背屏自带音乐卡片用同一套配色，黑白封面用浅灰。重新进入背屏桌面后生效</string>
+    <string name="battery_music_color_off">关</string>
+    <string name="battery_music_color_vivid">鲜艳色</string>
+    <string name="battery_music_color_mipalette">小米取色</string>
+    <string name="battery_music_color_charging_title">充电时也跟随封面</string>
+    <string name="battery_music_color_charging_summary">充电时听歌，电量环和充电流光也改用封面颜色；低电量仍用低电量颜色</string>
     <string name="battery_percent_shadow_title">数字阴影</string>
     <string name="battery_ring_style_contour">整体轮廓</string>
     <string name="battery_ring_style_twin">上下双环</string>

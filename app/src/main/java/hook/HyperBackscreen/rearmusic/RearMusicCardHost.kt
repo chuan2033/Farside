@@ -445,6 +445,7 @@ internal object RearMusicCardHost {
     private val clearAccent = Runnable {
         accentElement = null
         accentArtwork = WeakReference(null)
+        miPaletteArtwork = WeakReference(null)
         RearMusicAccent.publish(null)
         if (hook.HyperBackscreen.BuildConfig.DEBUG) log(Log.INFO, "Rear music accent cleared")
     }
@@ -455,6 +456,8 @@ internal object RearMusicCardHost {
      */
     private fun updateAccent(element: Any) {
         val refl = reflection(element) ?: return
+        HostMiPalette.bind(element.javaClass.classLoader)
+        if (RearMusicAccent.miPaletteRequest == null) RearMusicAccent.miPaletteRequest = ::requestMiPalette
         val playing = runCatching { refl.playing(element) }.getOrDefault(false)
         if (!playing) {
             if (accentElement?.get() === element) {
@@ -466,20 +469,60 @@ internal object RearMusicCardHost {
         main.removeCallbacks(clearAccent)
         accentElement = WeakReference(element)
         val artwork = runCatching { refl.metadata(element)?.let(::artworkOf) }.getOrNull() ?: return
-        if (RearMusicAccent.color != null && sameArtwork(accentArtwork.get(), artwork)) return
+        if (RearMusicAccent.colors != null && sameArtwork(accentArtwork.get(), artwork)) return
         accentArtwork = WeakReference(artwork)
         assetsFor(artwork) { assets ->
             // 计算期间又换了封面或停止播放：以后来的为准。
             if (accentArtwork.get() === artwork && accentElement != null) {
-                RearMusicAccent.publish(assets?.vivid)
+                RearMusicAccent.publish(assets?.let { RearMusicAccent.Colors(it.vivid) })
                 if (hook.HyperBackscreen.BuildConfig.DEBUG) {
                     log(Log.INFO, "Rear music accent: ${assets?.vivid?.let { String.format("#%08X", it) }}")
                 }
+                requestMiPalette()
             }
         }
     }
 
+    /**
+     * 有订阅者要小米取色时，给当前封面算一次（[HostMiPalette]）。原生库不能并发：宿主取色已经放进同一把锁时马上算；
+     * 锁的 Hook 没装上时等宿主卡片换歌时的五个取色任务跑完（[MIPALETTE_SETTLE_MS]）再算，免得把宿主卡片的颜色算错。
+     */
+    private fun requestMiPalette() {
+        if (!RearMusicAccent.wantsMiPalette || !HostMiPalette.available) return
+        val artwork = accentArtwork.get() ?: return
+        val colors = RearMusicAccent.colors ?: return
+        if (colors.miPalette != null || miPaletteArtwork.get() === artwork) return
+        miPaletteArtwork = WeakReference(artwork)
+        main.postDelayed({
+            if (accentArtwork.get() !== artwork) return@postDelayed
+            runCatching {
+                BackgroundTasks.execute {
+                    val color = runCatching { HostMiPalette.ringColor(artwork) }
+                        .onFailure { log(Log.DEBUG, "MiPalette accent failed: $it") }
+                        .getOrNull()
+                    main.post { finishMiPalette(artwork, color) }
+                }
+            }
+        }, if (HostMiPalette.hostSerialized) 0L else MIPALETTE_SETTLE_MS)
+    }
+
+    private fun finishMiPalette(artwork: Bitmap, color: Int?) {
+        val colors = RearMusicAccent.colors
+        if (accentArtwork.get() !== artwork || colors == null) return
+        if (color == null) {
+            // 算不出来：允许下次再试。
+            miPaletteArtwork = WeakReference(null)
+            return
+        }
+        RearMusicAccent.publish(colors.copy(miPalette = color))
+        if (hook.HyperBackscreen.BuildConfig.DEBUG) log(Log.INFO, "Rear music accent MiPalette: ${String.format("#%08X", color)}")
+    }
+
+    /** 已经开始算小米取色的那张封面（同一张封面只算一次）。 */
+    private var miPaletteArtwork = WeakReference<Bitmap>(null)
+
     private const val ACCENT_RELEASE_MS = 1_500L
+    private const val MIPALETTE_SETTLE_MS = 2_500L
 
     private fun press(candidate: Candidate, name: String) {
         val element = candidate.element.get() ?: return

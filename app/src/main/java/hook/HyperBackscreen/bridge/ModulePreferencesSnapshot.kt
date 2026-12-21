@@ -40,6 +40,7 @@ internal data class ModulePreferencesSnapshot(
     val batteryChargeSweep: String = PrefsBridge.DEFAULT_BATTERY_CHARGE_SWEEP,
     val batteryPercentShadow: String = PrefsBridge.DEFAULT_BATTERY_PERCENT_SHADOW,
     val batteryMusicColor: String = PrefsBridge.DEFAULT_BATTERY_MUSIC_COLOR,
+    val batteryMusicColorCharging: String = PrefsBridge.DEFAULT_BATTERY_MUSIC_COLOR_CHARGING,
     val batteryRingAod: String = PrefsBridge.DEFAULT_BATTERY_RING_AOD,
     val batteryRingAodStroke: String = PrefsBridge.DEFAULT_BATTERY_RING_AOD_STROKE,
     val autoWallpaperIntervalMinutes: String = PrefsBridge.DEFAULT_AUTO_WALLPAPER_INTERVAL_MINUTES,
@@ -102,6 +103,7 @@ internal data class ModulePreferencesSnapshot(
             Constants.KEY_BATTERY_CHARGE_SWEEP,
             Constants.KEY_BATTERY_PERCENT_SHADOW,
             Constants.KEY_BATTERY_MUSIC_COLOR,
+            Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING,
             Constants.KEY_BATTERY_RING_AOD,
             Constants.KEY_BATTERY_RING_AOD_STROKE,
             Constants.KEY_AUTO_WALLPAPER_INTERVAL_MINUTES,
@@ -194,6 +196,8 @@ internal data class ModulePreferencesSnapshot(
                     ?: PrefsBridge.DEFAULT_BATTERY_PERCENT_SHADOW,
                 batteryMusicColor = value(Constants.KEY_BATTERY_MUSIC_COLOR) as? String
                     ?: PrefsBridge.DEFAULT_BATTERY_MUSIC_COLOR,
+                batteryMusicColorCharging = value(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING) as? String
+                    ?: PrefsBridge.DEFAULT_BATTERY_MUSIC_COLOR_CHARGING,
                 batteryRingAod = value(Constants.KEY_BATTERY_RING_AOD) as? String
                     ?: PrefsBridge.DEFAULT_BATTERY_RING_AOD,
                 batteryRingAodStroke = value(Constants.KEY_BATTERY_RING_AOD_STROKE) as? String

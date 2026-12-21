@@ -85,7 +85,8 @@ Moving an app with "Recent on main screen" in the quick panel does not turn off 
 | Feature | Default | Behavior |
 | --- | --- | --- |
 | Rear-screen battery ring | Off | Shows battery level around the camera contour in 1% steps; separate colors for normal, charging and low battery; adjustable percentage text, line size and width, charging sweep and low-battery threshold |
-| Follow the cover color while playing music | On | The battery ring uses the song cover color during playback; charging and low battery keep their own colors |
+| Follow the cover color while playing music | Vivid | The battery ring uses the song cover color during playback; low battery keeps its own color. Choose Off, Vivid (the most vivid color in the cover, at full brightness) or Xiaomi palette (the same MiPalette colors as the stock rear music card, light gray for black-and-white covers) |
+| Also while charging | Off | Shown when cover colors are on; while charging and playing music, the ring and its charging sweep also take the cover color |
 | Show ring on AOD | On | Keeps the ring and percentage on the rear always-on display. To reduce burn-in the line uses the AOD line width (default 6, or the awake width if that is thinner; at 6 or less no pixel stays lit the whole time), the line and track drop to 60% alpha, the sweep and cover color are off, and the drawing shifts within ±3 px every 2 minutes. Width, brightness and color ease in and out together with the rear cards when the rear screen dozes or wakes |
 | 18 Pro features | On | AI rear-screen entries, device and download adaptation, app-card unlocking, Personal Assistant store adaptation and AI app-card index synchronization |
 | Module entry | Rear screen settings | Shows the entry on Themes' rear-screen settings page, or at the top / middle / bottom of the system Settings home page; can be turned off |
@@ -99,6 +100,8 @@ Appearance settings include system/light/dark themes, dynamic colors, standard o
 A search field at the top of the Features page finds features and settings by name, description or the page they live on; picking a result opens that page, scrolls to the matching row and briefly highlights it.
 
 Changing "18 Pro features" requests a force-stop of Rear Screen Center, Themes and Personal Assistant; reopening them refreshes their capabilities. When off, hosts use their original entry and capability checks. Downloaded and applied content and add-on resources remain. Long press and count limits still follow their own switches. Disable the add-on in KSU/Magisk and reboot to remove its resource mounts.
+
+The module corrects the Xiaomi palette of the stock rear music card (always on): its five color picks run one at a time, so the background, lyrics and circles all come from the same song; covers without a main color, such as black-and-white, gray or beige ones, get a gray color scheme in place of the built-in blue; the cover is scaled down with filtering.
 
 The battery ring is calibrated for the 976 x 596 popsicle rear display. It starts at the bottom center and passes the right, top and left centers before closing at 100%. Colors come from SystemUI battery resources when available. The battery progress line is drawn over the existing wallpaper. Changing the switch refreshes Rear Screen Center. The drawing layer is released when leaving the rear launcher, and transitions stop while its window is hidden.
 

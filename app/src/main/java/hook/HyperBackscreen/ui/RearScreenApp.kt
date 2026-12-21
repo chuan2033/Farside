@@ -1057,6 +1057,7 @@ private fun batteryLayoutOf(
         Constants.KEY_BATTERY_CHARGE_SWEEP to values.batteryChargeSweep,
         Constants.KEY_BATTERY_PERCENT_SHADOW to values.batteryPercentShadow,
         Constants.KEY_BATTERY_MUSIC_COLOR to values.batteryMusicColor,
+        Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING to values.batteryMusicColorCharging,
         Constants.KEY_BATTERY_RING_AOD to values.batteryRingAod,
         Constants.KEY_BATTERY_RING_AOD_STROKE to values.batteryRingAodStroke,
     )::get

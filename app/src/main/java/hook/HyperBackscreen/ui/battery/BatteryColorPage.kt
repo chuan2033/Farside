@@ -2,6 +2,8 @@ package hook.HyperBackscreen.ui.battery
 
 import hook.HyperBackscreen.ui.components.AppDialog
 import hook.HyperBackscreen.batteryring.BatteryColorOverrides
+import hook.HyperBackscreen.batteryring.BatteryMusicColor
+import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import hook.HyperBackscreen.batteryring.BatteryPercentPosition
 import hook.HyperBackscreen.batteryring.BatteryRingGeometry
 import hook.HyperBackscreen.batteryring.BatteryRingLayout
@@ -533,6 +535,8 @@ private enum class BatteryLayoutField(
     val toggle: Boolean = false,
     /** 开关下方的说明，没有为 null。 */
     @get:StringRes val summaryRes: Int? = null,
+    /** 多选一项：渲染成下拉选择，值是选项下标；不是多选一时为 null。 */
+    val choices: List<Int>? = null,
 ) {
     RING_TRACK(R.string.battery_ring_track_title, BatteryLayoutUnit.PIXEL, toggle = true),
     CHARGE_SWEEP(R.string.battery_charge_sweep_title, BatteryLayoutUnit.PIXEL, toggle = true),
@@ -543,8 +547,13 @@ private enum class BatteryLayoutField(
     AOD_STROKE(R.string.battery_ring_aod_stroke_title, BatteryLayoutUnit.PIXEL),
     PERCENT_SHADOW(R.string.battery_percent_shadow_title, BatteryLayoutUnit.PIXEL, toggle = true),
     MUSIC_COLOR(
-        R.string.battery_music_color_title, BatteryLayoutUnit.PIXEL, toggle = true,
+        R.string.battery_music_color_title, BatteryLayoutUnit.PIXEL,
         summaryRes = R.string.battery_music_color_summary,
+        choices = BatteryMusicColor.entries.map { it.labelRes },
+    ),
+    MUSIC_COLOR_CHARGING(
+        R.string.battery_music_color_charging_title, BatteryLayoutUnit.PIXEL, toggle = true,
+        summaryRes = R.string.battery_music_color_charging_summary,
     ),
     RING_SCALE(R.string.battery_ring_scale_title, BatteryLayoutUnit.PERCENT),
     RING_STROKE(R.string.battery_ring_stroke_title, BatteryLayoutUnit.PIXEL),
@@ -560,7 +569,8 @@ private enum class BatteryLayoutField(
         AOD_VISIBLE -> if (layout.aodVisible) 1 else 0
         AOD_STROKE -> layout.aodStrokeWidth
         PERCENT_SHADOW -> if (layout.percentShadowEnabled) 1 else 0
-        MUSIC_COLOR -> if (layout.musicColorEnabled) 1 else 0
+        MUSIC_COLOR -> layout.musicColor.ordinal
+        MUSIC_COLOR_CHARGING -> if (layout.musicColorWhileCharging) 1 else 0
         RING_SCALE -> layout.ringScalePercent
         RING_STROKE -> layout.ringStrokeWidth
         PERCENT_X -> layout.percentOffsetXPercent
@@ -576,7 +586,10 @@ private enum class BatteryLayoutField(
         AOD_VISIBLE -> layout.copy(aodVisible = value != 0)
         AOD_STROKE -> layout.copy(aodStrokeWidth = value)
         PERCENT_SHADOW -> layout.copy(percentShadowEnabled = value != 0)
-        MUSIC_COLOR -> layout.copy(musicColorEnabled = value != 0)
+        MUSIC_COLOR -> layout.copy(
+            musicColor = BatteryMusicColor.entries.getOrElse(value) { BatteryMusicColor.DEFAULT },
+        )
+        MUSIC_COLOR_CHARGING -> layout.copy(musicColorWhileCharging = value != 0)
         RING_SCALE -> layout.copy(ringScalePercent = value)
         RING_STROKE -> layout.copy(ringStrokeWidth = value)
         PERCENT_X -> layout.copy(percentOffsetXPercent = value)
@@ -602,7 +615,8 @@ private enum class BatteryLayoutField(
             BatteryRingLayout.PERCENT_TEXT_WEIGHT_MIN..BatteryRingLayout.PERCENT_TEXT_WEIGHT_MAX
         LOW_THRESHOLD -> BatteryRingLayout.LOW_THRESHOLD_MIN..BatteryRingLayout.LOW_THRESHOLD_MAX
         // 开关不用区间，给个占位值让调用方不必特判。
-        RING_TRACK, CHARGE_SWEEP, AOD_VISIBLE, PERCENT_SHADOW, MUSIC_COLOR -> 0..1
+        RING_TRACK, CHARGE_SWEEP, AOD_VISIBLE, PERCENT_SHADOW, MUSIC_COLOR_CHARGING -> 0..1
+        MUSIC_COLOR -> 0 until BatteryMusicColor.entries.size
     }
 
     /**
@@ -612,9 +626,13 @@ private enum class BatteryLayoutField(
     fun defaultValueFor(position: BatteryPercentPosition): Int =
         read(BatteryRingLayout.defaultFor(position))
 
-    /** 只在另一项打开时才有意义的项：「AOD 线条粗细」跟着「AOD 显示电量环」显隐。 */
+    /**
+     * 只在另一项打开时才有意义的项：「AOD 线条粗细」跟着「AOD 显示电量环」显隐，
+     * 「充电时也跟随封面」跟着「听歌时跟随封面取色」显隐。
+     */
     fun shownIn(layout: BatteryRingLayout): Boolean = when (this) {
         AOD_STROKE -> layout.aodVisible
+        MUSIC_COLOR_CHARGING -> layout.musicColor != BatteryMusicColor.OFF
         else -> true
     }
 
@@ -637,8 +655,12 @@ private val BatteryRingFields = listOf(
     BatteryLayoutField.RING_STROKE
 )
 
-/** 「颜色自定义」里的可调项：听歌时跟随封面取色、低电量阈值。 */
-private val BatteryColorFields = listOf(BatteryLayoutField.MUSIC_COLOR, BatteryLayoutField.LOW_THRESHOLD)
+/** 「颜色自定义」里的可调项：听歌时跟随封面取色、充电时也跟随、低电量阈值。 */
+private val BatteryColorFields = listOf(
+    BatteryLayoutField.MUSIC_COLOR,
+    BatteryLayoutField.MUSIC_COLOR_CHARGING,
+    BatteryLayoutField.LOW_THRESHOLD,
+)
 
 /** 「数字电量」折叠里的可调项：数字相对摄像头模组的偏移、字号、字重与投影开关。 */
 private val BatteryPercentFields = listOf(
@@ -664,6 +686,21 @@ private fun BatteryLayoutFieldRow(
     onCommit: (BatteryRingLayout) -> Unit,
     onEditRequest: (BatteryLayoutField) -> Unit,
 ) {
+    field.choices?.let { choices ->
+        AppDropdownPreference(
+            items = choices.map { stringResource(it) },
+            selectedIndex = field.read(draft).coerceIn(0, choices.lastIndex),
+            title = stringResource(field.titleRes),
+            summary = field.summaryRes?.let { stringResource(it) },
+            onSelectedIndexChange = { index ->
+                // 和开关一样一次落盘。
+                val next = field.write(draft, index)
+                onDraftChange(next)
+                onCommit(next)
+            },
+        )
+        return
+    }
     if (field.toggle) {
         SwitchPreference(
             checked = field.read(draft) != 0,

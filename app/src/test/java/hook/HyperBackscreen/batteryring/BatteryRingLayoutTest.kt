@@ -67,15 +67,35 @@ class BatteryRingLayoutTest {
     }
 
     @Test
-    fun musicColorDefaultsOnAndOnlyExplicitZeroTurnsItOff() {
-        assertEquals(true, layout().musicColorEnabled)
-        assertEquals(true, BatteryRingLayout.defaultFor(BatteryPercentPosition.LEFT).musicColorEnabled)
-        assertEquals(true, layout(Constants.KEY_BATTERY_MUSIC_COLOR to "garbage").musicColorEnabled)
-        assertEquals(false, layout(Constants.KEY_BATTERY_MUSIC_COLOR to "0").musicColorEnabled)
-        val off = BatteryRingLayout.defaultFor(BatteryPercentPosition.RIGHT).copy(musicColorEnabled = false)
-        val entries = off.entries(BatteryPercentPosition.RIGHT).toMap()
-        assertEquals("0", entries[Constants.KEY_BATTERY_MUSIC_COLOR])
-        assertEquals(false, BatteryRingLayout.of(BatteryPercentPosition.RIGHT) { entries[it] }.musicColorEnabled)
+    fun musicColorDefaultsToVividAndOnlyExplicitZeroTurnsItOff() {
+        assertEquals(BatteryMusicColor.VIVID, layout().musicColor)
+        assertEquals(BatteryMusicColor.VIVID, BatteryRingLayout.defaultFor(BatteryPercentPosition.LEFT).musicColor)
+        assertEquals(BatteryMusicColor.VIVID, layout(Constants.KEY_BATTERY_MUSIC_COLOR to "garbage").musicColor)
+        // 旧版本开关存的 "1" / "0" 照旧是开 / 关。
+        assertEquals(BatteryMusicColor.VIVID, layout(Constants.KEY_BATTERY_MUSIC_COLOR to "1").musicColor)
+        assertEquals(BatteryMusicColor.OFF, layout(Constants.KEY_BATTERY_MUSIC_COLOR to "0").musicColor)
+        assertEquals(BatteryMusicColor.MIPALETTE, layout(Constants.KEY_BATTERY_MUSIC_COLOR to "2").musicColor)
+    }
+
+    @Test
+    fun musicColorWhileChargingDefaultsOffAndRoundTrips() {
+        assertEquals(false, layout().musicColorWhileCharging)
+        assertEquals(false, layout(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING to "garbage").musicColorWhileCharging)
+        assertEquals(true, layout(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING to " 1 ").musicColorWhileCharging)
+        val on = BatteryRingLayout.defaultFor(BatteryPercentPosition.RIGHT).copy(musicColorWhileCharging = true)
+        val entries = on.entries(BatteryPercentPosition.RIGHT).toMap()
+        assertEquals("1", entries[Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING])
+        assertEquals(true, BatteryRingLayout.of(BatteryPercentPosition.RIGHT) { entries[it] }.musicColorWhileCharging)
+    }
+
+    @Test
+    fun musicColorRoundTripsEveryChoice() {
+        for (choice in BatteryMusicColor.entries) {
+            val layout = BatteryRingLayout.defaultFor(BatteryPercentPosition.RIGHT).copy(musicColor = choice)
+            val entries = layout.entries(BatteryPercentPosition.RIGHT).toMap()
+            assertEquals(choice.prefValue, entries[Constants.KEY_BATTERY_MUSIC_COLOR])
+            assertEquals(choice, BatteryRingLayout.of(BatteryPercentPosition.RIGHT) { entries[it] }.musicColor)
+        }
     }
 
     @Test

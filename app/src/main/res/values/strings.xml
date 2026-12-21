@@ -62,7 +62,12 @@
     <string name="battery_ring_aod_summary">Dimmer and shifted every 2 minutes to reduce burn-in; at line width 6 or less no pixel stays lit the whole time. Applies after re-entering the rear desktop</string>
     <string name="battery_ring_aod_stroke_title">AOD line width</string>
     <string name="battery_music_color_title">Match album art while playing</string>
-    <string name="battery_music_color_summary">While music plays, the ring takes its color from the album art; charging and low battery keep their own colors. Applies after re-entering the rear desktop</string>
+    <string name="battery_music_color_summary">While music plays, the ring takes its color from the album art; low battery keeps its own color, and charging follows the switch below. Vivid picks the most vivid color in the art; Xiaomi palette uses the same colors as the stock rear music card, with light gray for black-and-white art. Applies after re-entering the rear desktop</string>
+    <string name="battery_music_color_off">Off</string>
+    <string name="battery_music_color_vivid">Vivid</string>
+    <string name="battery_music_color_mipalette">Xiaomi palette</string>
+    <string name="battery_music_color_charging_title">Also while charging</string>
+    <string name="battery_music_color_charging_summary">While charging and playing music, the ring and its charging sweep also take the album art color; low battery keeps its own color</string>
     <string name="battery_percent_shadow_title">Number shadow</string>
     <string name="battery_ring_style_contour">Outline</string>
     <string name="battery_ring_style_twin">Dual rings</string>

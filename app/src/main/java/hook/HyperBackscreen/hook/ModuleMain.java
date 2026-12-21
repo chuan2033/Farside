@@ -24,6 +24,7 @@ import hook.HyperBackscreen.hook.target.TargetMembers;
 import hook.HyperBackscreen.hook.target.TargetResolver;
 import hook.HyperBackscreen.hook.appindex.SubscreenAppIndex;
 import hook.HyperBackscreen.hook.assistant.PersonalAssistantHooks;
+import hook.HyperBackscreen.hook.subscreen.MiPaletteHooks;
 import hook.HyperBackscreen.hook.subscreen.RearAppWidgetHooks;
 import hook.HyperBackscreen.hook.subscreen.RearLyricHooks;
 import hook.HyperBackscreen.hook.subscreen.RearVideoHooks;
@@ -69,6 +70,7 @@ public class ModuleMain extends XposedModule {
     private final PersonalAssistantHooks personalAssistantHooks = new PersonalAssistantHooks(this);
     private final RearVideoHooks rearVideoHooks = new RearVideoHooks(this);
     private final RearLyricHooks rearLyricHooks = new RearLyricHooks(this);
+    private final MiPaletteHooks miPaletteHooks = new MiPaletteHooks(this);
     private final RearAppWidgetHooks rearAppWidgetHooks = new RearAppWidgetHooks(this);
     private final RearVideoImportHooks rearVideoImportHooks = new RearVideoImportHooks(this);
     private final hook.HyperBackscreen.hook.settings.SettingsEntryHooks settingsEntryHooks =
@@ -158,6 +160,7 @@ public class ModuleMain extends XposedModule {
                     // 以下几项各自吞掉异常，失败只影响自己。
                     rearVideoHooks.install(param.getClassLoader());
                     rearLyricHooks.install(param.getClassLoader());
+                    miPaletteHooks.install(param.getClassLoader());
                     rearAppWidgetHooks.install(param.getClassLoader());
                     subScreenCenterHooks.setLauncherTouchObserver(rearAppWidgetHooks::onLauncherTouch);
                     hooksInstalled = true;
