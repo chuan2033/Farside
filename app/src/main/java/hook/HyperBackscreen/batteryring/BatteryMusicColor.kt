@@ -26,3 +26,19 @@ internal enum class BatteryMusicColor(
             entries.firstOrNull { it.prefValue == value?.trim() } ?: DEFAULT
     }
 }
+
+/**
+ * 电量环线条的颜色：听歌时（[accent] 不为 null）普通状态改用封面颜色；低电量始终用状态色；
+ * 充电时只有打开「充电时也跟随」（[whileCharging]）才用封面颜色。亮屏与 AOD 共用这条规则，AOD 在此基础上压暗。
+ */
+internal fun ringLineColor(
+    stateColor: Int,
+    accent: Int?,
+    musicColor: BatteryMusicColor,
+    whileCharging: Boolean,
+    state: BatteryRingState,
+): Int {
+    if (accent == null || musicColor == BatteryMusicColor.OFF || state.isLow) return stateColor
+    if (state.charging && !whileCharging) return stateColor
+    return accent
+}

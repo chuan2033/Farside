@@ -380,23 +380,16 @@ internal class BatteryRingView(
                 if (id == 0) current.fallbackColor else resources.getColor(id, null)
             }.getOrDefault(current.fallbackColor)
         }
-        // 听歌时普通状态改用封面颜色；充电（默认）、低电量表达的是电池状态，保持原来的颜色。
-        // AOD 下固定用状态色并压暗：封面取色会随换歌整圈重画，息屏时没有必要。进出 AOD 时两种颜色按过渡进度混合。
+        // 听歌时按「取色方式」改用封面颜色，规则见 ringLineColor；充电流光随线条颜色一起变。
+        // AOD 与亮屏用同一个颜色，进出 AOD 时只按过渡进度压暗。
         val aod = aodAmount
-        val awakeColor = if (aod < 1f) {
-            // 「充电时也跟随」打开时充电也用封面颜色，充电流光随线条颜色一起变。
-            val accent = musicAccent.takeIf {
-                layout.musicColor != BatteryMusicColor.OFF && !current.isLow &&
-                    (!current.charging || layout.musicColorWhileCharging)
-            }
-            animatedColor(accent ?: stateColor)
-        } else {
-            stateColor
-        }
+        val awakeColor = animatedColor(
+            ringLineColor(stateColor, musicAccent, layout.musicColor, layout.musicColorWhileCharging, current),
+        )
         // 「AOD 显示电量环」关着时，进 AOD 的过渡里整个淡出。
         val visibility = if (layout.aodVisible) 1f else 1f - aod
         val color = BatteryRingAod.fade(
-            BatteryRingAod.blend(awakeColor, BatteryRingAod.dimmed(stateColor), aod), visibility,
+            BatteryRingAod.blend(awakeColor, BatteryRingAod.dimmed(awakeColor), aod), visibility,
         )
         val strokeWidth = BatteryRingAod.strokeAt(layout.ringStrokeWidth, layout.aodStrokeWidth, aod)
         // 底轨先铺满整圈，已充部分随后盖在上面。放在电量判断之外：0% 时更要画，
@@ -430,8 +423,8 @@ internal class BatteryRingView(
             layout.percentOffsetXPercent,
             layout.percentOffsetYPercent,
         )?.let { anchor ->
-            val awakeText = if (aod < 1f) percentOverrides.resolve(current, awakeColor) else 0
-            val aodText = BatteryRingAod.dimmed(percentOverrides.resolve(current, stateColor))
+            val awakeText = percentOverrides.resolve(current, awakeColor)
+            val aodText = BatteryRingAod.dimmed(awakeText)
             textPaint.color = BatteryRingAod.fade(BatteryRingAod.blend(awakeText, aodText, aod), visibility)
             // 投影只在亮屏画，进出 AOD 时随过渡淡出淡入。
             if (layout.percentShadowEnabled && aod < 1f) {

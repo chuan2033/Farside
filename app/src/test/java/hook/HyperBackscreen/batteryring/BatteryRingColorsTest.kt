@@ -56,4 +56,26 @@ class BatteryRingColorsTest {
         // 阈值是用户可调的：同一个电量在更低阈值下就不算低电量。
         assertEquals(0xFF111111.toInt(), overrides.overrideFor(BatteryRingState(10, false, lowThreshold = 5)))
     }
+
+    private val cover = 0xFF8844CC.toInt()
+
+    @Test fun chargingFollowsCoverOnlyWhenAllowed() {
+        assertEquals(ringGreen, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = false, state = charging))
+        assertEquals(cover, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = true, state = charging))
+        assertEquals(cover, ringLineColor(ringGreen, cover, BatteryMusicColor.MIPALETTE, whileCharging = true, state = charging))
+    }
+
+    @Test fun lowBatteryAndOffKeepStateColor() {
+        assertEquals(ringGreen, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = true, state = low))
+        assertEquals(ringGreen, ringLineColor(ringGreen, cover, BatteryMusicColor.OFF, whileCharging = true, state = idle))
+        assertEquals(ringGreen, ringLineColor(ringGreen, null, BatteryMusicColor.VIVID, whileCharging = true, state = charging))
+        assertEquals(cover, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = false, state = idle))
+    }
+
+    @Test fun aodDimsTheSameColorItShowsAwake() {
+        val line = ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = true, state = charging)
+        val aod = BatteryRingAod.blend(line, BatteryRingAod.dimmed(line), 1f)
+        assertEquals(cover and 0x00FFFFFF, aod and 0x00FFFFFF)
+        assertEquals(((cover ushr 24) * BatteryRingAod.ALPHA_SCALE).toInt(), aod ushr 24)
+    }
 }
