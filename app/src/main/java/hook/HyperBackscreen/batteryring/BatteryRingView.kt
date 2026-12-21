@@ -85,6 +85,12 @@ internal class BatteryRingView(
 
     /** 背屏是否处在息屏显示（AOD）。由 [BatteryRingHost] 按宿主的 AOD 切换回调设置。 */
     private var inAod = false
+    /**
+     * 亮屏画法到 AOD 画法的过渡进度：0 亮屏，1 息屏。线条粗细、压暗、颜色和数字投影都按它在两种画法之间插值，
+     * 和背屏音乐卡片的进出息屏动画同步；看不见时直接跳到终点。
+     */
+    private var aodAmount = 0f
+    private var aodAnimator: ValueAnimator? = null
     /** AOD 下当前的平移步数，见 [BatteryRingAod.shift]；退出 AOD 回到 0。 */
     private var aodShiftStep = 0
     private val aodShiftTick = object : Runnable {
@@ -121,6 +127,7 @@ internal class BatteryRingView(
         animator = null
         colorAnimator?.cancel()
         colorAnimator = null
+        finishAodTransition()
         RearMusicAccent.removeListener(accentListener)
         removeCallbacks(aodShiftTick)
         stopSweep()
@@ -134,30 +141,98 @@ internal class BatteryRingView(
         if (visibility != VISIBLE) {
             animator?.cancel()
             displayedPercent = state?.percent?.toFloat() ?: 0f
+            finishAodTransition()
+        } else if (!inAod && aodAmount > 0f && aodAnimator == null) {
+            animateAod(false)
         }
         updateSweep()
         updateAodShift()
     }
 
     /**
-     * 进出息屏显示。进入时停掉流光与数值动画、从原位开始定时平移；退出时回到原位，恢复亮屏画法。
-     * 设置里关掉「AOD 显示电量环」时，AOD 期间整个不画。
+     * 进出息屏显示。进入时停掉数值动画、从原位开始定时平移，线条用 [BatteryRingAod] 的曲线过渡到息屏画法，
+     * 充电流光随过渡淡出；退出时回到原位，过渡回亮屏画法。
+     * 设置里关掉「AOD 显示电量环」时，进入 AOD 的过渡里整个淡出，AOD 期间不画。
      */
-    fun setAod(aod: Boolean) {
+    fun setAod(aod: Boolean, animate: Boolean = true) {
+        if (!animate) {
+            aodAnimator?.cancel()
+            aodAnimator = null
+            aodAmount = if (aod) 1f else 0f
+        }
         if (inAod == aod) return
         inAod = aod
-        aodShiftStep = 0
+        // 进入时从原位开始平移；退出时保留当前步数，偏移随过渡收回原位。
+        if (aod) aodShiftStep = 0
         if (aod) {
             animator?.cancel()
             colorAnimator?.cancel()
             colorFraction = 1f
             displayedPercent = state?.percent?.toFloat() ?: displayedPercent
         }
-        textPaint.clearShadowLayer()
-        if (!aod && layout.percentShadowEnabled) applyPercentShadow(textPaint)
+        animateAod(aod)
         updateSweep()
         updateAodShift()
         invalidate()
+    }
+
+    private fun animateAod(entering: Boolean) {
+        aodAnimator?.cancel()
+        aodAnimator = null
+        val target = if (entering) 1f else 0f
+        if (!isAttachedToWindow || aodAmount == target) {
+            aodAmount = target
+            return
+        }
+        if (windowVisibility != VISIBLE) {
+            // 退出时窗口可能还没显示出来（背屏刚唤醒）：停在息屏画法，显示出来时再过渡；进入时看不见就直接到位。
+            if (entering) aodAmount = target
+            return
+        }
+        val from = aodAmount
+        val total = BatteryRingAod.transitionMs(entering)
+        var frames = 0
+        aodAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = total
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                frames++
+                val elapsed = (it.animatedFraction * total).toLong()
+                aodAmount = from + (target - from) * BatteryRingAod.transitionFraction(elapsed, entering)
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (aodAnimator === animation) aodAnimator = null
+                    // 被新的过渡取消时由新过渡接着走，不跳到终点。
+                    if (cancelled) return
+                    aodAmount = target
+                    updateSweep()
+                    invalidate()
+                    if (hook.HyperBackscreen.BuildConfig.DEBUG) {
+                        android.util.Log.i(
+                            hook.HyperBackscreen.common.Constants.LOG_TAG,
+                            "Battery ring ${if (entering) "enter" else "exit"} AOD transition: $frames frames in $total ms",
+                        )
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    /** 看不见或被摘下时，过渡直接跳到终点。 */
+    private fun finishAodTransition() {
+        val running = aodAnimator ?: return
+        aodAnimator = null
+        running.cancel()
+        aodAmount = if (inAod) 1f else 0f
+        updateSweep()
     }
 
     private fun updateAodShift() {
@@ -204,7 +279,8 @@ internal class BatteryRingView(
     }
 
     private fun updateSweep() {
-        val shouldRun = layout.chargeSweepEnabled && state?.charging == true && !inAod &&
+        // 进 AOD 的过渡期间流光继续跑、随过渡淡出，过渡走完才停。
+        val shouldRun = layout.chargeSweepEnabled && state?.charging == true && (!inAod || aodAmount < 1f) &&
             isAttachedToWindow && windowVisibility == VISIBLE
         if (shouldRun && sweepAnimator == null) {
             sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -254,14 +330,15 @@ internal class BatteryRingView(
         invalidate()
     }
 
-    private fun drawSweep(canvas: Canvas, color: Int) {
+    private fun drawSweep(canvas: Canvas, color: Int, strokeWidth: Float, aod: Float) {
+        if (aod >= 1f) return
         val stops = if (displayedPercent >= 100f) ringLengths else ringProgressStops(displayedPercent, ringLengths)
         val pieces = chargeSweepSegments(sweepPhase, stops)
         if (pieces.isEmpty()) return
         sweepPath.reset()
         pieces.forEach { (index, from, to) -> ringMeasures[index].getSegment(from, to, sweepPath, true) }
-        sweepPaint.color = chargeSweepColor(color)
-        sweepPaint.strokeWidth = layout.ringStrokeWidth.toFloat()
+        sweepPaint.color = BatteryRingAod.fade(chargeSweepColor(color), 1f - aod)
+        sweepPaint.strokeWidth = strokeWidth
         canvas.drawPath(sweepPath, sweepPaint)
     }
 
@@ -270,11 +347,11 @@ internal class BatteryRingView(
         val current = state ?: return
         // A rotated or inset window must not place a calibrated ring over unrelated content.
         if (!geometry.matchesSize(width, height)) return
-        if (inAod && !layout.aodVisible) return
-        if (inAod) {
+        if (aodAmount >= 1f && !layout.aodVisible) return
+        if (aodAmount > 0f) {
             val (dx, dy) = BatteryRingAod.shift(aodShiftStep)
             canvas.save()
-            canvas.translate(dx.toFloat(), dy.toFloat())
+            canvas.translate(dx * aodAmount, dy * aodAmount)
             drawRing(canvas, current)
             canvas.restore()
         } else {
@@ -292,18 +369,20 @@ internal class BatteryRingView(
             }.getOrDefault(current.fallbackColor)
         }
         // 听歌时普通状态改用封面颜色；充电、低电量表达的是电池状态，保持原来的颜色。
-        // AOD 下固定用状态色并压暗：封面取色会随换歌整圈重画，息屏时没有必要。
-        val color = if (inAod) {
-            BatteryRingAod.dimmed(stateColor)
-        } else {
+        // AOD 下固定用状态色并压暗：封面取色会随换歌整圈重画，息屏时没有必要。进出 AOD 时两种颜色按过渡进度混合。
+        val aod = aodAmount
+        val awakeColor = if (aod < 1f) {
             val accent = musicAccent.takeIf { layout.musicColorEnabled && !current.charging && !current.isLow }
             animatedColor(accent ?: stateColor)
-        }
-        val strokeWidth = if (inAod) {
-            BatteryRingAod.strokeWidth(layout.ringStrokeWidth, layout.aodStrokeWidth)
         } else {
-            layout.ringStrokeWidth
-        }.toFloat()
+            stateColor
+        }
+        // 「AOD 显示电量环」关着时，进 AOD 的过渡里整个淡出。
+        val visibility = if (layout.aodVisible) 1f else 1f - aod
+        val color = BatteryRingAod.fade(
+            BatteryRingAod.blend(awakeColor, BatteryRingAod.dimmed(stateColor), aod), visibility,
+        )
+        val strokeWidth = BatteryRingAod.strokeAt(layout.ringStrokeWidth, layout.aodStrokeWidth, aod)
         // 底轨先铺满整圈，已充部分随后盖在上面。放在电量判断之外：0% 时更要画，
         // 否则电量见底反而整圈消失，看起来像功能坏了。AOD 下按用户设置照画，
         // 颜色从已压暗的线条色派生、随画布一起平移。
@@ -328,17 +407,21 @@ internal class BatteryRingView(
                 }
                 canvas.drawPath(progress, paint)
             }
-            if (current.charging && sweepAnimator != null) drawSweep(canvas, color)
+            if (current.charging && sweepAnimator != null) drawSweep(canvas, color, strokeWidth, aod)
         }
         geometry.percentTextAnchor(
             percentPosition,
             layout.percentOffsetXPercent,
             layout.percentOffsetYPercent,
         )?.let { anchor ->
-            textPaint.color = if (inAod) {
-                BatteryRingAod.dimmed(percentOverrides.resolve(current, stateColor))
+            val awakeText = if (aod < 1f) percentOverrides.resolve(current, awakeColor) else 0
+            val aodText = BatteryRingAod.dimmed(percentOverrides.resolve(current, stateColor))
+            textPaint.color = BatteryRingAod.fade(BatteryRingAod.blend(awakeText, aodText, aod), visibility)
+            // 投影只在亮屏画，进出 AOD 时随过渡淡出淡入。
+            if (layout.percentShadowEnabled && aod < 1f) {
+                applyPercentShadow(textPaint, (1f - aod) * visibility)
             } else {
-                percentOverrides.resolve(current, color)
+                textPaint.clearShadowLayer()
             }
             val metrics = textPaint.fontMetrics
             val baseline = anchor.y - (metrics.ascent + metrics.descent) / 2f

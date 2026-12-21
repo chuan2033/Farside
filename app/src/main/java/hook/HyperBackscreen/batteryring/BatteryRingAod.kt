@@ -49,4 +49,68 @@ internal object BatteryRingAod {
         val alpha = ((argb ushr 24) * ALPHA_SCALE).toInt()
         return (argb and 0x00FFFFFF) or (alpha shl 24)
     }
+
+    // ---- 进出 AOD 的过渡 ----
+
+    /**
+     * 宿主音乐卡片模板的进出息屏曲线：Folme `-2, 1, 0.72` 与 `-2, 1, 0.5`（临界阻尼，响应时间秒），
+     * 和 Farside 音乐卡片用的是同一条，电量环和卡片一起变化。
+     */
+    private const val ENTER_RESPONSE_S = 0.72
+    private const val EXIT_RESPONSE_S = 0.5
+
+    /** 离终点不到这么多就算走完。 */
+    private const val SETTLE = 0.002
+
+    /** 临界阻尼曲线走完所需的 ω·t：(1 + x)·e^(−x) 降到 [SETTLE] 时的 x。 */
+    private val SETTLE_X: Double by lazy {
+        var x = 0.0
+        while ((1.0 + x) * kotlin.math.exp(-x) > SETTLE) x += 0.01
+        x
+    }
+
+    private fun omega(entering: Boolean): Double = 2.0 * Math.PI / (if (entering) ENTER_RESPONSE_S else EXIT_RESPONSE_S)
+
+    /** 过渡时长（毫秒）。 */
+    fun transitionMs(entering: Boolean): Long = (SETTLE_X / omega(entering) * 1000.0).toLong()
+
+    /**
+     * 过渡开始 [elapsedMs] 毫秒后走过的比例（0 到 1）。临界阻尼曲线 1 − (1 + x)·e^(−x) 在 [transitionMs] 时
+     * 还差 [SETTLE]，按到那时的值归一，最后一帧正好落在 1。
+     */
+    fun transitionFraction(elapsedMs: Long, entering: Boolean): Float {
+        val total = transitionMs(entering)
+        if (elapsedMs <= 0) return 0f
+        if (elapsedMs >= total) return 1f
+        fun eased(ms: Double): Double {
+            val x = omega(entering) * ms / 1000.0
+            return 1.0 - (1.0 + x) * kotlin.math.exp(-x)
+        }
+        return (eased(elapsedMs.toDouble()) / eased(total.toDouble())).toFloat().coerceIn(0f, 1f)
+    }
+
+    /** [aod]（0 亮屏，1 息屏）处的线条粗细：在亮屏粗细和 [strokeWidth] 之间过渡。 */
+    fun strokeAt(stroke: Int, aodStroke: Int, aod: Float): Float {
+        val target = strokeWidth(stroke, aodStroke)
+        return stroke + (target - stroke) * aod.coerceIn(0f, 1f)
+    }
+
+    /** 两个 ARGB 颜色按 [fraction] 逐通道混合（含透明度）。 */
+    fun blend(from: Int, to: Int, fraction: Float): Int {
+        val t = fraction.coerceIn(0f, 1f)
+        if (t <= 0f) return from
+        if (t >= 1f) return to
+        fun channel(shift: Int): Int {
+            val a = from ushr shift and 0xFF
+            val b = to ushr shift and 0xFF
+            return (a + (b - a) * t + 0.5f).toInt().coerceIn(0, 255) shl shift
+        }
+        return channel(24) or channel(16) or channel(8) or channel(0)
+    }
+
+    /** 透明度乘 [scale]（0 到 1），用于「AOD 不显示电量环」时整体淡出。 */
+    fun fade(argb: Int, scale: Float): Int {
+        val alpha = ((argb ushr 24) * scale.coerceIn(0f, 1f) + 0.5f).toInt().coerceIn(0, 255)
+        return (argb and 0x00FFFFFF) or (alpha shl 24)
+    }
 }

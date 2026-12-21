@@ -48,4 +48,60 @@ class BatteryRingAodTest {
         assertEquals(0x4CFFFFFF, BatteryRingAod.dimmed(0x80FFFFFF.toInt()))
         assertEquals(0x00123456, BatteryRingAod.dimmed(0x00123456))
     }
+
+    @Test
+    fun transitionFollowsTheCardCurveAndLandsOnTheEnd() {
+        for (entering in listOf(true, false)) {
+            val total = BatteryRingAod.transitionMs(entering)
+            assertEquals(0f, BatteryRingAod.transitionFraction(0, entering), 0f)
+            assertEquals(1f, BatteryRingAod.transitionFraction(total, entering), 0f)
+            assertEquals(1f, BatteryRingAod.transitionFraction(total + 500, entering), 0f)
+            // 临界阻尼：单调上升，不回弹。
+            var last = 0f
+            for (ms in 0..total step 10) {
+                val value = BatteryRingAod.transitionFraction(ms, entering)
+                assertTrue(value >= last)
+                last = value
+            }
+        }
+    }
+
+    @Test
+    fun enteringIsSlowerThanExitingLikeTheHostTemplate() {
+        // 响应时间 0.72 s 与 0.5 s，走完分别约 0.96 s 与 0.67 s。
+        val enter = BatteryRingAod.transitionMs(true)
+        val exit = BatteryRingAod.transitionMs(false)
+        assertTrue(enter in 900..1_050)
+        assertTrue(exit in 620..730)
+        // 响应时间那一刻已经走了大半。
+        assertTrue(BatteryRingAod.transitionFraction(720, true) > 0.9f)
+        assertTrue(BatteryRingAod.transitionFraction(360, true) in 0.5f..0.9f)
+    }
+
+    @Test
+    fun strokeMovesFromAwakeToAodWidth() {
+        assertEquals(10f, BatteryRingAod.strokeAt(10, 6, 0f), 0f)
+        assertEquals(8f, BatteryRingAod.strokeAt(10, 6, 0.5f), 0.001f)
+        assertEquals(6f, BatteryRingAod.strokeAt(10, 6, 1f), 0f)
+        // 亮屏更细时息屏不变粗，过渡里也不变。
+        assertEquals(4f, BatteryRingAod.strokeAt(4, 6, 0.5f), 0f)
+    }
+
+    @Test
+    fun blendMixesEveryChannelIncludingAlpha() {
+        val from = 0xFF1DCD3A.toInt()
+        val to = BatteryRingAod.dimmed(0xFFFFFFFF.toInt())
+        assertEquals(from, BatteryRingAod.blend(from, to, 0f))
+        assertEquals(to, BatteryRingAod.blend(from, to, 1f))
+        val middle = BatteryRingAod.blend(0xFF000000.toInt(), 0x80FFFFFF.toInt(), 0.5f)
+        assertEquals(0xC0, middle ushr 24)
+        assertEquals(0x80, middle ushr 16 and 0xFF)
+    }
+
+    @Test
+    fun fadeScalesOnlyAlpha() {
+        assertEquals(0x801DCD3A.toInt(), BatteryRingAod.fade(0xFF1DCD3A.toInt(), 0.5f))
+        assertEquals(0x001DCD3A, BatteryRingAod.fade(0xFF1DCD3A.toInt(), 0f))
+        assertEquals(0xFF1DCD3A.toInt(), BatteryRingAod.fade(0xFF1DCD3A.toInt(), 1f))
+    }
 }

@@ -135,11 +135,21 @@ object BatteryRingHost {
             activity, geometry, colors(), percentColors(), position, layout(position),
         )
         ring = view
-        // 面板重建时宿主不一定再回调一次「退出 AOD」：背屏显示组已经是唤醒状态，就不按 AOD 画。
-        if (rearInteractive(activity) == true) inAod = false
-        view.setAod(inAod)
+        // 背屏从 AOD 唤醒时桌面先 onPause 再 onResume，电量环在这里重建，宿主要过几百毫秒才回调「退出 AOD」。
+        // 重建前在 AOD：新电量环按息屏画法起步，等退出回调过渡回亮屏。面板重建时宿主不一定再回调，
+        // 背屏显示组已经唤醒、过一会儿还没收到回调时自己退出。
+        val startInAod = inAod
+        view.setAod(startInAod, animate = false)
         parent.addView(view, ViewGroup.LayoutParams(-1, -1))
+        if (startInAod && rearInteractive(activity) == true) {
+            view.postDelayed({
+                if (ring === view && inAod && rearInteractive(activity) == true) onAodChanged(false)
+            }, AOD_EXIT_FALLBACK_MS)
+        }
     }
+
+    /** 重建时还在 AOD、背屏却已唤醒：等宿主「退出 AOD」回调的最长时间（实测回调比 onResume 晚约 0.4 秒）。 */
+    private const val AOD_EXIT_FALLBACK_MS = 800L
 
     /**
      * 背屏显示组是否处于唤醒（Awake）状态。全屏 AOD 时显示屏状态仍是 ON，要按显示 id 查显示组：
