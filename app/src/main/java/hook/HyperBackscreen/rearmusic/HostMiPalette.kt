@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 背屏中心自带的小米取色库（`miuix.mipalette.MiPalette`，原生库 `libMiMainColor.so`）：自带音乐卡片的取色修正
- * 和电量环的小米取色都在这里。只在背屏中心进程用。
+ * 和电量环、Farside 音乐卡片的小米取色都在这里。只在背屏中心进程用。
  *
  * 自带卡片（`MiPaletteHooks` 挂 `PaletteCalculator.getMainColor` / `getPaletteColor`）：
  * - 两个方法都在 [LOCK] 里执行，宿主五个并行的取色任务和电量环取色依次进行，不再互相干扰；
@@ -14,9 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - 主色是默认蓝（取不出颜色的黑白封面）时，这个线程接下来的 `getPaletteColor` 改用封面平均色的
  *   neutral 色调板（[paletteArgs]），整套配色是灰色系。
  *
- * 电量环（[ringPalette]）：类和方法通过宿主的类加载器反射取得（JNI 方法名不会被混淆，不用混淆过的模式枚举）；
- * 初始化走宿主 `MiPaletteBinder` 的同一个锁和标记（`sInitLock` / `sGlobalInitialized`）。宿主没有这套库
- * 或者签名变了时返回 null，电量环退回「鲜艳色」。
+ * 电量环（[ringPalette]）和 Farside 音乐卡片（[cardColors]）：类和方法通过宿主的类加载器反射取得（JNI 方法名
+ * 不会被混淆，不用混淆过的模式枚举）；初始化走宿主 `MiPaletteBinder` 的同一个锁和标记（`sInitLock` /
+ * `sGlobalInitialized`）。宿主没有这套库或者签名变了时返回 null，电量环退回「鲜艳色」，卡片退回「封面主色」。
  */
 internal object HostMiPalette {
     private const val PALETTE_CLASS = "miuix.mipalette.MiPalette"
@@ -97,13 +97,21 @@ internal object HostMiPalette {
         return arrayOf(gray[1], MiPaletteAccent.NEUTRAL_SCHEME, tone)
     }
 
-    // ================= 电量环 =================
+    // ================= 电量环与 Farside 音乐卡片 =================
 
-    /**
-     * [artwork] 的电量环配色，和自带卡片同一套档位；黑白封面用封面平均色的灰色系。
-     * 取不了色返回 null。后台线程调用。
-     */
-    fun ringPalette(artwork: Bitmap): RearMusicAccent.Palette? {
+    /** 用自带卡片时 [artwork] 的电量环配色，和自带卡片同一套档位。取不了色返回 null。后台线程调用。 */
+    fun ringPalette(artwork: Bitmap): RearMusicAccent.Palette? =
+        fromMainColor(artwork) { color, gray, tone -> MiPaletteAccent.palette(color, gray, tone) }
+
+    /** [artwork] 的 Farside 音乐卡片配色（连同电量环），和自带卡片同一套颜色。取不了色返回 null。后台线程调用。 */
+    fun cardColors(artwork: Bitmap): BackdropColors? =
+        fromMainColor(artwork) { color, gray, tone -> BackdropColors.miPalette(color, gray, tone) }
+
+    /** 取 [artwork] 的主色交给 [build] 组成配色；黑白封面（gray 为 true）传封面平均色。取不了色返回 null。 */
+    private fun <T : Any> fromMainColor(
+        artwork: Bitmap,
+        build: (color: Int, gray: Boolean, tone: (color: Int, scheme: Int, tone: Int) -> Int) -> T,
+    ): T? {
         val api = resolve() ?: return null
         if (!ensureInit(api)) return null
         val pixels = pixelsOf(artwork) ?: return null
@@ -118,7 +126,7 @@ internal object HostMiPalette {
             main?.let {
                 val gray = MiPaletteAccent.isFallback(it, api.defaultColor)
                 val color = if (gray) MiPaletteAccent.averageColor(pixels.data) else it
-                MiPaletteAccent.palette(color, gray) { source, scheme, tone ->
+                build(color, gray) { source, scheme, tone ->
                     api.paletteColor.invoke(null, source, scheme, tone) as Int
                 }
             }

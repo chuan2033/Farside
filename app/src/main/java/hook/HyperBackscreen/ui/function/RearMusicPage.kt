@@ -20,6 +20,7 @@ import hook.HyperBackscreen.lyric.LyricSourceKind
 import hook.HyperBackscreen.lyric.LyricSourceMode
 import hook.HyperBackscreen.lyric.LyriconAvailability
 import hook.HyperBackscreen.lyric.SuperLyricAvailability
+import hook.HyperBackscreen.rearmusic.RearMusicCardColor
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility
 import hook.HyperBackscreen.ui.components.AppDropdownPreference
 import hook.HyperBackscreen.ui.components.CardBlock
@@ -39,6 +40,7 @@ internal fun LazyListScope.rearMusicSettings(
     rearMedia: RearMediaSwitches,
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
     onRearLyricSourceChange: (LyricSourceMode) -> Unit,
+    onMusicCardColorChange: (RearMusicCardColor) -> Unit,
     onWhitelistClick: () -> Unit,
     onLyricDisplayClick: () -> Unit,
 ) {
@@ -54,12 +56,24 @@ internal fun LazyListScope.rearMusicSettings(
             )
             AnimatedPreferenceVisibility(visible = rearMedia.rearMusicCard) {
                 Column {
-                    SwitchPreference(
-                        modifier = Modifier.searchAnchor(SearchTarget.MUSIC_CARD_COVER_COLOR),
-                        checked = rearMedia.musicCardCoverColor,
-                        onCheckedChange = { onRearMediaChange(RearMediaSwitch.MUSIC_CARD_COVER_COLOR, it) },
-                        title = stringResource(R.string.rear_music_card_cover_color_title),
-                        summary = stringResource(R.string.rear_music_card_cover_color_summary)
+                    AppDropdownPreference(
+                        modifier = Modifier.searchAnchor(SearchTarget.MUSIC_CARD_COLOR),
+                        items = listOf(
+                            stringResource(R.string.rear_music_card_color_cover),
+                            stringResource(R.string.rear_music_card_color_mipalette),
+                        ),
+                        selectedIndex = rearMedia.musicCardColor.ordinal,
+                        title = stringResource(R.string.rear_music_card_color_title),
+                        summary = stringResource(
+                            when (rearMedia.musicCardColor) {
+                                RearMusicCardColor.COVER -> R.string.rear_music_card_color_cover_summary
+                                RearMusicCardColor.MIPALETTE -> R.string.rear_music_card_color_mipalette_summary
+                            }
+                        ),
+                        onSelectedIndexChange = { index ->
+                            val color = RearMusicCardColor.entries[index]
+                            if (color != rearMedia.musicCardColor) onMusicCardColorChange(color)
+                        }
                     )
                     SwitchPreference(
                         modifier = Modifier.searchAnchor(SearchTarget.MUSIC_CARD_PROGRESS),

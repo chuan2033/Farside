@@ -85,6 +85,7 @@ import hook.HyperBackscreen.R
 import hook.HyperBackscreen.ui.util.AppLanguage
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.lyric.LyricSourceMode
+import hook.HyperBackscreen.rearmusic.RearMusicCardColor
 import hook.HyperBackscreen.ui.about.AboutPage
 import hook.HyperBackscreen.ui.about.AppUpdatePage
 import hook.HyperBackscreen.ui.about.DonatePage
@@ -334,6 +335,7 @@ internal fun HomeScreen(
     rearMedia: RearMediaSwitches,
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
     onRearLyricSourceChange: (LyricSourceMode) -> Unit,
+    onMusicCardColorChange: (RearMusicCardColor) -> Unit,
 ) {
     val doubleTapSleepFilterActive = remember(doubleTapSleepDisabledPackages) {
         PackageListCodec.parse(doubleTapSleepDisabledPackages).isNotEmpty()
@@ -573,6 +575,7 @@ internal fun HomeScreen(
                         rearMedia = rearMedia,
                         onRearMediaChange = onRearMediaChange,
                         onRearLyricSourceChange = onRearLyricSourceChange,
+                        onMusicCardColorChange = onMusicCardColorChange,
                         onWhitelistClick = { openDetail(page, HomeRoute.MusicWhitelistAppPicker) },
                         onLyricDisplayClick = { openDetail(page, HomeRoute.RearLyricDisplay) },
                         onBack = { navigateBackFrom(page) }

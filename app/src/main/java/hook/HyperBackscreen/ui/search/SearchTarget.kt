@@ -47,7 +47,7 @@ internal enum class SearchTarget(
     DISABLE_REAR_COVER(listOf(RearContent), R.string.config_disable_rear_cover_title),
     FACE_ENROLLMENT_COMPAT(listOf(RearContent), R.string.face_enrollment_compat_title, R.string.face_enrollment_compat_summary),
     MUSIC_CARD(listOf(RearContent), R.string.rear_music_card_title, R.string.rear_music_card_summary),
-    MUSIC_CARD_COVER_COLOR(listOf(RearContent), R.string.rear_music_card_cover_color_title, R.string.rear_music_card_cover_color_summary),
+    MUSIC_CARD_COLOR(listOf(RearContent), R.string.rear_music_card_color_title, R.string.rear_music_card_color_mipalette),
     MUSIC_CARD_PROGRESS(listOf(RearContent), R.string.rear_music_card_progress_title, R.string.rear_music_card_progress_summary),
     MUSIC_WHITELIST(listOf(RearContent), R.string.music_widget_whitelist_title),
     REAR_LYRIC(listOf(RearContent), R.string.rear_lyric_title, R.string.rear_lyric_summary),
@@ -100,7 +100,7 @@ internal enum class SearchTarget(
      */
     val fallback: SearchTarget?
         get() = when (this) {
-            MUSIC_CARD_COVER_COLOR, MUSIC_CARD_PROGRESS -> MUSIC_CARD
+            MUSIC_CARD_COLOR, MUSIC_CARD_PROGRESS -> MUSIC_CARD
             LYRIC_SOURCE, LYRIC_IN_AOD -> REAR_LYRIC
             KEY_COLOR -> MONET
             else -> null

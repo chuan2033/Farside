@@ -152,8 +152,8 @@ public final class Constants {
     public static final String KEY_REAR_LYRIC_APPS = "rear_lyric_apps";
     /** Farside 音乐卡片：背屏自带音乐卡片的画面由模块绘制（流动背景、逐字歌词），卡片的创建与播放控制仍由宿主负责。 */
     public static final String KEY_REAR_MUSIC_CARD = "rear_music_card";
-    /** Farside 音乐卡片的流动背景从封面取色；关着时用固定的默认配色。 */
-    public static final String KEY_REAR_MUSIC_CARD_COVER_COLOR = "rear_music_card_cover_color";
+    /** Farside 音乐卡片背景的取色方式：cover 封面主色，mipalette 小米取色，见 RearMusicCardColor。 */
+    public static final String KEY_REAR_MUSIC_CARD_COLOR = "rear_music_card_color";
     /** Farside 音乐卡片显示播放进度条（封面模式连同时长，可拖动跳转）。 */
     public static final String KEY_REAR_MUSIC_CARD_PROGRESS = "rear_music_card_progress";
     public static final String PANEL_PREFERENCE_AUTHORITY = MODULE_PACKAGE + ".PanelPreferences";
@@ -178,9 +178,9 @@ public final class Constants {
     /**
      * 背屏实时歌词开关变化：extra {@link #EXTRA_PREFERENCE_VALUE} 为新值，背屏中心即时生效。
      * {@link #EXTRA_PREFERENCE_KEY} 缺省为 {@link #KEY_ENABLE_REAR_LYRIC}（注册 / 注销订阅），
-     * 也可以是 {@link #KEY_REAR_LYRIC_IN_AOD}、{@link #KEY_REAR_MUSIC_CARD}、
-     * {@link #KEY_REAR_MUSIC_CARD_COVER_COLOR} 或 {@link #KEY_REAR_MUSIC_CARD_PROGRESS}；
-     * 键为 {@link #KEY_REAR_LYRIC_SOURCE}、{@link #KEY_REAR_LYRIC_STYLE}、{@link #KEY_REAR_LYRIC_APPS} 时新值是字符串。
+     * 也可以是 {@link #KEY_REAR_LYRIC_IN_AOD}、{@link #KEY_REAR_MUSIC_CARD} 或 {@link #KEY_REAR_MUSIC_CARD_PROGRESS}；
+     * 键为 {@link #KEY_REAR_LYRIC_SOURCE}、{@link #KEY_REAR_LYRIC_STYLE}、{@link #KEY_REAR_LYRIC_APPS}、
+     * {@link #KEY_REAR_MUSIC_CARD_COLOR} 时新值是字符串。
      */
     public static final String ACTION_SYNC_REAR_LYRIC =
             MODULE_PACKAGE + ".action.SYNC_REAR_LYRIC";

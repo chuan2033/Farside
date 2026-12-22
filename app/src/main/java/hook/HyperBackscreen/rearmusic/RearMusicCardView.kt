@@ -119,8 +119,8 @@ internal class RearMusicCardView(
     private var style = LyricStyle()
     /** 歌词开关打开：没有歌词时按 [LyricStyle.empty] 显示提示。 */
     private var lyricEnabled = false
-    /** 背景颜色从封面取；关掉时用固定的默认配色。 */
-    private var coverColor = PrefsBridge.DEFAULT_REAR_MUSIC_CARD_COVER_COLOR
+    /** 背景颜色的取色方式。 */
+    private var color = RearMusicCardColor.fromPref(PrefsBridge.DEFAULT_REAR_MUSIC_CARD_COLOR)
     /** 和卡片现在的背景配套的电量环颜色。 */
     val ringPalette: RearMusicAccent.Palette get() = backdrop.ringPalette
     /** 显示进度条（封面模式连同时长标签），封面模式可以拖动它跳转。 */
@@ -300,10 +300,10 @@ internal class RearMusicCardView(
         if (aod) scheduleAodRefresh()
     }
 
-    /** 「封面取色」开关：换背景配色，亮屏时淡入淡出。 */
-    fun setCoverColor(enabled: Boolean) {
-        if (coverColor == enabled) return
-        coverColor = enabled
+    /** 换取色方式：重新取背景配色，亮屏时淡入淡出。 */
+    fun setColor(next: RearMusicCardColor) {
+        if (color == next) return
+        color = next
         refreshBackdrop(animate = true)
     }
 
@@ -371,17 +371,13 @@ internal class RearMusicCardView(
     }
 
     private fun refreshBackdrop(animate: Boolean) {
-        if (coverColor) RearMusicCardHost.prepareBackdrop(this, track?.artwork, animate) else showBackdrop(null, animate)
+        RearMusicCardHost.prepareBackdrop(this, track?.artwork, color, animate)
     }
 
-    /** 背景配色在后台线程取好之后由宿主侧回调；期间换了封面或关掉封面取色时作废。 */
-    fun applyBackdrop(artwork: Bitmap?, assets: RearMusicBackdrop.Assets?, animate: Boolean) {
-        if (!coverColor || track?.artwork !== artwork) return
-        showBackdrop(assets, animate)
-    }
-
-    private fun showBackdrop(assets: RearMusicBackdrop.Assets?, animate: Boolean) {
-        backdrop.setAssets(assets, animate && isShown && !aod)
+    /** 背景配色在后台线程取好之后由宿主侧回调；期间换了封面或取色方式时作废。[colors] 为 null 时用默认配色。 */
+    fun applyBackdrop(artwork: Bitmap?, source: RearMusicCardColor, colors: BackdropColors?, animate: Boolean) {
+        if (color != source || track?.artwork !== artwork) return
+        backdrop.setColors(colors, animate && isShown && !aod)
         RearMusicCardHost.onCardPresenceChanged()
         updateLoop()
         invalidate()

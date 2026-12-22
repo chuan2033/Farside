@@ -4,7 +4,7 @@ import kotlin.math.floor
 import kotlin.math.sqrt
 
 /**
- * 小米取色（MiPalette）给电量环用的纯逻辑部分，不依赖 Android，单元测试直接覆盖；调用宿主原生库的部分在 [HostMiPalette]。
+ * 小米取色（MiPalette）给电量环和 Farside 音乐卡片用的纯逻辑部分，不依赖 Android，单元测试直接覆盖；调用宿主原生库的部分在 [HostMiPalette]。
  *
  * 宿主的 MiPalette 有两个问题，模块的处理：
  * - 封面接近黑白（灰、黑白、白、米色等色彩很淡的封面）时取不出主色，原样返回内置的默认蓝 `#407EBF`，

@@ -67,6 +67,7 @@ import hook.HyperBackscreen.bridge.ModulePreferencesSnapshot
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.common.PackageListCodec
 import hook.HyperBackscreen.lyric.LyricSourceMode
+import hook.HyperBackscreen.rearmusic.RearMusicCardColor
 import hook.HyperBackscreen.ui.aegis.AegisNotice
 import hook.HyperBackscreen.ui.aegis.NoticeCenter
 import hook.HyperBackscreen.ui.aegis.NoticeLaunchDialog
@@ -451,8 +452,8 @@ internal fun RearScreenApp() {
         if (after.rearMusicCard != before.rearMusicCard) {
             sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD, after.rearMusicCard)
         }
-        if (after.rearMusicCardCoverColor != before.rearMusicCardCoverColor) {
-            sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, after.rearMusicCardCoverColor)
+        if (after.rearMusicCardColor != before.rearMusicCardColor) {
+            sendRearLyricStringSync(context, Constants.KEY_REAR_MUSIC_CARD_COLOR, after.rearMusicCardColor)
         }
         if (after.rearMusicCardProgress != before.rearMusicCardProgress) {
             sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_PROGRESS, after.rearMusicCardProgress)
@@ -934,21 +935,6 @@ internal fun RearScreenApp() {
                             }
                         }
                     }
-                    RearMediaSwitch.MUSIC_CARD_COVER_COLOR -> if (!savingRearLyric) {
-                        savingRearLyric = true
-                        rearMedia = rearMedia.copy(musicCardCoverColor = newValue)
-                        scope.launch {
-                            try {
-                                val saved = withContext(Dispatchers.IO) {
-                                    PrefsBridge.writeRearMusicCardCoverColorFromUi(context, newValue)
-                                }
-                                if (saved) sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, newValue)
-                                else feedback.show(savedPending)
-                            } finally {
-                                savingRearLyric = false
-                            }
-                        }
-                    }
                     RearMediaSwitch.MUSIC_CARD_PROGRESS -> if (!savingRearLyric) {
                         savingRearLyric = true
                         rearMedia = rearMedia.copy(musicCardProgress = newValue)
@@ -977,6 +963,26 @@ internal fun RearScreenApp() {
                             }
                             if (saved) sendRearLyricSourceSync(context, mode)
                             else feedback.show(savedPending)
+                        } finally {
+                            savingRearLyric = false
+                        }
+                    }
+                }
+            },
+            onMusicCardColorChange = { color ->
+                if (!savingRearLyric) {
+                    savingRearLyric = true
+                    rearMedia = rearMedia.copy(musicCardColor = color)
+                    scope.launch {
+                        try {
+                            val saved = withContext(Dispatchers.IO) {
+                                PrefsBridge.writeRearMusicCardColorFromUi(context, color.prefValue)
+                            }
+                            if (saved) {
+                                sendRearLyricStringSync(context, Constants.KEY_REAR_MUSIC_CARD_COLOR, color.prefValue)
+                            } else {
+                                feedback.show(savedPending)
+                            }
                         } finally {
                             savingRearLyric = false
                         }
@@ -1124,7 +1130,7 @@ private fun sendRearLyricSourceSync(context: Context, mode: LyricSourceMode) {
     sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_SOURCE, mode.prefValue)
 }
 
-/** 歌词的字符串偏好（来源、样式、按应用设置）已变：把新值发给背屏中心。 */
+/** 歌词和音乐卡片的字符串偏好（来源、样式、按应用设置、卡片取色）已变：把新值发给背屏中心。 */
 internal fun sendRearLyricStringSync(context: Context, key: String, value: String) {
     context.sendBroadcast(
         Intent(Constants.ACTION_SYNC_REAR_LYRIC)
@@ -1142,7 +1148,7 @@ private fun rearMediaOf(values: ModulePreferencesSnapshot) = RearMediaSwitches(
     rearLyricInAod = values.rearLyricInAod,
     rearLyricSource = LyricSourceMode.fromPref(values.rearLyricSource),
     rearMusicCard = values.rearMusicCard,
-    musicCardCoverColor = values.rearMusicCardCoverColor,
+    musicCardColor = RearMusicCardColor.fromPref(values.rearMusicCardColor),
     musicCardProgress = values.rearMusicCardProgress,
 )
 

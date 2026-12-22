@@ -8,14 +8,14 @@ import android.graphics.RuntimeShader
 import androidx.palette.graphics.Palette
 
 /**
- * 卡片背景：封面主色从左上的中等亮度过渡到右下的深色，明暗缓慢流动，色相始终不变（[BackdropColors]）。
- * 没有封面、或者关掉封面取色时用默认配色。
+ * 卡片背景：封面颜色从左上的中等亮度过渡到右下的深色，明暗缓慢流动（[BackdropColors]）。封面主色全程同一色相，
+ * 小米取色在右侧另有一团邻近色的亮光。没有封面、或者封面取不出颜色时用默认配色。
  *
  * 只在背屏中心主线程使用；[prepare] 里的取色由调用方放到后台线程。
  */
 internal class RearMusicBackdrop {
     /**
-     * 后台线程从封面取好的颜色：[colors] 是背景的单主色配色；[vivid] 是封面里最鲜艳的颜色
+     * 后台线程从封面取好的颜色：[colors] 是「封面主色」的背景配色；[vivid] 是封面里最鲜艳的颜色
      * （高亮度、饱和度适中），显示自带音乐卡片时给背屏电量环用。
      */
     class Assets(val colors: BackdropColors, val vivid: Int)
@@ -23,21 +23,22 @@ internal class RearMusicBackdrop {
     private val shader = RuntimeShader(FLOW_SHADER)
     private val shaderPaint = Paint(Paint.DITHER_FLAG).apply { this.shader = this@RearMusicBackdrop.shader }
 
-    private var current: Assets = DEFAULT_ASSETS
-    /** 切歌时旧素材淡出：0 = 只有旧的，1 = 只有新的。 */
-    private var previous: Assets? = null
+    private var current: BackdropColors = BackdropColors.DEFAULT
+    /** 切歌时旧配色淡出：0 = 只有旧的，1 = 只有新的。 */
+    private var previous: BackdropColors? = null
     private var crossfade = 1f
 
     val isTransitioning: Boolean get() = previous != null
 
     /** 进度条用的强调色：和背景同色相的亮色。 */
-    val accentColor: Int get() = current.colors.accent
+    val accentColor: Int get() = current.accent
 
-    /** 和现在的背景配套的电量环颜色，固定配色时也有。 */
-    val ringPalette: RearMusicAccent.Palette get() = current.colors.ring
+    /** 和现在的背景配套的电量环颜色，默认配色也有。 */
+    val ringPalette: RearMusicAccent.Palette get() = current.ring
 
-    fun setAssets(assets: Assets?, animate: Boolean) {
-        val next = assets ?: DEFAULT_ASSETS
+    /** [colors] 为 null 时用默认配色。 */
+    fun setColors(colors: BackdropColors?, animate: Boolean) {
+        val next = colors ?: BackdropColors.DEFAULT
         if (next === current) return
         previous = if (animate) current else null
         crossfade = if (animate) 0f else 1f
@@ -64,12 +65,14 @@ internal class RearMusicBackdrop {
         }
     }
 
-    private fun drawLayer(canvas: Canvas, assets: Assets, width: Float, height: Float, time: Float, alpha: Int) {
+    private fun drawLayer(canvas: Canvas, colors: BackdropColors, width: Float, height: Float, time: Float, alpha: Int) {
         shader.setFloatUniform("size", width, height)
         shader.setFloatUniform("time", time)
-        setColor("light", assets.colors.light)
-        setColor("middle", assets.colors.middle)
-        setColor("deep", assets.colors.deep)
+        setColor("light", colors.light)
+        setColor("middle", colors.middle)
+        setColor("deep", colors.deep)
+        setColor("tint", colors.tint ?: colors.light)
+        shader.setFloatUniform("tintAmount", if (colors.tint != null) TINT_AMOUNT else 0f)
         shaderPaint.alpha = alpha
         canvas.drawRect(0f, 0f, width, height, shaderPaint)
     }
@@ -83,7 +86,8 @@ internal class RearMusicBackdrop {
         /** 取色前把封面缩到这个边长。 */
         private const val SAMPLE_EDGE = 96
 
-        private val DEFAULT_ASSETS = Assets(colors = BackdropColors.DEFAULT, vivid = Color.WHITE)
+        /** 邻近色亮光中心的浓度。 */
+        private const val TINT_AMOUNT = 0.6f
 
         /** 后台线程调用：从封面取色。封面为空返回 null（用默认配色）。 */
         fun prepare(artwork: Bitmap?): Assets? {
@@ -119,8 +123,9 @@ internal class RearMusicBackdrop {
         private const val GRAY_SATURATION = 0.12f
 
         /**
-         * 先算每个像素的明暗（0 最深，1 最亮），再在同一色相的三档颜色之间取色。明暗由左上到右下的渐变、
-         * 一团缓慢漂移的亮光和一团缓慢漂移的暗影叠成。time 以秒计，周期约一分钟，不会有明显的循环感。
+         * 先算每个像素的明暗（0 最深，1 最亮），再在三档颜色之间取色。明暗由左上到右下的渐变、
+         * 一团缓慢漂移的亮光和一团缓慢漂移的暗影叠成。tintAmount 大于 0 时，右侧再叠一团缓慢漂移的邻近色亮光。
+         * time 以秒计，周期约一分钟，不会有明显的循环感。
          */
         private const val FLOW_SHADER = """
 uniform float2 size;
@@ -128,6 +133,8 @@ uniform float time;
 uniform float3 light;
 uniform float3 middle;
 uniform float3 deep;
+uniform float3 tint;
+uniform float tintAmount;
 
 float spot(float2 uv, float2 center, float aspect, float falloff) {
     float2 d = (uv - center) * float2(aspect, 1.0);
@@ -146,6 +153,8 @@ half4 main(float2 coord) {
     level += 0.05 * sin(uv.x * 2.6 + uv.y * 1.9 + t * 2.10);
     level = smoothstep(0.0, 1.0, level);
     float3 color = level < 0.5 ? mix(deep, middle, level * 2.0) : mix(middle, light, level * 2.0 - 1.0);
+    float2 neighbor = float2(0.84 + 0.10 * sin(t * 1.20), 0.34 + 0.16 * cos(t * 0.80));
+    color = mix(color, tint, tintAmount * spot(uv, neighbor, aspect, 3.2));
     return half4(half3(color), 1.0);
 }
 """

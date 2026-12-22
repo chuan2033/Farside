@@ -7,11 +7,12 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * Farside 音乐卡片的单主色配色：从封面选一个主色，背景的亮、中、暗三档、强调色和电量环都用它的色相和色度，
- * 只有明暗不同。
- * 纯计算，不依赖 Android，单元测试直接覆盖。
+ * Farside 音乐卡片的配色，两种取色方式（[RearMusicCardColor]）各有一种算法：
+ * - 封面主色（[of]）：从封面选一个主色，背景的亮、中、暗三档、强调色和电量环都用它的色相和色度，只有明暗不同；
+ * - 小米取色（[miPalette]）：和背屏自带音乐卡片同一套配色，比前者的底色更深，另有一团邻近色的亮光。
  *
- * 明暗用 HCT 色彩空间的 tone 定（和人眼感受到的明暗一致），每张封面的背景明暗都一样，白字对比度也一样。
+ * 纯计算，不依赖 Android，单元测试直接覆盖。明暗用 HCT 色彩空间的 tone 定（和人眼感受到的明暗一致），
+ * 每张封面的背景明暗都一样，白字对比度也一样。
  */
 internal class BackdropColors private constructor(
     /** 背景从亮到暗的三档。 */
@@ -25,6 +26,8 @@ internal class BackdropColors private constructor(
      * 细线在底轨和壁纸上都看得清。
      */
     val ring: RearMusicAccent.Palette,
+    /** 背景里那一团邻近色亮光；整张背景同一色相时为 null。 */
+    val tint: Int? = null,
 ) {
     companion object {
         const val TONE_LIGHT = 42.0
@@ -56,7 +59,30 @@ internal class BackdropColors private constructor(
         private val MURKY_HUES = 86.0..112.0
         private const val GOLDEN_HUE = 82.0
 
-        /** 没有封面、或者关掉封面取色时的蓝灰色。 */
+        /** 小米取色的档位（宿主 `getPaletteColor` 的档位，括号里是 HCT tone）：暗 1（4）、中 7（20）、亮 9（40）、强调色 13（80）。 */
+        const val MI_DEEP = 1
+        const val MI_MIDDLE = 7
+        const val MI_LIGHT = 9
+        const val MI_ACCENT = 13
+
+        /**
+         * 小米取色的配色。[color] 是宿主取到的主色，[tone] 是宿主的 `getPaletteColor(颜色, 方案下标, 档位)`；
+         * [gray] 是黑白封面：[color] 传封面平均色，全部用 neutral 方案，没有邻近色。
+         */
+        fun miPalette(color: Int, gray: Boolean, tone: (color: Int, scheme: Int, tone: Int) -> Int): BackdropColors {
+            fun of(scheme: Int, level: Int) = MiPaletteAccent.opaque(tone(color, scheme, level))
+            val scheme = if (gray) MiPaletteAccent.SCHEME_NEUTRAL else MiPaletteAccent.SCHEME_PRIMARY
+            return BackdropColors(
+                light = of(scheme, MI_LIGHT),
+                middle = of(scheme, MI_MIDDLE),
+                deep = of(scheme, MI_DEEP),
+                accent = of(scheme, MI_ACCENT),
+                ring = MiPaletteAccent.palette(color, gray, tone),
+                tint = if (gray) null else of(MiPaletteAccent.SCHEME_TERTIARY, MI_LIGHT),
+            )
+        }
+
+        /** 没有封面、或者封面取不出颜色时的蓝灰色。 */
         val DEFAULT: BackdropColors by lazy { tinted(Hct.fromInt(0xFF2B3A55.toInt())) }
 
         /** [pixels] 是缩小后的封面像素（ARGB）；没有不透明的像素时返回 null。 */

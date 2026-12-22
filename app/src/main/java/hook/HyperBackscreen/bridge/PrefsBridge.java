@@ -27,6 +27,7 @@ import hook.HyperBackscreen.lyric.LyricAppSetting;
 import hook.HyperBackscreen.lyric.LyricAppSettings;
 import hook.HyperBackscreen.lyric.LyricSourceMode;
 import hook.HyperBackscreen.lyric.LyricStyle;
+import hook.HyperBackscreen.rearmusic.RearMusicCardColor;
 import io.github.libxposed.api.XposedModule;
 import io.github.libxposed.service.XposedService;
 
@@ -201,8 +202,8 @@ public final class PrefsBridge {
     public static final String DEFAULT_REAR_LYRIC_APPS = "{}";
     /** Farside 音乐卡片默认开：不依赖其它模块，宿主找不到挂载点时自动保留原卡片。 */
     public static final boolean DEFAULT_REAR_MUSIC_CARD = true;
-    /** Farside 音乐卡片的背景默认跟随封面颜色。 */
-    public static final boolean DEFAULT_REAR_MUSIC_CARD_COVER_COLOR = true;
+    /** Farside 音乐卡片的背景默认用封面主色。 */
+    public static final String DEFAULT_REAR_MUSIC_CARD_COLOR = "cover";
     /** Farside 音乐卡片的进度条默认不显示。 */
     public static final boolean DEFAULT_REAR_MUSIC_CARD_PROGRESS = false;
     /** 投到背屏的应用也调整背屏密度：默认开，与背屏桌面启动的应用一致。 */
@@ -244,9 +245,6 @@ public final class PrefsBridge {
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_ENABLE_REAR_LYRIC, DEFAULT_ENABLE_REAR_LYRIC);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
-        BACKUP_BOOLEAN_DEFAULTS.put(
-                Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR,
-                DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD_PROGRESS, DEFAULT_REAR_MUSIC_CARD_PROGRESS);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
@@ -268,6 +266,7 @@ public final class PrefsBridge {
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
+        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD_COLOR, DEFAULT_REAR_MUSIC_CARD_COLOR);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT, DEFAULT_BATTERY_PERCENT_OFFSET_X);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT, DEFAULT_BATTERY_PERCENT_OFFSET_X);
         BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_Y, DEFAULT_BATTERY_PERCENT_OFFSET_Y);
@@ -1056,6 +1055,8 @@ public final class PrefsBridge {
                 return value.equals("contour") || value.equals("twin") ? value : null;
             case Constants.KEY_REAR_LYRIC_SOURCE:
                 return LyricSourceMode.fromPref(value).getPrefValue().equals(value) ? value : null;
+            case Constants.KEY_REAR_MUSIC_CARD_COLOR:
+                return RearMusicCardColor.fromPref(value).getPrefValue().equals(value) ? value : null;
             case Constants.KEY_REAR_LYRIC_STYLE: {
                 // 读出来再写回去：未知字段丢掉、越界值夹回范围；整段读不出来时不恢复这一项。
                 LyricStyle style = LyricStyle.decodeOrNull(value);
@@ -1439,13 +1440,13 @@ public final class PrefsBridge {
         return writeFromUiCommitted(context, Constants.KEY_REAR_MUSIC_CARD, enabled);
     }
 
-    public static boolean readRearMusicCardCoverColorForUi(@NonNull Context context) {
-        return readForUi(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
+    public static String readRearMusicCardColorForUi(@NonNull Context context) {
+        return readStringForUi(context, Constants.KEY_REAR_MUSIC_CARD_COLOR, DEFAULT_REAR_MUSIC_CARD_COLOR);
     }
 
     /** 同 {@link #writeEnableRearLyricFromUi}：同步提交，成功后才发同步广播。 */
-    public static boolean writeRearMusicCardCoverColorFromUi(@NonNull Context context, boolean enabled) {
-        return writeFromUiCommitted(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, enabled);
+    public static boolean writeRearMusicCardColorFromUi(@NonNull Context context, @NonNull String value) {
+        return writeStringFromUiCommitted(context, Constants.KEY_REAR_MUSIC_CARD_COLOR, value);
     }
 
     public static boolean readRearMusicCardProgressForUi(@NonNull Context context) {
@@ -1806,12 +1807,13 @@ public final class PrefsBridge {
                 : readForHook(module, Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
     }
 
-    /** 背屏中心读 Farside 音乐卡片的「封面取色」：同步广播刚送到的值优先。 */
-    public static boolean shouldUseRearMusicCardCoverColor(@NonNull XposedModule module) {
-        Object override = liveOverride(sRemoteBooleanOverrides, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR);
-        return override instanceof Boolean
-                ? (Boolean) override
-                : readForHook(module, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
+    /** 背屏中心读 Farside 音乐卡片的取色方式：同步广播刚送到的值优先。 */
+    @NonNull
+    public static String readRearMusicCardColor(@NonNull XposedModule module) {
+        Object override = liveOverride(sRemoteStringOverrides, Constants.KEY_REAR_MUSIC_CARD_COLOR);
+        return override instanceof String
+                ? (String) override
+                : readStringForHook(module, Constants.KEY_REAR_MUSIC_CARD_COLOR, DEFAULT_REAR_MUSIC_CARD_COLOR);
     }
 
     /** 背屏中心读 Farside 音乐卡片的「进度条」：同步广播刚送到的值优先。 */
@@ -2221,7 +2223,6 @@ public final class PrefsBridge {
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_ENABLE_REAR_LYRIC);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_PROGRESS);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN);
@@ -2246,6 +2247,7 @@ public final class PrefsBridge {
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_SOURCE);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_STYLE);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_APPS);
+            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_COLOR);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT);
             flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT);
@@ -2327,11 +2329,6 @@ public final class PrefsBridge {
             syncBooleanKey(
                     localPrefs,
                     remotePrefs,
-                    Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR,
-                    DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
-            syncBooleanKey(
-                    localPrefs,
-                    remotePrefs,
                     Constants.KEY_REAR_MUSIC_CARD_PROGRESS,
                     DEFAULT_REAR_MUSIC_CARD_PROGRESS);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
@@ -2393,6 +2390,11 @@ public final class PrefsBridge {
             syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
             syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
             syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
+            syncStringKey(
+                    localPrefs,
+                    remotePrefs,
+                    Constants.KEY_REAR_MUSIC_CARD_COLOR,
+                    DEFAULT_REAR_MUSIC_CARD_COLOR);
             syncStringKey(
                     localPrefs,
                     remotePrefs,

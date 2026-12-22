@@ -87,16 +87,16 @@ class ModulePreferencesSnapshotTest {
         assertEquals(expected, ModulePreferencesSnapshot.read(cache.preferences))
     }
 
-    @Test fun musicCardOptionsDefaultToCoverColorsWithoutProgressAndFollowTheirKeys() {
+    @Test fun musicCardOptionsDefaultToTheCoverMainColorWithoutProgressAndFollowTheirKeys() {
         val cache = Cache()
         val defaults = ModulePreferencesSnapshot.read(cache.preferences)
-        assertTrue(defaults.rearMusicCardCoverColor)
+        assertEquals("cover", defaults.rearMusicCardColor)
         assertFalse(defaults.rearMusicCardProgress)
 
-        cache.values[Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR] = false
+        cache.values[Constants.KEY_REAR_MUSIC_CARD_COLOR] = "mipalette"
         cache.values[Constants.KEY_REAR_MUSIC_CARD_PROGRESS] = true
         val changed = ModulePreferencesSnapshot.read(cache.preferences)
-        assertFalse(changed.rearMusicCardCoverColor)
+        assertEquals("mipalette", changed.rearMusicCardColor)
         assertTrue(changed.rearMusicCardProgress)
     }
 

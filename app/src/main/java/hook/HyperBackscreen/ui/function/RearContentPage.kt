@@ -7,6 +7,7 @@ import hook.HyperBackscreen.ui.search.SearchTarget
 import hook.HyperBackscreen.ui.search.searchAnchor
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.lyric.LyricSourceMode
+import hook.HyperBackscreen.rearmusic.RearMusicCardColor
 import hook.HyperBackscreen.ui.components.CardBlock
 import hook.HyperBackscreen.ui.components.DetailPageScaffold
 import hook.HyperBackscreen.ui.components.RestartScope
@@ -21,6 +22,7 @@ internal fun RearContentPage(
     rearMedia: RearMediaSwitches,
     onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
     onRearLyricSourceChange: (LyricSourceMode) -> Unit,
+    onMusicCardColorChange: (RearMusicCardColor) -> Unit,
     onWhitelistClick: () -> Unit,
     onLyricDisplayClick: () -> Unit,
     disableRearScreenCover: Boolean,
@@ -70,6 +72,7 @@ internal fun RearContentPage(
             rearMedia,
             onRearMediaChange,
             onRearLyricSourceChange,
+            onMusicCardColorChange,
             onWhitelistClick,
             onLyricDisplayClick,
         )

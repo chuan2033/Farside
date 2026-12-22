@@ -1,6 +1,7 @@
 package hook.HyperBackscreen.ui.function
 
 import hook.HyperBackscreen.lyric.LyricSourceMode
+import hook.HyperBackscreen.rearmusic.RearMusicCardColor
 
 /** Counts enabled switches reachable from Functions, not app selections or appearance options. */
 internal fun countEnabledFunctions(
@@ -58,7 +59,7 @@ internal data class RearMediaSwitches(
     val rearLyricSource: LyricSourceMode = LyricSourceMode.AUTO,
     val rearMusicCard: Boolean = false,
     /** 音乐卡片的子选项，不计入开启数。 */
-    val musicCardCoverColor: Boolean = false,
+    val musicCardColor: RearMusicCardColor = RearMusicCardColor.COVER,
     /** 音乐卡片的子选项，不计入开启数。 */
     val musicCardProgress: Boolean = false,
 )
@@ -71,6 +72,5 @@ internal enum class RearMediaSwitch {
     REAR_LYRIC,
     REAR_LYRIC_IN_AOD,
     REAR_MUSIC_CARD,
-    MUSIC_CARD_COVER_COLOR,
     MUSIC_CARD_PROGRESS,
 }

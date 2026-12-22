@@ -449,8 +449,11 @@
     <string name="rear_lyric_in_aod_summary">耗电略高</string>
     <string name="rear_music_card_title">Farside 音乐卡片</string>
     <string name="rear_music_card_summary">背屏音乐卡片改用明暗流动的背景和逐字歌词</string>
-    <string name="rear_music_card_cover_color_title">封面取色</string>
-    <string name="rear_music_card_cover_color_summary">卡片背景使用歌曲封面的主色，每首歌不同；关闭后固定使用蓝灰色。电量环始终和卡片同色</string>
+    <string name="rear_music_card_color_title">封面取色</string>
+    <string name="rear_music_card_color_cover">封面主色</string>
+    <string name="rear_music_card_color_cover_summary">整张背景用歌曲封面的主色，只有明暗变化。电量环始终和卡片同色</string>
+    <string name="rear_music_card_color_mipalette">小米取色</string>
+    <string name="rear_music_card_color_mipalette_summary">和背屏自带音乐卡片同一套配色：深色底，主色亮光里带一点邻近色。电量环始终和卡片同色</string>
     <string name="rear_music_card_progress_title">显示进度条</string>
     <string name="rear_music_card_progress_summary">点封面切到封面模式后可拖动进度条跳转</string>
     <string name="rear_lyric_status_v4">已连接 · 4.x</string>

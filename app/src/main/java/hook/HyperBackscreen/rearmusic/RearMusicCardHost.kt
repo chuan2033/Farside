@@ -237,11 +237,12 @@ internal object RearMusicCardHost {
         }
     }
 
-    /** 「封面取色」变化（同步广播）。 */
-    fun setCoverColor(enabled: Boolean) {
-        PrefsBridge.setRemoteBooleanOverride(Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, enabled)
-        report("music_card.cover_color", enabled.toString())
-        runOnMain { forEachCard { it.setCoverColor(enabled) } }
+    /** 取色方式变化（同步广播）。 */
+    fun setColor(value: String) {
+        val color = RearMusicCardColor.fromPref(value)
+        PrefsBridge.setRemoteStringOverride(Constants.KEY_REAR_MUSIC_CARD_COLOR, color.prefValue)
+        report("music_card.color", color.prefValue)
+        runOnMain { forEachCard { it.setColor(color) } }
     }
 
     /** 「进度条」变化（同步广播）。 */
@@ -275,7 +276,10 @@ internal object RearMusicCardHost {
         if (candidate.card != null || suspended) return
         val group = candidate.view.get() ?: return
         val root = candidate.root.get() ?: return
-        val refl = reflection(candidate.element.get() ?: return) ?: return
+        val element = candidate.element.get() ?: return
+        val refl = reflection(element) ?: return
+        // 挂载后马上取背景配色，小米取色要先拿到宿主的类加载器。
+        HostMiPalette.bind(element.javaClass.classLoader)
         try {
             val inner = refl.innerView(group)
             val card = RearMusicCardView(
@@ -416,44 +420,73 @@ internal object RearMusicCardHost {
     /** 调试日志去重：同一份歌词只记一次。 */
     private var lastLoggedDocument: Any? = null
 
-    /** 封面取色放后台线程，结果回到主线程交给视图。 */
-    fun prepareBackdrop(card: RearMusicCardView, artwork: Bitmap?, animate: Boolean) {
+    /**
+     * 按取色方式 [source] 取背景配色：放后台线程，结果回到主线程交给视图。小米取色取不出来时
+     * （宿主没有取色库、签名变了）用封面主色。
+     */
+    fun prepareBackdrop(card: RearMusicCardView, artwork: Bitmap?, source: RearMusicCardColor, animate: Boolean) {
         if (artwork == null) {
-            card.applyBackdrop(null, null, animate)
+            card.applyBackdrop(null, source, null, animate)
             return
         }
         val target = WeakReference(card)
-        assetsFor(artwork) { assets -> target.get()?.applyBackdrop(artwork, assets, animate) }
+        fun apply(colors: BackdropColors?) {
+            target.get()?.applyBackdrop(artwork, source, colors, animate)
+        }
+        fun coverColors() = coverAssets.get(artwork) { assets -> apply(assets?.colors) }
+        when (source) {
+            RearMusicCardColor.COVER -> coverColors()
+            RearMusicCardColor.MIPALETTE ->
+                miPaletteColors.get(artwork) { colors -> if (colors != null) apply(colors) else coverColors() }
+        }
     }
 
-    private class PaletteRequest(val artwork: Bitmap) {
-        val callbacks = mutableListOf<(RearMusicBackdrop.Assets?) -> Unit>()
-    }
+    /** 「封面主色」和「鲜艳色」：卡片背景和电量环用同一份，不重复计算。 */
+    private val coverAssets = ArtworkCache("cover") { RearMusicBackdrop.prepare(it) }
+    /** 卡片背景的小米取色。 */
+    private val miPaletteColors = ArtworkCache("mipalette") { HostMiPalette.cardColors(it) }
 
-    /** 最近一张封面的取色结果：卡片背景和电量环用同一份，不重复计算。 */
-    private var cachedArtwork = WeakReference<Bitmap>(null)
-    private var cachedAssets: RearMusicBackdrop.Assets? = null
-    private val pendingPalettes = mutableListOf<PaletteRequest>()
+    /** 最近一张封面的取色结果，[compute] 在后台线程执行。只在主线程使用。 */
+    private class ArtworkCache<T : Any>(private val name: String, private val compute: (Bitmap) -> T?) {
+        private inner class Request(val artwork: Bitmap) {
+            val callbacks = mutableListOf<(T?) -> Unit>()
+        }
 
-    /** 主线程调用，[callback] 也在主线程回来；同一张封面正在计算时合并到同一次。 */
-    private fun assetsFor(artwork: Bitmap, callback: (RearMusicBackdrop.Assets?) -> Unit) {
-        if (sameArtwork(cachedArtwork.get(), artwork)) {
-            callback(cachedAssets)
-            return
-        }
-        pendingPalettes.firstOrNull { sameArtwork(it.artwork, artwork) }?.let {
-            it.callbacks += callback
-            return
-        }
-        val request = PaletteRequest(artwork).also { it.callbacks += callback }
-        pendingPalettes += request
-        val submitted = runCatching {
-            BackgroundTasks.execute {
-                val assets = runCatching { RearMusicBackdrop.prepare(artwork) }.getOrNull()
-                main.post { finishPalette(request, assets) }
+        private var artwork = WeakReference<Bitmap>(null)
+        private var result: T? = null
+        private val pending = mutableListOf<Request>()
+
+        /** [callback] 在主线程回来；同一张封面正在计算时合并到同一次。 */
+        fun get(artwork: Bitmap, callback: (T?) -> Unit) {
+            if (sameArtwork(this.artwork.get(), artwork)) {
+                callback(result)
+                return
             }
-        }.isSuccess
-        if (!submitted) finishPalette(request, null)
+            pending.firstOrNull { sameArtwork(it.artwork, artwork) }?.let {
+                it.callbacks += callback
+                return
+            }
+            val request = Request(artwork).also { it.callbacks += callback }
+            pending += request
+            val submitted = runCatching {
+                BackgroundTasks.execute {
+                    val value = runCatching { compute(artwork) }
+                        .onFailure { log(Log.DEBUG, "Rear music $name colors failed: $it") }
+                        .getOrNull()
+                    main.post { finish(request, value) }
+                }
+            }.isSuccess
+            if (!submitted) finish(request, null)
+        }
+
+        private fun finish(request: Request, value: T?) {
+            pending -= request
+            artwork = WeakReference(request.artwork)
+            result = value
+            request.callbacks.forEach { callback ->
+                runCatching { callback(value) }.onFailure { log(Log.DEBUG, "Rear music palette callback failed: $it") }
+            }
+        }
     }
 
     /**
@@ -465,15 +498,6 @@ internal object RearMusicCardHost {
         if (a === b) return true
         if (a.isRecycled || b.isRecycled || a.width != b.width || a.height != b.height) return false
         return runCatching { a.sameAs(b) }.getOrDefault(false)
-    }
-
-    private fun finishPalette(request: PaletteRequest, assets: RearMusicBackdrop.Assets?) {
-        pendingPalettes -= request
-        cachedArtwork = WeakReference(request.artwork)
-        cachedAssets = assets
-        request.callbacks.forEach { callback ->
-            runCatching { callback(assets) }.onFailure { log(Log.DEBUG, "Rear music palette callback failed: $it") }
-        }
     }
 
     // ================= 电量环取色 =================
@@ -511,7 +535,7 @@ internal object RearMusicCardHost {
         val artwork = runCatching { refl.metadata(element)?.let(::artworkOf) }.getOrNull() ?: return
         if (RearMusicAccent.colors != null && sameArtwork(accentArtwork.get(), artwork)) return
         accentArtwork = WeakReference(artwork)
-        assetsFor(artwork) { assets ->
+        coverAssets.get(artwork) { assets ->
             // 计算期间又换了封面或停止播放：以后来的为准。
             if (accentArtwork.get() === artwork && accentElement != null) {
                 RearMusicAccent.publish(assets?.let { RearMusicAccent.Colors(it.vivid) })
@@ -618,15 +642,15 @@ internal object RearMusicCardHost {
         return runCatching { PrefsBridge.shouldUseRearMusicCard(current) }.getOrDefault(false)
     }
 
-    /** 挂载时按偏好设置封面取色和进度条；读不到时保持卡片自己的默认值。 */
+    /** 挂载时按偏好设置取色方式和进度条；读不到时保持卡片自己的默认值。 */
     private fun applyDisplayOptions(card: RearMusicCardView) {
         val current = module ?: return
         runCatching {
-            val coverColor = PrefsBridge.shouldUseRearMusicCardCoverColor(current)
+            val color = RearMusicCardColor.fromPref(PrefsBridge.readRearMusicCardColor(current))
             val progressBar = PrefsBridge.shouldShowRearMusicCardProgress(current)
-            card.setCoverColor(coverColor)
+            card.setColor(color)
             card.setProgressBar(progressBar)
-            report("music_card.cover_color", coverColor.toString())
+            report("music_card.color", color.prefValue)
             report("music_card.progress", progressBar.toString())
         }.onFailure { log(Log.DEBUG, "Rear music card options failed: $it") }
     }

@@ -458,8 +458,11 @@
     <string name="rear_lyric_in_aod_summary">Uses slightly more battery</string>
     <string name="rear_music_card_title">Farside music card</string>
     <string name="rear_music_card_summary">A backdrop of flowing light and shade, and word-by-word lyrics on the rear music card</string>
-    <string name="rear_music_card_cover_color_title">Colors from cover</string>
-    <string name="rear_music_card_cover_color_summary">The card backdrop uses the main color of the song cover, different for each song; when off, it stays blue-gray. The battery ring always matches the card</string>
+    <string name="rear_music_card_color_title">Colors from cover</string>
+    <string name="rear_music_card_color_cover">Cover main color</string>
+    <string name="rear_music_card_color_cover_summary">The whole backdrop uses the main color of the song cover and only its brightness varies. The battery ring always matches the card</string>
+    <string name="rear_music_card_color_mipalette">Xiaomi palette</string>
+    <string name="rear_music_card_color_mipalette_summary">The color scheme of the stock rear music card: a dark base with a glow of the main color and a touch of a neighboring one. The battery ring always matches the card</string>
     <string name="rear_music_card_progress_title">Show progress bar</string>
     <string name="rear_music_card_progress_summary">Tap the cover for cover mode, then drag the bar to seek</string>
     <string name="rear_lyric_status_checking">Checking…</string>
