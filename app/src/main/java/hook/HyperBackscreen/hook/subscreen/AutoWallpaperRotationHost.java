@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import hook.HyperBackscreen.bridge.PrefsBridge;
+import hook.HyperBackscreen.common.AutoWallpaperRotationPolicy;
 import hook.HyperBackscreen.common.Constants;
 import io.github.libxposed.api.XposedModule;
 

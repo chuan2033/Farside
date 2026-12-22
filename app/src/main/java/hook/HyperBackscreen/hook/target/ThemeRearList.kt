@@ -16,7 +16,7 @@ import java.lang.reflect.Modifier
  * 判据在主题商店 11560、18 Pro Max ROM 版与 11.6.2.2 上核对过。
  */
 internal object ThemeRearList {
-    private const val DB_LIST_FILTER_LOG = "getRearListFromDB invalidMtzList : "
+    const val DB_LIST_FILTER_LOG = "getRearListFromDB invalidMtzList : "
 
     private class Targets(
         val instanceField: java.lang.reflect.Field,

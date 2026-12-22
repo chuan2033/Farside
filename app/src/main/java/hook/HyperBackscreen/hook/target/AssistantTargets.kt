@@ -24,4 +24,6 @@ internal object AssistantTargets {
         strings = listOf("parsePresetJson: file is empty"),
         exactStrings = true,
     )
+
+    val all: List<ClassTarget> = listOf(COMMON_PARAMS, PRESET_PARSER)
 }

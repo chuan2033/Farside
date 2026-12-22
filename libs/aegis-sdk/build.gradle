@@ -16,9 +16,9 @@ kotlin {
 }
 
 dependencies {
-    // 上游钉 serialization 1.7.3；这里与 app 用同一个版本，classpath 上只有一份。
+    // 上游使用 serialization 1.7.3；这里与 app 共用 gradle.properties 里的版本，classpath 上只有一份。
     api 'com.squareup.okhttp3:okhttp:4.12.0'
-    api 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
+    api "org.jetbrains.kotlinx:kotlinx-serialization-json:${kotlinxSerializationVersion}"
     // 系统 DNS 被拦或解析到不可达的 CDN 节点时的第二条解析路径，见 AegisNetwork.kt。
     implementation 'com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0'
     // sealed 档的 X25519 / HKDF / ChaCha20-Poly1305。Farside 停在 standard 档，用不到这段代码，

@@ -21,7 +21,8 @@ import java.util.zip.ZipOutputStream;
 
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.hook.target.LauncherEntryFields;
-import hook.HyperBackscreen.panel.SwipePanelHost;
+import hook.HyperBackscreen.panel.PanelPreview;
+
 /**
  * 背屏上滑面板里的 Farside 官方应用卡。
  *
@@ -88,7 +89,7 @@ public final class PanelAppCard {
     }
 
     private static synchronized boolean ensurePreviews(@NonNull Context context, boolean force) {
-        String signature = SwipePanelHost.previewSignature(context);
+        String signature = PanelPreview.signature(context);
         boolean present = new File(Constants.MODULE_PANEL_CARD_PREVIEW_LIGHT).isFile()
                 && new File(Constants.MODULE_PANEL_CARD_PREVIEW_DARK).isFile();
         if (!force && present && signature.equals(lastPreviewSignature)) return true;
@@ -404,7 +405,7 @@ public final class PanelAppCard {
     private static Bitmap renderPreview(@NonNull Context context, boolean dark) {
         int width = Constants.SUBSCREEN_LAUNCHER_ENTRY_PREVIEW_WIDTH;
         int height = Constants.SUBSCREEN_LAUNCHER_ENTRY_PREVIEW_HEIGHT;
-        Bitmap panel = SwipePanelHost.renderPreview(context, dark, width, height);
+        Bitmap panel = PanelPreview.render(context, dark, width, height);
         if (panel != null) return panel;
         Drawable icon = modulePanelIcon(context);
         if (icon == null) return null;

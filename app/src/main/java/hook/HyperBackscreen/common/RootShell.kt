@@ -1,4 +1,4 @@
-package hook.HyperBackscreen.ui.recorder
+package hook.HyperBackscreen.common
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream

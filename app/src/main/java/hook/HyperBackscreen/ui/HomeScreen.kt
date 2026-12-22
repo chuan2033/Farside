@@ -2,12 +2,7 @@ package hook.HyperBackscreen.ui
 
 import androidx.compose.ui.platform.LocalDensity
 import hook.HyperBackscreen.ui.components.effect.BgEffectBackground
-import hook.HyperBackscreen.model.AutoWallpaperOrder
-import hook.HyperBackscreen.model.RearScreenOffTimeout
-import hook.HyperBackscreen.model.RearScreenSchedulePrefs
-import hook.HyperBackscreen.ui.function.RearMediaSwitch
-import hook.HyperBackscreen.ui.function.RearMediaSwitches
-import hook.HyperBackscreen.ui.function.countEnabledFunctions
+import hook.HyperBackscreen.ui.navigation.CardStackNavTransition
 import hook.HyperBackscreen.ui.navigation.HomeNavigationPolicy
 import hook.HyperBackscreen.ui.navigation.HomeRoute
 import hook.HyperBackscreen.ui.components.AppDialog
@@ -18,7 +13,7 @@ import hook.HyperBackscreen.ui.config.ThemePage
 import hook.HyperBackscreen.ui.theme.LocalThemeState
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
-import hook.HyperBackscreen.ui.home.ActivationState
+import hook.HyperBackscreen.ui.state.HomeController
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
@@ -58,7 +53,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults.flingBehavior
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -74,7 +68,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -82,10 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
-import hook.HyperBackscreen.ui.util.AppLanguage
 import hook.HyperBackscreen.common.Constants
-import hook.HyperBackscreen.lyric.LyricSourceMode
-import hook.HyperBackscreen.rearmusic.RearMusicCardColor
 import hook.HyperBackscreen.ui.about.AboutPage
 import hook.HyperBackscreen.ui.about.AppUpdatePage
 import hook.HyperBackscreen.ui.about.DonatePage
@@ -93,11 +83,6 @@ import hook.HyperBackscreen.ui.about.LicensePage
 import hook.HyperBackscreen.ui.about.VersionHistoryPage
 import hook.HyperBackscreen.batteryring.BatteryRingGeometry
 import hook.HyperBackscreen.ui.battery.BatteryColorPage
-import hook.HyperBackscreen.ui.battery.BatteryColorSlot
-import hook.HyperBackscreen.ui.battery.BatteryColorTarget
-import hook.HyperBackscreen.batteryring.BatteryColorOverrides
-import hook.HyperBackscreen.batteryring.BatteryPercentPosition
-import hook.HyperBackscreen.batteryring.BatteryRingLayout
 import hook.HyperBackscreen.ui.components.FloatingBottomBar
 import hook.HyperBackscreen.ui.components.FunctionCountBadge
 import hook.HyperBackscreen.ui.components.LocalUiFeedback
@@ -109,7 +94,6 @@ import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
 import hook.HyperBackscreen.ui.config.AppPickerPage
 import hook.HyperBackscreen.ui.recorder.RearScreenRecordPage
-import hook.HyperBackscreen.common.PackageListCodec
 import hook.HyperBackscreen.ui.config.ConfigPage
 import hook.HyperBackscreen.ui.function.FunctionPage
 import hook.HyperBackscreen.ui.function.RearContentPage
@@ -156,14 +140,7 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
-import kotlin.math.pow
-import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
-import top.yukonga.miuix.kmp.nav.runtime.NavProgrammaticEasing
-import top.yukonga.miuix.kmp.nav.transition.NavMotion
-import top.yukonga.miuix.kmp.nav.transition.NavSettleSpec
-import top.yukonga.miuix.kmp.nav.transition.NavTransition
-import top.yukonga.miuix.kmp.nav.transition.NavTransitionScope
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -191,181 +168,24 @@ private class TabPageRequest(val index: Int)
 
 private val restartScopeItems = RestartScope.entries
 
-/**
- * 二级页转场：新页从右侧滑入，**一级页整体缩小成一张带圆角的卡片**再被盖住。
- *
- * 官方 NavTransitions.MiuixDefault 只做「平移 1/4 宽 + 轻微透明」，底层页始终是铺满屏幕的矩形，
- * 所以点进二级页时没有纵深，像两张纸左右错开。这里沿用它的进入曲线（`NavProgrammaticEasing`，
- * 起手快、尾巴长），只把 covered 那一半换成缩放：`scale 1 → 0.91`、透明度 `1 → 0.85`、
- * 圆角 `0 → 28dp`（都在 `d` 上线性取值，随进度实时变化）。
- *
- * 圆角用 `graphicsLayer { shape = … ; clip = true }` 画，而不是 `Modifier.clip(shape)` —— 后者
- * shape 是静态的，半径没法跟着 `d` 长出来；graphicsLayer 的 shape 每帧读取，可以随动画渐进。
- * 进入层本身不在这里裁角：那一层由 [NavDisplayEffects.cornerClipRadius]（设备真实屏幕圆角 44dp）负责。
- *
- * 侧滑返回（predictive back）另有两处调整，都在手势期间生效：
- * - 位移按 `s^1.15` 压缩，手指划同样距离时页面走得少一点，露出的旧页更少；
- *   只在 `scope.gesture != null` 时用（库里在松手后的 settle 阶段仍保留 gesture 上下文，
- *   所以整段不会在「松手」那一刻跳一下），程序化 push/pop 仍走官方线性几何。
- * - 松手后的入位/回弹换成更软的弹簧（默认 stiffness 146 ≈ 500ms，这里 90/115），
- *   让收尾那一下不那么「嗖」。
- */
-private object CardStackNavTransition : NavTransition {
-
-    override val motion: NavMotion = NavMotion(
-        commit = NavSettleSpec.Spring(stiffness = NavGestureCommitStiffness),
-        cancel = NavSettleSpec.Spring(stiffness = NavGestureCancelStiffness),
-        programmatic = NavSettleSpec.Tween(
-            durationMillis = NavProgrammaticDurationMillis,
-            easing = NavProgrammaticEasing
-        )
-    )
-
-    override fun Modifier.transformEntry(scope: NavTransitionScope): Modifier = graphicsLayer {
-        val width = scope.layoutSize.width.toFloat()
-        val d = scope.relativeDepth
-        val rtl = scope.layoutDirection == LayoutDirection.Rtl
-        if (d <= 0f) {
-            // 进入层：整页从尾侧滑入。取整到物理像素，避免带圆角的边在分数偏移下出现一条抖动亮线。
-            var s = (-d).coerceIn(0f, 1f)
-            if (scope.gesture != null) s = s.pow(NavGestureTranslationPower)
-            translationX = ((if (rtl) -1f else 1f) * s * width).roundToInt().toFloat()
-        } else {
-            // 被覆盖层：缩小、微微向左让位、变淡，并长出圆角，像一张卡片沉到下面。
-            val p = d.coerceIn(0f, 1f)
-            val scale = 1f - (1f - NavCardStackScale) * p
-            scaleX = scale
-            scaleY = scale
-            translationX = (if (rtl) 1f else -1f) * width * NavCardStackShift * p
-            alpha = 1f - (1f - NavCardStackAlpha) * p
-            clip = p > 0.002f
-            shape = RoundedCornerShape(NavCardStackCornerRadius * p)
-        }
-    }
-}
-
-/**
- * 点击进出二级页的时长：沿用官方 500ms。曾放慢到 750ms，频繁进出时显得拖沓；
- * 侧滑返回松手后的软弹簧（下面两个刚度）单独保留，不受这里影响。
- */
-private const val NavProgrammaticDurationMillis = 500
-
-/** 侧滑返回时页面位移的压缩指数：>1 表示同样手指距离下页面走得更少（露出更少）。 */
-private const val NavGestureTranslationPower = 1.15f
-/** 松手「回位」（真返回）用的弹簧刚度：默认 146 ≈ 500ms，90 ≈ 630ms。 */
-private const val NavGestureCommitStiffness = 90f
-/** 松手「取消返回」用的弹簧刚度：比回位更软一点，弹回原位更缓。 */
-private const val NavGestureCancelStiffness = 115f
-
-/** 一级页被盖住时的最终缩放（1 - 该值 = 缩到多少）。 */
-private const val NavCardStackScale = 0.91f
-/** 缩小时向左让出的宽度比例（相对屏宽），给滑入的新页腾出一点透视余量。 */
-private const val NavCardStackShift = 0.02f
-/** 一级页被盖住时的最终不透明度。 */
-private const val NavCardStackAlpha = 0.85f
-/** 一级页缩成卡片时的圆角，随进度从 0 长到这个值。 */
-private val NavCardStackCornerRadius = HomeUiTokens.CornerPage
-
+/** 主界面与全部二级页的导航；设置项的状态与操作都来自 [controller]。 */
 @Composable
 internal fun HomeScreen(
-    enableBatteryRing: Boolean,
-    onEnableBatteryRingChange: (Boolean) -> Unit,
-    enable18ProFeatures: Boolean,
-    onEnable18ProFeaturesChange: (Boolean) -> Unit,
-    disableLongPress: Boolean,
-    removeWallpaperLimit: Boolean,
-    removeAppCardLimit: Boolean,
-    autoWallpaperInterval: Int,
-    autoWallpaperOrder: AutoWallpaperOrder,
-    rearScreenOffTimeout: RearScreenOffTimeout,
-    rearScreenSchedule: RearScreenSchedulePrefs,
-    keepRearScreenOnInGame: Boolean,
-    fixRearScreenApply: Boolean,
-    faceEnrollmentCompat: Boolean,
-    bottomBarStyle: BottomBarStyle,
-    bottomBarBlur: Boolean,
-    showFunctionCount: Boolean,
-    appLanguage: AppLanguage,
-    checkUpdates: Boolean,
-    enableAppCard: Boolean,
-    disableRearScreenCover: Boolean,
-    disableDoubleTapWake: Boolean,
-    doubleTapWakeDisabledPackages: String,
-    doubleTapSleepDisabledPackages: String,
-    musicWidgetWhitelistPackages: String,
-    launcherIconHidden: Boolean,
-    moduleActivated: ActivationState,
-    onDisableLongPressChange: (Boolean) -> Unit,
-    onRemoveWallpaperLimitChange: (Boolean) -> Unit,
-    onRemoveAppCardLimitChange: (Boolean) -> Unit,
-    onAutoWallpaperIntervalChange: (Int) -> Unit,
-    onAutoWallpaperOrderChange: (AutoWallpaperOrder) -> Unit,
-    onRearScreenOffTimeoutChange: (RearScreenOffTimeout) -> Unit,
-    onRearScreenScheduleChange: (RearScreenSchedulePrefs) -> Unit,
-    onKeepRearScreenOnInGameChange: (Boolean) -> Unit,
-    onFixRearScreenApplyChange: (Boolean) -> Unit,
-    onFaceEnrollmentCompatChange: (Boolean) -> Unit,
-    onBottomBarStyleChange: (BottomBarStyle) -> Unit,
-    onBottomBarBlurChange: (Boolean) -> Unit,
-    onShowFunctionCountChange: (Boolean) -> Unit,
-    onAppLanguageChange: (AppLanguage) -> Unit,
-    onCheckUpdatesChange: (Boolean) -> Unit,
-    onEnableAppCardChange: (Boolean) -> Unit,
-    onDisableRearScreenCoverChange: (Boolean) -> Unit,
-    onDoubleTapWakeDisabledPackagesChange: (String) -> Unit,
-    onDoubleTapSleepDisabledPackagesChange: (String) -> Unit,
-    onMusicWidgetWhitelistPackagesChange: (String) -> Unit,
-    /** 音乐白名单选择页出栈时回调：名单改过就重启背屏中心让它生效。 */
-    onMusicWidgetWhitelistPickerClosed: () -> Unit,
-    onLauncherIconHiddenChange: (Boolean) -> Unit,
-    onRestartScopes: (List<String>) -> Unit,
-    themeSettingsShortcut: Boolean,
-    onThemeSettingsShortcutChange: (Boolean) -> Unit,
-    settingsEntry: String,
-    onSettingsEntryChange: (String) -> Unit,
-    onBackupPreferences: () -> Unit,
+    controller: HomeController,
     onRestorePreferences: () -> Unit,
-    batteryRingColors: BatteryColorOverrides,
-    batteryPercentColors: BatteryColorOverrides,
-    batteryPercentPosition: BatteryPercentPosition,
-    batteryLayout: BatteryRingLayout,
-    onBatteryColorChange: (BatteryColorTarget, BatteryColorSlot, String) -> Unit,
-    onBatteryPercentPositionChange: (BatteryPercentPosition) -> Unit,
-    onBatteryLayoutChange: (BatteryRingLayout) -> Unit,
-    rearMedia: RearMediaSwitches,
-    onRearMediaChange: (RearMediaSwitch, Boolean) -> Unit,
-    onRearLyricSourceChange: (LyricSourceMode) -> Unit,
-    onMusicCardColorChange: (RearMusicCardColor) -> Unit,
 ) {
-    val doubleTapSleepFilterActive = remember(doubleTapSleepDisabledPackages) {
-        PackageListCodec.parse(doubleTapSleepDisabledPackages).isNotEmpty()
-    }
-    val musicWidgetWhitelistActive = remember(musicWidgetWhitelistPackages) {
-        PackageListCodec.parse(musicWidgetWhitelistPackages).isNotEmpty()
-    }
+    val settings = controller.settings
+    val app = controller.app
     // 系统已原生支持 18 Pro 系列背屏功能时，解锁开关置灰且不计入开启数。
     val native18ProFeatures by produceState(initialValue = false) {
         value = withContext(Dispatchers.IO) { NativeRearFeatures.isNative() }
     }
-    val enabledFunctionCount = countEnabledFunctions(
-        enableBatteryRing = enableBatteryRing,
-        batteryRingSupported = BatteryRingGeometry.isCalibratedDevice(Build.DEVICE),
-        enable18ProFeatures = enable18ProFeatures && !native18ProFeatures,
-        disableLongPress = disableLongPress,
-        removeWallpaperLimit = removeWallpaperLimit,
-        removeAppCardLimit = removeAppCardLimit,
-        autoWallpaperEnabled = autoWallpaperInterval != 0,
-        rearScreenOffTimeoutActive = rearScreenOffTimeout != RearScreenOffTimeout.SYSTEM
-                || rearScreenSchedule.enabled,
-        keepRearScreenOnInGame = keepRearScreenOnInGame,
-        fixRearScreenApply = fixRearScreenApply,
-        faceEnrollmentCompat = faceEnrollmentCompat && !native18ProFeatures,
-        disableRearScreenCover = disableRearScreenCover,
-        disableDoubleTapWake = disableDoubleTapWake,
-        doubleTapSleepFilterActive = doubleTapSleepFilterActive,
-        musicWidgetWhitelistActive = musicWidgetWhitelistActive,
-        rearMedia = rearMedia,
-    )
+    val enabledFunctionCount = remember(settings, native18ProFeatures) {
+        settings.enabledFunctionCount(
+            batteryRingSupported = BatteryRingGeometry.isCalibratedDevice(Build.DEVICE),
+            native18ProFeatures = native18ProFeatures,
+        )
+    }
     var selected by rememberSaveable { mutableStateOf(HomeNavigationPolicy.Tab.HOME) }
     val backStack = rememberNavBackStack<HomeRoute>(HomeRoute.Main)
     val homeListState = rememberLazyListState()
@@ -376,16 +196,16 @@ internal fun HomeScreen(
     // 音乐白名单页出栈（返回键 / 手势 / 页内返回都算）时通知上层：选择期间不逐项重启背屏中心，
     // 离开页面后统一重启一次。
     val musicPickerOpen = HomeRoute.MusicWhitelistAppPicker in backStack
-    val onMusicPickerClosed by rememberUpdatedState(onMusicWidgetWhitelistPickerClosed)
-    LaunchedEffect(musicPickerOpen) {
-        if (!musicPickerOpen) onMusicPickerClosed()
+    LaunchedEffect(musicPickerOpen, controller) {
+        if (!musicPickerOpen) controller.onMusicWidgetWhitelistPickerClosed()
     }
     // 按应用的歌词设置：歌词显示页和它的选择应用页共用，进入歌词显示页时从偏好读一次。
     val lyricApps = rememberLyricAppsState()
     val lyricDisplayOpen = HomeRoute.RearLyricDisplay in backStack
     LaunchedEffect(lyricDisplayOpen) {
         if (lyricDisplayOpen) lyricApps.load()
-    }    // Covered entries can remain composed in miuix-nav 0.9.4; release their input focus.
+    }
+    // Covered entries can remain composed in miuix-nav 0.9.4; release their input focus.
     LaunchedEffect(backStack.lastOrNull()) {
         focusManager.clearFocus()
     }
@@ -434,8 +254,7 @@ internal fun HomeScreen(
         else -> NavSwipeDirection.LeftToRight
     }
     // 二级页右上角的重启菜单走同一个入口，和主界面「重启作用域」弹窗执行同一套逻辑。
-    val currentRestartScopes by rememberUpdatedState(onRestartScopes)
-    val scopeRestarter = remember { { packages: List<String> -> currentRestartScopes(packages) } }
+    val scopeRestarter = remember(controller) { { packages: List<String> -> controller.restartScopes(packages) } }
     Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(
         LocalSearchFocus provides searchFocus,
@@ -458,94 +277,84 @@ internal fun HomeScreen(
                 CompositionLocalProvider(LocalPageRoute provides page) {
                 when (page) {
                     HomeRoute.Settings -> SettingsPage(
-                        appLanguage = appLanguage,
-                        enableAppCard = enableAppCard,
-                        launcherIconHidden = launcherIconHidden,
+                        controller = controller,
                         onThemeClick = { openDetail(page, HomeRoute.Theme) },
-                        onAppLanguageChange = onAppLanguageChange,
-                        onEnableAppCardChange = onEnableAppCardChange,
-                        onLauncherIconHiddenChange = onLauncherIconHiddenChange,
-                        themeSettingsShortcut = themeSettingsShortcut,
-                        onThemeSettingsShortcutChange = onThemeSettingsShortcutChange,
-                        settingsEntry = settingsEntry,
-                        onSettingsEntryChange = onSettingsEntryChange,
-                        onBackupPreferences = onBackupPreferences,
                         onRestorePreferences = onRestorePreferences,
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.Theme -> ThemePage(
-                        bottomBarStyle = bottomBarStyle,
-                        bottomBarBlur = bottomBarBlur,
-                        showFunctionCount = showFunctionCount,
-                        onBottomBarStyleChange = onBottomBarStyleChange,
-                        onBottomBarBlurChange = onBottomBarBlurChange,
-                        onShowFunctionCountChange = onShowFunctionCountChange,
+                        bottomBarStyle = app.bottomBarStyle,
+                        bottomBarBlur = app.bottomBarBlur,
+                        showFunctionCount = app.showFunctionCount,
+                        onBottomBarStyleChange = controller::setBottomBarStyle,
+                        onBottomBarBlurChange = controller::setBottomBarBlur,
+                        onShowFunctionCountChange = controller::setShowFunctionCount,
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.License -> LicensePage(onBack = { navigateBackFrom(page) })
                     HomeRoute.Donate -> DonatePage(onBack = { navigateBackFrom(page) })
                     HomeRoute.AppPicker -> AppPickerPage(
-                        selectedPackages = doubleTapWakeDisabledPackages,
-                        onSelectedPackagesChange = onDoubleTapWakeDisabledPackagesChange,
+                        selectedPackages = settings.doubleTapWakeDisabledPackages,
+                        onSelectedPackagesChange = controller::setDoubleTapWakeDisabledPackages,
                         onBack = { navigateBackFrom(page) },
                         titleRes = R.string.config_disable_double_tap_wake_title
                     )
                     HomeRoute.BatteryColor -> BatteryColorPage(
-                        enableBatteryRing = enableBatteryRing,
-                        onEnableBatteryRingChange = onEnableBatteryRingChange,
-                        ringColors = batteryRingColors,
-                        percentColors = batteryPercentColors,
-                        percentPosition = batteryPercentPosition,
-                        layout = batteryLayout,
-                        onColorChange = onBatteryColorChange,
-                        onPercentPositionChange = onBatteryPercentPositionChange,
-                        onLayoutCommit = onBatteryLayoutChange,
+                        enableBatteryRing = settings.enableBatteryRing,
+                        onEnableBatteryRingChange = controller::setEnableBatteryRing,
+                        ringColors = settings.batteryRingColors,
+                        percentColors = settings.batteryPercentColors,
+                        percentPosition = settings.batteryPercentPosition,
+                        layout = settings.batteryLayout,
+                        onColorChange = controller::setBatteryColor,
+                        onPercentPositionChange = controller::setBatteryPercentPosition,
+                        onLayoutCommit = controller::setBatteryLayout,
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.RearDoubleTap, HomeRoute.RearScreenTiming -> RearScreenTimingPage(
-                        rearScreenOffTimeout = rearScreenOffTimeout,
-                        rearScreenSchedule = rearScreenSchedule,
-                        keepRearScreenOnInGame = keepRearScreenOnInGame,
-                        wakePackages = doubleTapWakeDisabledPackages,
-                        sleepPackages = doubleTapSleepDisabledPackages,
-                        onRearScreenOffTimeoutChange = onRearScreenOffTimeoutChange,
-                        onRearScreenScheduleChange = onRearScreenScheduleChange,
-                        onKeepRearScreenOnInGameChange = onKeepRearScreenOnInGameChange,
+                        rearScreenOffTimeout = settings.rearScreenOffTimeout,
+                        rearScreenSchedule = settings.rearScreenSchedule,
+                        keepRearScreenOnInGame = settings.keepRearScreenOnInGame,
+                        wakePackages = settings.doubleTapWakeDisabledPackages,
+                        sleepPackages = settings.doubleTapSleepDisabledPackages,
+                        onRearScreenOffTimeoutChange = controller::setRearScreenOffTimeout,
+                        onRearScreenScheduleChange = controller::setRearScreenSchedule,
+                        onKeepRearScreenOnInGameChange = controller::setKeepRearScreenOnInGame,
                         onWakeAppsClick = { openDetail(page, HomeRoute.AppPicker) },
                         onSleepAppsClick = { openDetail(page, HomeRoute.DoubleTapSleepAppPicker) },
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.RearWallpaper -> RearWallpaperPage(
-                        disableLongPress = disableLongPress,
-                        onDisableLongPressChange = onDisableLongPressChange,
-                        removeWallpaperLimit = removeWallpaperLimit,
-                        onRemoveWallpaperLimitChange = onRemoveWallpaperLimitChange,
-                        fixRearScreenApply = fixRearScreenApply,
-                        onFixRearScreenApplyChange = onFixRearScreenApplyChange,
-                        rearMedia = rearMedia,
-                        onRearMediaChange = onRearMediaChange,
-                        autoWallpaperInterval = autoWallpaperInterval,
-                        autoWallpaperOrder = autoWallpaperOrder,
-                        onAutoWallpaperIntervalChange = onAutoWallpaperIntervalChange,
-                        onAutoWallpaperOrderChange = onAutoWallpaperOrderChange,
+                        disableLongPress = settings.disableLongPress,
+                        onDisableLongPressChange = controller::setDisableLongPress,
+                        removeWallpaperLimit = settings.removeWallpaperLimit,
+                        onRemoveWallpaperLimitChange = controller::setRemoveWallpaperLimit,
+                        fixRearScreenApply = settings.fixRearScreenApply,
+                        onFixRearScreenApplyChange = controller::setFixRearScreenApply,
+                        rearMedia = settings.rearMedia,
+                        onRearMediaChange = controller::setRearMedia,
+                        autoWallpaperInterval = settings.autoWallpaperInterval,
+                        autoWallpaperOrder = settings.autoWallpaperOrder,
+                        onAutoWallpaperIntervalChange = controller::setAutoWallpaperInterval,
+                        onAutoWallpaperOrderChange = controller::setAutoWallpaperOrder,
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.AppUpdate -> AppUpdatePage(
-                        checkUpdates = checkUpdates,
-                        onCheckUpdatesChange = onCheckUpdatesChange,
+                        checkUpdates = app.checkUpdates,
+                        onCheckUpdatesChange = controller::setCheckUpdates,
                         onVersionHistoryClick = { openDetail(page, HomeRoute.VersionHistory) },
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.VersionHistory -> VersionHistoryPage(onBack = { navigateBackFrom(page) })
                     HomeRoute.DoubleTapSleepAppPicker -> AppPickerPage(
-                        selectedPackages = doubleTapSleepDisabledPackages,
-                        onSelectedPackagesChange = onDoubleTapSleepDisabledPackagesChange,
+                        selectedPackages = settings.doubleTapSleepDisabledPackages,
+                        onSelectedPackagesChange = controller::setDoubleTapSleepDisabledPackages,
                         onBack = { navigateBackFrom(page) },
                         titleRes = R.string.double_tap_sleep_title
                     )
                     HomeRoute.MusicWhitelistAppPicker -> AppPickerPage(
-                        selectedPackages = musicWidgetWhitelistPackages,
-                        onSelectedPackagesChange = onMusicWidgetWhitelistPackagesChange,
+                        selectedPackages = settings.musicWidgetWhitelistPackages,
+                        onSelectedPackagesChange = controller::setMusicWidgetWhitelistPackages,
                         onBack = { navigateBackFrom(page) },
                         titleRes = R.string.music_widget_whitelist_title
                     )
@@ -563,19 +372,19 @@ internal fun HomeScreen(
                     )
                     HomeRoute.RearMusic, HomeRoute.RearWidgets, HomeRoute.RearLiveUpdate,
                     HomeRoute.RearContent -> RearContentPage(
-                        removeAppCardLimit = removeAppCardLimit,
-                        onRemoveAppCardLimitChange = onRemoveAppCardLimitChange,
-                        disableRearScreenCover = disableRearScreenCover,
-                        onDisableRearScreenCoverChange = onDisableRearScreenCoverChange,
-                        faceEnrollmentCompat = faceEnrollmentCompat,
+                        removeAppCardLimit = settings.removeAppCardLimit,
+                        onRemoveAppCardLimitChange = controller::setRemoveAppCardLimit,
+                        disableRearScreenCover = settings.disableRearScreenCover,
+                        onDisableRearScreenCoverChange = controller::setDisableRearScreenCover,
+                        faceEnrollmentCompat = settings.faceEnrollmentCompat,
                         native18ProFeatures = native18ProFeatures,
-                        onFaceEnrollmentCompatChange = onFaceEnrollmentCompatChange,
+                        onFaceEnrollmentCompatChange = controller::setFaceEnrollmentCompat,
                         onAddWidget = { openDetail(page, HomeRoute.RearWidgetPicker) },
-                        musicWidgetWhitelistPackages = musicWidgetWhitelistPackages,
-                        rearMedia = rearMedia,
-                        onRearMediaChange = onRearMediaChange,
-                        onRearLyricSourceChange = onRearLyricSourceChange,
-                        onMusicCardColorChange = onMusicCardColorChange,
+                        musicWidgetWhitelistPackages = settings.musicWidgetWhitelistPackages,
+                        rearMedia = settings.rearMedia,
+                        onRearMediaChange = controller::setRearMedia,
+                        onRearLyricSourceChange = controller::setRearLyricSource,
+                        onMusicCardColorChange = controller::setMusicCardColor,
                         onWhitelistClick = { openDetail(page, HomeRoute.MusicWhitelistAppPicker) },
                         onLyricDisplayClick = { openDetail(page, HomeRoute.RearLyricDisplay) },
                         onBack = { navigateBackFrom(page) }
@@ -586,25 +395,15 @@ internal fun HomeScreen(
                         onBack = { navigateBackFrom(page) }
                     )
                     HomeRoute.Main -> MainContent(
-                        enable18ProFeatures = enable18ProFeatures,
+                        controller = controller,
                         native18ProFeatures = native18ProFeatures,
-                        onEnable18ProFeaturesChange = onEnable18ProFeaturesChange,
                         enabledFunctionCount = enabledFunctionCount,
-                        onFunctionOpen = { openDetail(page, it) },
+                        onOpen = { openDetail(page, it) },
                         selected = selected,
                         homeListState = homeListState,
                         functionListState = functionListState,
                         aboutListState = aboutListState,
                         onSelectedChange = { selected = it },
-                        bottomBarStyle = bottomBarStyle,
-                        bottomBarBlur = bottomBarBlur,
-                        showFunctionCount = showFunctionCount,
-                        moduleActivated = moduleActivated,
-                        onSettingsClick = { openDetail(page, HomeRoute.Settings) },
-                        onLicenseClick = { openDetail(page, HomeRoute.License) },
-                        onDonateClick = { openDetail(page, HomeRoute.Donate) },
-                        onAppUpdateClick = { openDetail(page, HomeRoute.AppUpdate) },
-                        onRestartScopes = onRestartScopes,
                         onSearchResult = ::openSearchResult,
                     )
                 }
@@ -622,7 +421,7 @@ internal fun HomeScreen(
                     .padding(
                         bottom = BottomBarMetrics.snackbarBottomPadding(
                             onMainPage = backStack.lastOrNull() == HomeRoute.Main,
-                            style = bottomBarStyle,
+                            style = app.bottomBarStyle,
                             navigationInset = navigationInset,
                         )
                     )
@@ -634,18 +433,8 @@ internal fun HomeScreen(
 
 @Composable
 private fun SettingsPage(
-    appLanguage: AppLanguage,
-    enableAppCard: Boolean,
-    launcherIconHidden: Boolean,
+    controller: HomeController,
     onThemeClick: () -> Unit,
-    onAppLanguageChange: (AppLanguage) -> Unit,
-    onEnableAppCardChange: (Boolean) -> Unit,
-    onLauncherIconHiddenChange: (Boolean) -> Unit,
-    themeSettingsShortcut: Boolean,
-    onThemeSettingsShortcutChange: (Boolean) -> Unit,
-    settingsEntry: String,
-    onSettingsEntryChange: (String) -> Unit,
-    onBackupPreferences: () -> Unit,
     onRestorePreferences: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -656,18 +445,18 @@ private fun SettingsPage(
     ) {
         item {
             ConfigPage(
-                appLanguage = appLanguage,
-                enableAppCard = enableAppCard,
-                launcherIconHidden = launcherIconHidden,
+                appLanguage = controller.app.appLanguage,
+                enableAppCard = controller.settings.enableAppCard,
+                launcherIconHidden = controller.app.launcherIconHidden,
                 onThemeClick = onThemeClick,
-                onAppLanguageChange = onAppLanguageChange,
-                onEnableAppCardChange = onEnableAppCardChange,
-                onLauncherIconHiddenChange = onLauncherIconHiddenChange,
-                themeSettingsShortcut = themeSettingsShortcut,
-                onThemeSettingsShortcutChange = onThemeSettingsShortcutChange,
-                settingsEntry = settingsEntry,
-                onSettingsEntryChange = onSettingsEntryChange,
-                onBackupPreferences = onBackupPreferences,
+                onAppLanguageChange = controller::setAppLanguage,
+                onEnableAppCardChange = controller::setEnableAppCard,
+                onLauncherIconHiddenChange = controller::setLauncherIconHidden,
+                themeSettingsShortcut = controller.settings.themeSettingsShortcut,
+                onThemeSettingsShortcutChange = controller::setThemeSettingsShortcut,
+                settingsEntry = controller.settings.settingsEntry,
+                onSettingsEntryChange = controller::setSettingsEntry,
+                onBackupPreferences = controller::backupPreferences,
                 onRestorePreferences = onRestorePreferences
             )
         }
@@ -679,19 +468,13 @@ private val AboutBgFadeDistance = 240.dp
 
 @Composable
 private fun MainTabPage(
-    onFunctionOpen: (HomeRoute) -> Unit,
-    enable18ProFeatures: Boolean,
+    controller: HomeController,
     native18ProFeatures: Boolean,
-    onEnable18ProFeaturesChange: (Boolean) -> Unit,
+    onOpen: (HomeRoute) -> Unit,
     tab: HomeNavigationPolicy.Tab,
     isCurrentPage: Boolean,
     listState: LazyListState,
-    moduleActivated: ActivationState,
-    onDonateClick: () -> Unit,
-    onLicenseClick: () -> Unit,
-    onAppUpdateClick: () -> Unit,
     onRestartClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     searchExpanded: Boolean,
     onSearchClick: () -> Unit,
 ) {
@@ -729,7 +512,7 @@ private fun MainTabPage(
                         onClick = {
                             when (topAction) {
                                 HomeNavigationPolicy.TopAction.RESTART -> onRestartClick()
-                                HomeNavigationPolicy.TopAction.SETTINGS -> onSettingsClick()
+                                HomeNavigationPolicy.TopAction.SETTINGS -> onOpen(HomeRoute.Settings)
                             }
                         },
                     ) {
@@ -792,24 +575,24 @@ private fun MainTabPage(
                 when (tab) {
                     HomeNavigationPolicy.Tab.HOME -> item {
                         HomePage(
-                            moduleActivated = moduleActivated,
+                            moduleActivated = controller.moduleActivated,
                             visible = isCurrentPage,
-                            onDonateClick = onDonateClick
+                            onDonateClick = { onOpen(HomeRoute.Donate) }
                         )
                     }
                     HomeNavigationPolicy.Tab.FUNCTION -> item {
                         SettingsSearchEntry(onClick = onSearchClick)
                         FunctionPage(
-                            onOpen = onFunctionOpen,
-                            enable18ProFeatures = enable18ProFeatures,
+                            onOpen = onOpen,
+                            enable18ProFeatures = controller.settings.enable18ProFeatures,
                             native18ProFeatures = native18ProFeatures,
-                            onEnable18ProFeaturesChange = onEnable18ProFeaturesChange,
+                            onEnable18ProFeaturesChange = controller::setEnable18ProFeatures,
                         )
                     }
                     HomeNavigationPolicy.Tab.ABOUT -> item {
                         AboutPage(
-                            onLicenseClick = onLicenseClick,
-                            onAppUpdateClick = onAppUpdateClick
+                            onLicenseClick = { onOpen(HomeRoute.License) },
+                            onAppUpdateClick = { onOpen(HomeRoute.AppUpdate) }
                         )
                     }
                 }
@@ -828,27 +611,19 @@ private fun MainTabPage(
 
 @Composable
 private fun MainContent(
-    enable18ProFeatures: Boolean,
+    controller: HomeController,
     native18ProFeatures: Boolean,
-    onEnable18ProFeaturesChange: (Boolean) -> Unit,
     enabledFunctionCount: Int,
-    onFunctionOpen: (HomeRoute) -> Unit,
+    onOpen: (HomeRoute) -> Unit,
     selected: HomeNavigationPolicy.Tab,
     homeListState: LazyListState,
     functionListState: LazyListState,
     aboutListState: LazyListState,
     onSelectedChange: (HomeNavigationPolicy.Tab) -> Unit,
-    bottomBarStyle: BottomBarStyle,
-    bottomBarBlur: Boolean,
-    showFunctionCount: Boolean,
-    moduleActivated: ActivationState,
-    onSettingsClick: () -> Unit,
-    onLicenseClick: () -> Unit,
-    onDonateClick: () -> Unit,
-    onAppUpdateClick: () -> Unit,
-    onRestartScopes: (List<String>) -> Unit,
     onSearchResult: (SearchTarget) -> Unit,
 ) {
+    val bottomBarStyle = controller.app.bottomBarStyle
+    val bottomBarBlur = controller.app.bottomBarBlur
     // 功能页的搜索模式：搜索层盖住整个主界面（含底栏），功能页顶栏缩小淡出。
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -883,7 +658,7 @@ private fun MainContent(
     }
     // A click highlights its destination immediately; finger swipes follow the displayed page.
     val navigationIndex = pageRequest?.index ?: pagerState.currentPage
-    val functionBadge: (@Composable () -> Unit)? = if (showFunctionCount && enabledFunctionCount > 0) {
+    val functionBadge: (@Composable () -> Unit)? = if (controller.app.showFunctionCount && enabledFunctionCount > 0) {
         { FunctionCountBadge(enabledFunctionCount) }
     } else null
     fun selectPage(index: Int) { pageRequest = TabPageRequest(index) }
@@ -917,10 +692,9 @@ private fun MainContent(
         ) { page ->
             val tab = navItems[page].tab
             MainTabPage(
-                onFunctionOpen = onFunctionOpen,
-                enable18ProFeatures = enable18ProFeatures,
+                controller = controller,
                 native18ProFeatures = native18ProFeatures,
-                onEnable18ProFeaturesChange = onEnable18ProFeaturesChange,
+                onOpen = onOpen,
                 tab = tab,
                 isCurrentPage = page == pagerState.currentPage,
                 listState = when (tab) {
@@ -928,12 +702,7 @@ private fun MainContent(
                     HomeNavigationPolicy.Tab.FUNCTION -> functionListState
                     HomeNavigationPolicy.Tab.ABOUT -> aboutListState
                 },
-                moduleActivated = moduleActivated,
-                onDonateClick = onDonateClick,
-                onLicenseClick = onLicenseClick,
-                onAppUpdateClick = onAppUpdateClick,
                 onRestartClick = { showRestartDialog = true },
-                onSettingsClick = onSettingsClick,
                 searchExpanded = searchExpanded,
                 onSearchClick = { searchExpanded = true },
             )
@@ -1148,7 +917,7 @@ private fun MainContent(
                 showRestartDialog = false
                 val selected = restartScopeItems.filter { checkedItems[it.packageName] == true }
                     .map { it.packageName }
-                if (selected.isNotEmpty()) onRestartScopes(selected)
+                if (selected.isNotEmpty()) controller.restartScopes(selected)
             }
         )
     }

@@ -1,4 +1,4 @@
-package hook.HyperBackscreen.ui.util
+package hook.HyperBackscreen.bridge
 
 import android.util.Log
 import hook.HyperBackscreen.common.Constants

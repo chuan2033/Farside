@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import hook.HyperBackscreen.common.Constants;
+import hook.HyperBackscreen.model.RearScreenOffTimeout;
 
 /** Synchronous, permission-protected preference bridge for the hooked system app. */
 public final class PreferenceBridgeProvider extends ContentProvider {
@@ -80,8 +81,7 @@ public final class PreferenceBridgeProvider extends ContentProvider {
                 // 与主 App 改档位时一样，把系统设置 subscreen_display_time 也同步过去（需要 root）。
                 // 用规范化后的值，和写进偏好的保持一致；同步排不进队列也不影响这次写入已成功。
                 try {
-                    hook.HyperBackscreen.ui.util.RearScreenTimeoutSync.INSTANCE.apply(
-                            hook.HyperBackscreen.model.RearScreenOffTimeout.Companion.fromPref(normalized));
+                    RearScreenTimeoutSync.INSTANCE.apply(RearScreenOffTimeout.Companion.fromPref(normalized));
                 } catch (RuntimeException error) {
                     Log.w(TAG, "Rear screen timeout sync skipped", error);
                 }

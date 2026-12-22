@@ -142,7 +142,7 @@ Complete collection requires root and a `su -M` implementation. Reports record p
 
 ## Build
 
-Use JDK 21, Android SDK 37 and Build Tools 37.0.0. The wrapper pins Gradle 9.6.0; [app/build.gradle](app/build.gradle) is the version authority. Configure `JAVA_HOME` and `sdk.dir` in ignored `local.properties`, then run:
+Use JDK 21, Android SDK 37 and Build Tools 37.0.0. The wrapper pins Gradle 9.9.1; [app/build.gradle](app/build.gradle) is the version authority. Configure `JAVA_HOME` and `sdk.dir` in ignored `local.properties`, then run:
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --offline --console=plain
@@ -165,7 +165,7 @@ After a successful build, validate hook behavior on the target device and host v
 app/                         LSPosed module (app + hooks in one APK)
   src/main/java/hook/HyperBackscreen/
     app/                     Application: binds the Xposed service, reconciles preferences
-    bridge/                  Preference bridge (app ↔ scopes), providers, diagnostic log
+    bridge/                  Preference registry, bridge and sync (app ↔ scopes), providers, diagnostic log
     common/                  Constants and pure logic shared by app and hooks
     model/                   Preference value types (sleep timer, wallpaper rotation, schedule)
     hook/                    Hook entry ModuleMain (dispatch only)
@@ -176,8 +176,8 @@ app/                         LSPosed module (app + hooks in one APK)
       assistant/             Personal Assistant: rear-screen app-card store
       settings/              System Settings: Farside entry on the home page
       target/                DexKit structural lookup (obfuscated names change per host build)
-      util/                  Reflection and file helpers
-    panel/                   Quick panel injected into Rear Screen Center (native views)
+      util/                  Reflection helpers and hook install steps
+    panel/                   Quick panel injected into Rear Screen Center (native views): attachment and touch, apps, setting tiles, motion, preview
     batteryring/             Rear battery ring: geometry, layout, colors and injected view
     lyric/                   Rear live lyrics: SuperLyric subscription (3.x / 4.x), Lyricon subscription, music card artist line and lyrics for the immersive lyrics page
     rearmusic/               Farside music card: background, lyric layout and animation, touch

@@ -135,8 +135,13 @@ android {
 
     testOptions {
         unitTests.all {
-            // 宿主 dex 分析工具用，正常运行测试时为空，相关用例自动跳过。
-            systemProperty 'host.apk.dir', System.getProperty('host.apk.dir') ?: System.getenv('HOST_APK_DIR') ?: ''
+            // 宿主特征验证（HostTargetsTest）的样本目录，默认 .tmp/host；目录不存在时相关用例跳过。
+            def hostApkDir = file(System.getProperty('host.apk.dir') ?: System.getenv('HOST_APK_DIR')
+                    ?: rootProject.file('.tmp/host'))
+            inputs.files(fileTree(hostApkDir) { include '**/*.apk' }).withPropertyName('hostApks')
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+            systemProperty 'host.apk.dir', hostApkDir.absolutePath
+            maxHeapSize = '2g'
         }
     }
 
@@ -172,7 +177,7 @@ dependencies {
     implementation "top.yukonga.miuix.kmp:miuix-squircle-android:${miuixVersion}"
     // 更新说明的 Markdown 解析（JetBrains markdown，GFM 方言），界面只负责把语法树映射成 miuix 文字样式。
     implementation 'org.jetbrains:markdown:0.7.18'
-    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0'
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:${kotlinxSerializationVersion}"
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     compileOnly "io.github.libxposed:api:${libxposedApiVersion}"
     implementation files("libs/interface-${libxposedApiVersion}.jar", "libs/service-${libxposedApiVersion}.jar")
@@ -188,6 +193,8 @@ dependencies {
     implementation 'androidx.palette:palette:1.0.0'
     // 公告、检查更新、版本历史走 Aegis 发布中心，见 libs/aegis-sdk/README.md。
     implementation project(':aegis-sdk')
-    testImplementation 'org.luckypray:dexkit:2.2.0'
     testImplementation 'junit:junit:4.13.2'
+    // 宿主特征验证（HostTargetsTest）：dexlib2 读宿主 dex，asm 按 dex 里的签名生成可反射的类。
+    testImplementation 'com.android.tools.smali:smali-dexlib2:3.0.10'
+    testImplementation 'org.ow2.asm:asm:9.11.1'
 }

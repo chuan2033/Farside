@@ -12,9 +12,9 @@ public class RearMusicCardColorBackupTest {
     public void backupAcceptsOnlyKnownColors() {
         for (String color : new String[]{"cover", "mipalette"}) {
             assertEquals(color,
-                    PrefsBridge.normalizeBackupString(Constants.KEY_REAR_MUSIC_CARD_COLOR, " " + color + " "));
+                    PrefRegistry.normalizeBackup(Constants.KEY_REAR_MUSIC_CARD_COLOR, " " + color + " "));
         }
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_REAR_MUSIC_CARD_COLOR, "true"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_REAR_MUSIC_CARD_COLOR, ""));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_REAR_MUSIC_CARD_COLOR, "true"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_REAR_MUSIC_CARD_COLOR, ""));
     }
 }

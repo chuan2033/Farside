@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import hook.HyperBackscreen.R
-import hook.HyperBackscreen.hook.subscreen.AutoWallpaperRotationPolicy
+import hook.HyperBackscreen.common.AutoWallpaperRotationPolicy
 import hook.HyperBackscreen.model.AutoWallpaperInterval
 import hook.HyperBackscreen.model.AutoWallpaperOrder
 import hook.HyperBackscreen.ui.components.AnimatedPreferenceVisibility

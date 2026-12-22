@@ -56,4 +56,6 @@ internal object ThemeClassTargets {
             } == 1
         },
     )
+
+    val all: List<ClassTarget> = listOf(VIDEO_DEPTH_CHECK, VIDEO_SPLITOR)
 }

@@ -1,58 +1,22 @@
 package hook.HyperBackscreen.bridge
 
-import hook.HyperBackscreen.common.Constants
 import kotlinx.serialization.json.JsonPrimitive
 
+/** 反馈诊断里的偏好同步快照：覆盖 [PrefRegistry] 里会同步到远程的全部键。 */
 object PreferenceSyncReport {
-    private val defaults = linkedMapOf<String, Any>(
-        Constants.KEY_DISABLE_LONG_PRESS_EDIT to PrefsBridge.DEFAULT_DISABLE_LONG_PRESS_EDIT,
-        Constants.KEY_REMOVE_WALLPAPER_LIMIT to PrefsBridge.DEFAULT_REMOVE_WALLPAPER_LIMIT,
-        Constants.KEY_ENABLE_APP_CARD to PrefsBridge.DEFAULT_ENABLE_APP_CARD,
-        Constants.KEY_ENABLE_18_PRO_FEATURES to PrefsBridge.DEFAULT_ENABLE_18_PRO_FEATURES,
-        Constants.KEY_ENABLE_BATTERY_RING to PrefsBridge.DEFAULT_ENABLE_BATTERY_RING,
-        Constants.KEY_REMOVE_APP_CARD_LIMIT to PrefsBridge.DEFAULT_REMOVE_APP_CARD_LIMIT,
-        Constants.KEY_FIX_REAR_SCREEN_APPLY to PrefsBridge.DEFAULT_FIX_REAR_SCREEN_APPLY,
-        Constants.KEY_DISABLE_REAR_SCREEN_COVER to PrefsBridge.DEFAULT_DISABLE_REAR_SCREEN_COVER,
-        Constants.KEY_DISABLE_DOUBLE_TAP_WAKE to PrefsBridge.DEFAULT_DISABLE_DOUBLE_TAP_WAKE,
-        Constants.KEY_THEME_SETTINGS_SHORTCUT to PrefsBridge.DEFAULT_THEME_SETTINGS_SHORTCUT,
-        Constants.KEY_SETTINGS_ENTRY to PrefsBridge.DEFAULT_SETTINGS_ENTRY,
-        Constants.KEY_REAR_VIDEO_RESUME to PrefsBridge.DEFAULT_REAR_VIDEO_RESUME,
-        Constants.KEY_REAR_VIDEO_UNLOCK_LIMITS to PrefsBridge.DEFAULT_REAR_VIDEO_UNLOCK_LIMITS,
-        Constants.KEY_REAR_VIDEO_KEEP_AUDIO to PrefsBridge.DEFAULT_REAR_VIDEO_KEEP_AUDIO,
-        Constants.KEY_ENABLE_REAR_LYRIC to PrefsBridge.DEFAULT_ENABLE_REAR_LYRIC,
-        Constants.KEY_REAR_LYRIC_IN_AOD to PrefsBridge.DEFAULT_REAR_LYRIC_IN_AOD,
-        Constants.KEY_REAR_LYRIC_SOURCE to PrefsBridge.DEFAULT_REAR_LYRIC_SOURCE,
-        Constants.KEY_REAR_LYRIC_STYLE to PrefsBridge.DEFAULT_REAR_LYRIC_STYLE,
-        Constants.KEY_REAR_LYRIC_APPS to PrefsBridge.DEFAULT_REAR_LYRIC_APPS,
-        Constants.KEY_REAR_MUSIC_CARD to PrefsBridge.DEFAULT_REAR_MUSIC_CARD,
-        Constants.KEY_REAR_MUSIC_CARD_COLOR to PrefsBridge.DEFAULT_REAR_MUSIC_CARD_COLOR,
-        Constants.KEY_REAR_MUSIC_CARD_PROGRESS to PrefsBridge.DEFAULT_REAR_MUSIC_CARD_PROGRESS,
-        Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES to PrefsBridge.DEFAULT_DOUBLE_TAP_WAKE_DISABLED_PACKAGES,
-        Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES to PrefsBridge.DEFAULT_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES,
-        Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES to PrefsBridge.DEFAULT_MUSIC_WIDGET_WHITELIST_PACKAGES,
-        Constants.KEY_REAR_APP_WIDGETS to PrefsBridge.DEFAULT_REAR_APP_WIDGETS,
-        Constants.KEY_REAR_SCREEN_SCHEDULE_ENABLED to PrefsBridge.DEFAULT_REAR_SCREEN_SCHEDULE_ENABLED,
-        Constants.KEY_REAR_SCREEN_SCHEDULE_START to PrefsBridge.DEFAULT_REAR_SCREEN_SCHEDULE_START,
-        Constants.KEY_REAR_SCREEN_SCHEDULE_END to PrefsBridge.DEFAULT_REAR_SCREEN_SCHEDULE_END,
-        Constants.KEY_REAR_SCREEN_SCHEDULE_MODE to PrefsBridge.DEFAULT_REAR_SCREEN_SCHEDULE_MODE,
-        // 电量环与百分比数字的颜色覆盖：环的空串跟随系统，数字的空串跟随电量环。
-        Constants.KEY_BATTERY_COLOR_IDLE to PrefsBridge.DEFAULT_BATTERY_COLOR,
-        Constants.KEY_BATTERY_COLOR_CHARGING to PrefsBridge.DEFAULT_BATTERY_COLOR,
-        Constants.KEY_BATTERY_COLOR_LOW to PrefsBridge.DEFAULT_BATTERY_COLOR,
-        Constants.KEY_BATTERY_PERCENT_COLOR_IDLE to PrefsBridge.DEFAULT_BATTERY_COLOR,
-        Constants.KEY_BATTERY_PERCENT_COLOR_CHARGING to PrefsBridge.DEFAULT_BATTERY_COLOR,
-        Constants.KEY_BATTERY_PERCENT_COLOR_LOW to PrefsBridge.DEFAULT_BATTERY_COLOR,
-    )
-
     @JvmStatic
     fun build(local: Map<String, *>, remote: Map<String, *>?): String = buildString {
+        val specs = PrefRegistry.SPECS.filter { it.sync != PrefRegistry.Sync.LOCAL }
         appendLine("snapshot_note=Read-only sequential snapshot; remote values are not host-consumption acknowledgements.")
         appendLine("remote_available=${remote != null}")
-        appendLine("pending_ui_count=${defaults.keys.count { local.containsKey("__pending_ui__$it") }}")
-        appendLine("pending_panel_count=${defaults.keys.count { local.containsKey("__pending_panel__$it") }}")
-        for ((key, default) in defaults) {
-            val uiKey = "__pending_ui__$key"
-            val panelKey = "__pending_panel__$key"
+        appendLine("pending_ui_count=${specs.count { local.containsKey(PrefsBridge.PENDING_UI_PREFIX + it.key) }}")
+        appendLine("pending_panel_count=${specs.count { local.containsKey(PrefsBridge.PENDING_PANEL_PREFIX + it.key) }}")
+        for (spec in specs) {
+            val key = spec.key
+            val default = spec.defaultValue
+            val uiKey = PrefsBridge.PENDING_UI_PREFIX + key
+            val panelKey = PrefsBridge.PENDING_PANEL_PREFIX + key
+            fun format(value: Any?): String = format(value, spec.privateValue)
             appendLine()
             appendLine("[$key]")
             appendLine("default=${format(default)}")
@@ -82,9 +46,9 @@ object PreferenceSyncReport {
         }
     }
 
-    private fun format(value: Any?): String = when (value) {
+    private fun format(value: Any?, private: Boolean): String = when (value) {
         is Boolean -> value.toString()
-        is String -> JsonPrimitive(value).toString()
+        is String -> if (private) "<${value.length} chars>" else JsonPrimitive(value).toString()
         else -> "<invalid:${value?.javaClass?.simpleName ?: "null"}>"
     }
 }

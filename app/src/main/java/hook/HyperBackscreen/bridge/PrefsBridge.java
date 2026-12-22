@@ -11,29 +11,23 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import hook.HyperBackscreen.app.ModuleApp;
+import hook.HyperBackscreen.common.AutoWallpaperRotationPolicy;
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.NativeRearFeatures;
 import hook.HyperBackscreen.common.RearDesktopAppList;
 import hook.HyperBackscreen.common.RearDesktopPolicy;
 import hook.HyperBackscreen.common.RearScreenSchedule;
 import hook.HyperBackscreen.common.RearScreenWakeMatcher;
-import hook.HyperBackscreen.hook.subscreen.AutoWallpaperRotationPolicy;
-import hook.HyperBackscreen.lyric.LyricAppSetting;
-import hook.HyperBackscreen.lyric.LyricAppSettings;
-import hook.HyperBackscreen.lyric.LyricSourceMode;
-import hook.HyperBackscreen.lyric.LyricStyle;
-import hook.HyperBackscreen.rearmusic.RearMusicCardColor;
 import io.github.libxposed.api.XposedModule;
 import io.github.libxposed.service.XposedService;
 
 public final class PrefsBridge {
     private static final String TAG = Constants.LOG_TAG + ":PrefsBridge";
-    private static final String PENDING_PANEL_PREFIX = "__pending_panel__";
+    static final String PENDING_PANEL_PREFIX = "__pending_panel__";
     static final String PENDING_UI_PREFIX = "__pending_ui__";
     /**
      * 宿主进程里刚写成功的值。RemotePreferences 的变更回传有延迟，面板 / 电量环 / 长按拦截
@@ -94,18 +88,6 @@ public final class PrefsBridge {
         }
     }
 
-    /** 只存在 App 本地、不进远程偏好的界面设置。备份 / 恢复时必须直接读写本地。 */
-    private static final java.util.Set<String> LOCAL_ONLY_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
-            Constants.KEY_CHECK_UPDATES,
-            Constants.KEY_FLOATING_NAV_BAR,
-            Constants.KEY_LIQUID_GLASS,
-            Constants.KEY_BOTTOM_BAR_STYLE,
-            Constants.KEY_BOTTOM_BAR_BLUR,
-            Constants.KEY_SHOW_FUNCTION_COUNT,
-            Constants.KEY_REAR_RECORD_SHELL,
-            Constants.KEY_REAR_RECORD_SHELL_STYLE,
-            Constants.KEY_REAR_RECORD_SHELL_COLOR));
-
     public static final boolean DEFAULT_DISABLE_LONG_PRESS_EDIT = true;
     public static final boolean DEFAULT_REMOVE_WALLPAPER_LIMIT = true;
     public static final boolean DEFAULT_ENABLE_APP_CARD = true;
@@ -164,16 +146,17 @@ public final class PrefsBridge {
     public static final boolean DEFAULT_FACE_ENROLLMENT_COMPAT = false;
     /** 游戏（主屏高负载）时保持背屏亮；默认关 —— 开启会让游戏的功耗/发热优化失效。 */
     public static final boolean DEFAULT_KEEP_REAR_SCREEN_ON_IN_GAME = false;
-    private static final boolean DEFAULT_FLOATING_NAV_BAR = false;
-    private static final boolean DEFAULT_LIQUID_GLASS = false;
+    static final boolean DEFAULT_FLOATING_NAV_BAR = false;
+    static final boolean DEFAULT_LIQUID_GLASS = false;
+    static final String DEFAULT_BOTTOM_BAR_STYLE = "standard";
     /** 三种底栏共用的背景模糊开关；默认开，保持与旧版观感一致。 */
-    private static final boolean DEFAULT_BOTTOM_BAR_BLUR = true;
-    private static final boolean DEFAULT_SHOW_FUNCTION_COUNT = true;
-    private static final boolean DEFAULT_REAR_RECORD_SHELL = false;
-    private static final String DEFAULT_REAR_RECORD_SHELL_STYLE = "full";
-    private static final String DEFAULT_REAR_RECORD_SHELL_COLOR = "";
+    static final boolean DEFAULT_BOTTOM_BAR_BLUR = true;
+    static final boolean DEFAULT_SHOW_FUNCTION_COUNT = true;
+    static final boolean DEFAULT_REAR_RECORD_SHELL = false;
+    static final String DEFAULT_REAR_RECORD_SHELL_STYLE = "full";
+    static final String DEFAULT_REAR_RECORD_SHELL_COLOR = "";
     /** 启动时自动检查 GitHub Release 是否有新版；默认开。 */
-    private static final boolean DEFAULT_CHECK_UPDATES = true;
+    static final boolean DEFAULT_CHECK_UPDATES = true;
     public static final boolean DEFAULT_DISABLE_REAR_SCREEN_COVER = false;
     public static final boolean DEFAULT_DISABLE_DOUBLE_TAP_WAKE = false;
     public static final String DEFAULT_DOUBLE_TAP_WAKE_DISABLED_PACKAGES = "";
@@ -212,108 +195,6 @@ public final class PrefsBridge {
     public static final boolean DEFAULT_REAR_CAST_SLEEP_MAIN = false;
     /** 背屏应用避开摄像头默认关：全屏视频、游戏会变窄。 */
     public static final boolean DEFAULT_REAR_AVOID_CAMERA = false;
-
-    /**
-     * 配置备份覆盖的偏好键：只收「会改变行为或观感」的键。
-     * 一次性请求（app_card_install_request）与只读的历史回退键（battery_percent_offset_x）不收。
-     * 值统一按字符串备份，恢复时按这里的类型解析；文件里缺的键保持当前值。
-     */
-    private static final Map<String, Boolean> BACKUP_BOOLEAN_DEFAULTS = new LinkedHashMap<>();
-    private static final Map<String, String> BACKUP_STRING_DEFAULTS = new LinkedHashMap<>();
-
-    static {
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_ENABLE_18_PRO_FEATURES, DEFAULT_ENABLE_18_PRO_FEATURES);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_ENABLE_APP_CARD, DEFAULT_ENABLE_APP_CARD);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_DISABLE_LONG_PRESS_EDIT, DEFAULT_DISABLE_LONG_PRESS_EDIT);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REMOVE_WALLPAPER_LIMIT, DEFAULT_REMOVE_WALLPAPER_LIMIT);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REMOVE_APP_CARD_LIMIT, DEFAULT_REMOVE_APP_CARD_LIMIT);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_ENABLE_BATTERY_RING, DEFAULT_ENABLE_BATTERY_RING);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_FIX_REAR_SCREEN_APPLY, DEFAULT_FIX_REAR_SCREEN_APPLY);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_FACE_ENROLLMENT_COMPAT, DEFAULT_FACE_ENROLLMENT_COMPAT);
-        BACKUP_BOOLEAN_DEFAULTS.put(
-                Constants.KEY_KEEP_REAR_SCREEN_ON_IN_GAME,
-                DEFAULT_KEEP_REAR_SCREEN_ON_IN_GAME);
-        BACKUP_BOOLEAN_DEFAULTS.put(
-                Constants.KEY_REAR_SCREEN_SCHEDULE_ENABLED,
-                DEFAULT_REAR_SCREEN_SCHEDULE_ENABLED);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_DISABLE_REAR_SCREEN_COVER, DEFAULT_DISABLE_REAR_SCREEN_COVER);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_DISABLE_DOUBLE_TAP_WAKE, DEFAULT_DISABLE_DOUBLE_TAP_WAKE);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_THEME_SETTINGS_SHORTCUT, DEFAULT_THEME_SETTINGS_SHORTCUT);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_VIDEO_RESUME, DEFAULT_REAR_VIDEO_RESUME);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_VIDEO_UNLOCK_LIMITS, DEFAULT_REAR_VIDEO_UNLOCK_LIMITS);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_VIDEO_KEEP_AUDIO, DEFAULT_REAR_VIDEO_KEEP_AUDIO);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_ENABLE_REAR_LYRIC, DEFAULT_ENABLE_REAR_LYRIC);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD_PROGRESS, DEFAULT_REAR_MUSIC_CARD_PROGRESS);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_CHECK_UPDATES, DEFAULT_CHECK_UPDATES);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_FLOATING_NAV_BAR, DEFAULT_FLOATING_NAV_BAR);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_LIQUID_GLASS, DEFAULT_LIQUID_GLASS);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_BOTTOM_BAR_BLUR, DEFAULT_BOTTOM_BAR_BLUR);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_SHOW_FUNCTION_COUNT, DEFAULT_SHOW_FUNCTION_COUNT);
-        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_RECORD_SHELL, DEFAULT_REAR_RECORD_SHELL);
-
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_COLOR_IDLE, DEFAULT_BATTERY_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_COLOR_CHARGING, DEFAULT_BATTERY_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_COLOR_LOW, DEFAULT_BATTERY_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_COLOR_IDLE, DEFAULT_BATTERY_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_COLOR_CHARGING, DEFAULT_BATTERY_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_COLOR_LOW, DEFAULT_BATTERY_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_POSITION, DEFAULT_BATTERY_PERCENT_POSITION);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD_COLOR, DEFAULT_REAR_MUSIC_CARD_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT, DEFAULT_BATTERY_PERCENT_OFFSET_X);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT, DEFAULT_BATTERY_PERCENT_OFFSET_X);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_OFFSET_Y, DEFAULT_BATTERY_PERCENT_OFFSET_Y);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_SCALE, DEFAULT_BATTERY_RING_SCALE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_STROKE, DEFAULT_BATTERY_RING_STROKE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_TEXT_SIZE, DEFAULT_BATTERY_PERCENT_TEXT_SIZE);
-        BACKUP_STRING_DEFAULTS.put(
-                Constants.KEY_BATTERY_PERCENT_TEXT_WEIGHT,
-                DEFAULT_BATTERY_PERCENT_TEXT_WEIGHT);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_TRACK, DEFAULT_BATTERY_RING_TRACK);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_STYLE, DEFAULT_BATTERY_RING_STYLE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_LOW_THRESHOLD, DEFAULT_BATTERY_LOW_THRESHOLD);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_CHARGE_SWEEP, DEFAULT_BATTERY_CHARGE_SWEEP);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_PERCENT_SHADOW, DEFAULT_BATTERY_PERCENT_SHADOW);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_MUSIC_COLOR, DEFAULT_BATTERY_MUSIC_COLOR);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, DEFAULT_BATTERY_MUSIC_COLOR_CHARGING);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_AOD, DEFAULT_BATTERY_RING_AOD);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BATTERY_RING_AOD_STROKE, DEFAULT_BATTERY_RING_AOD_STROKE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_AUTO_WALLPAPER_INTERVAL_MINUTES, DEFAULT_AUTO_WALLPAPER_INTERVAL_MINUTES);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_AUTO_WALLPAPER_ORDER, DEFAULT_AUTO_WALLPAPER_ORDER);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_SCREEN_OFF_TIMEOUT, DEFAULT_REAR_SCREEN_OFF_TIMEOUT);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_SETTINGS_ENTRY, DEFAULT_SETTINGS_ENTRY);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_BOTTOM_BAR_STYLE, "standard");
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_DESKTOP_DENSITY,
-                String.valueOf(RearDesktopPolicy.DEFAULT_DENSITY));
-        BACKUP_STRING_DEFAULTS.put(
-                Constants.KEY_REAR_SCREEN_SCHEDULE_START,
-                DEFAULT_REAR_SCREEN_SCHEDULE_START);
-        BACKUP_STRING_DEFAULTS.put(
-                Constants.KEY_REAR_SCREEN_SCHEDULE_END,
-                DEFAULT_REAR_SCREEN_SCHEDULE_END);
-        BACKUP_STRING_DEFAULTS.put(
-                Constants.KEY_REAR_SCREEN_SCHEDULE_MODE,
-                DEFAULT_REAR_SCREEN_SCHEDULE_MODE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES, DEFAULT_DOUBLE_TAP_WAKE_DISABLED_PACKAGES);
-        BACKUP_STRING_DEFAULTS.put(
-                Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES,
-                DEFAULT_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES);
-        BACKUP_STRING_DEFAULTS.put(
-                Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES,
-                DEFAULT_MUSIC_WIDGET_WHITELIST_PACKAGES);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_APP_WIDGETS, DEFAULT_REAR_APP_WIDGETS);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_DESKTOP_FAVORITES, DEFAULT_REAR_DESKTOP_APPS);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_DESKTOP_RECENTS, DEFAULT_REAR_DESKTOP_APPS);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_RECORD_SHELL_STYLE, DEFAULT_REAR_RECORD_SHELL_STYLE);
-        BACKUP_STRING_DEFAULTS.put(Constants.KEY_REAR_RECORD_SHELL_COLOR, DEFAULT_REAR_RECORD_SHELL_COLOR);
-    }
 
     private PrefsBridge() {
     }
@@ -354,7 +235,7 @@ public final class PrefsBridge {
     }
 
     @NonNull
-    private static SharedPreferences local(@NonNull Context context) {
+    static SharedPreferences local(@NonNull Context context) {
         return context.getSharedPreferences(Constants.PREF_GROUP, Context.MODE_PRIVATE);
     }
 
@@ -380,7 +261,7 @@ public final class PrefsBridge {
     }
 
     /** UI 侧读取：待同步值优先，其次远程并回写缓存，离线时读取本地。 */
-    private static boolean readForUi(@NonNull Context context, @NonNull String key, boolean def) {
+    static boolean readForUi(@NonNull Context context,@NonNull String key, boolean def) {
         return readForUi(local(context), remote(), key, def);
     }
 
@@ -431,7 +312,7 @@ public final class PrefsBridge {
     }
 
     /** UI 双写；服务未连接时保存待同步值，重连后补交到 RemotePreferences。 */
-    private static void writeFromUi(@NonNull Context context, @NonNull String key, boolean value) {
+    static void writeFromUi(@NonNull Context context, @NonNull String key, boolean value) {
         SharedPreferences localPrefs = local(context);
         // 先记待同步值：远程提交成功才清，服务断开 / 写丢 / 进程被杀时重连后会补交，不会被远程旧值回滚。
         localPrefs.edit()
@@ -488,7 +369,7 @@ public final class PrefsBridge {
         return saved;
     }
 
-    private static String readStringForUi(@NonNull Context context, @NonNull String key, @NonNull String def) {
+    static String readStringForUi(@NonNull Context context, @NonNull String key, @NonNull String def) {
         return readStringForUi(local(context), remote(), key, def);
     }
 
@@ -534,7 +415,7 @@ public final class PrefsBridge {
         return value == null ? def : value;
     }
 
-    private static void writeStringFromUi(@NonNull Context context, @NonNull String key, @NonNull String value) {
+    static void writeStringFromUi(@NonNull Context context, @NonNull String key, @NonNull String value) {
         SharedPreferences localPrefs = local(context);
         localPrefs.edit()
                 .putString(key, value)
@@ -702,39 +583,10 @@ public final class PrefsBridge {
 
     @NonNull
     private static String batteryLayoutDefault(@NonNull String key) {
-        switch (key) {
-            case Constants.KEY_BATTERY_RING_SCALE:
-                return DEFAULT_BATTERY_RING_SCALE;
-            case Constants.KEY_BATTERY_RING_STROKE:
-                return DEFAULT_BATTERY_RING_STROKE;
-            case Constants.KEY_BATTERY_PERCENT_TEXT_SIZE:
-                return DEFAULT_BATTERY_PERCENT_TEXT_SIZE;
-            case Constants.KEY_BATTERY_PERCENT_TEXT_WEIGHT:
-                return DEFAULT_BATTERY_PERCENT_TEXT_WEIGHT;
-            case Constants.KEY_BATTERY_RING_TRACK:
-                return DEFAULT_BATTERY_RING_TRACK;
-            case Constants.KEY_BATTERY_RING_STYLE:
-                return DEFAULT_BATTERY_RING_STYLE;
-            case Constants.KEY_BATTERY_LOW_THRESHOLD:
-                return DEFAULT_BATTERY_LOW_THRESHOLD;
-            case Constants.KEY_BATTERY_CHARGE_SWEEP:
-                return DEFAULT_BATTERY_CHARGE_SWEEP;
-            case Constants.KEY_BATTERY_PERCENT_SHADOW:
-                return DEFAULT_BATTERY_PERCENT_SHADOW;
-            case Constants.KEY_BATTERY_MUSIC_COLOR:
-                return DEFAULT_BATTERY_MUSIC_COLOR;
-            case Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING:
-                return DEFAULT_BATTERY_MUSIC_COLOR_CHARGING;
-            case Constants.KEY_BATTERY_RING_AOD:
-                return DEFAULT_BATTERY_RING_AOD;
-            case Constants.KEY_BATTERY_RING_AOD_STROKE:
-                return DEFAULT_BATTERY_RING_AOD_STROKE;
-            case Constants.KEY_BATTERY_PERCENT_OFFSET_Y:
-                return DEFAULT_BATTERY_PERCENT_OFFSET_Y;
-            default:
-                // 水平偏移（含左右分侧键）：空串 = 该侧没调过，按该侧默认值来。
-                return DEFAULT_BATTERY_PERCENT_OFFSET_X;
-        }
+        // 水平偏移（含左右分侧键）的默认值是空串：该侧没调过，按该侧默认值来。
+        PrefRegistry.Spec spec = PrefRegistry.find(key);
+        return spec != null && spec.defaultValue instanceof String value
+                ? value : DEFAULT_BATTERY_PERCENT_OFFSET_X;
     }
 
     @NonNull
@@ -934,7 +786,7 @@ public final class PrefsBridge {
     }
 
     @NonNull
-    private static String normalizeRearScreenScheduleMode(@Nullable String value) {
+    static String normalizeRearScreenScheduleMode(@Nullable String value) {
         if (Constants.REAR_SCREEN_SCHEDULE_MODE_OFF.equals(value)
                 || Constants.REAR_SCREEN_SCHEDULE_MODE_DOZE.equals(value)) {
             return value;
@@ -942,187 +794,18 @@ public final class PrefsBridge {
         return DEFAULT_REAR_SCREEN_SCHEDULE_MODE;
     }
 
-    /**
-     * 导出会改变行为/观感的偏好（布尔值转成 "true"/"false"，其余保持字符串）。
-     * 顺序与 [BACKUP_BOOLEAN_DEFAULTS] / [BACKUP_STRING_DEFAULTS] 一致，方便人工比对。
-     */
+    /** 导出会改变行为/观感的偏好（布尔值转成 "true"/"false"，其余保持字符串）。 */
     @NonNull
-    public static Map<String, String> exportPreferencesForBackup(@NonNull Context context) {        Map<String, String> values = new LinkedHashMap<>();
-        for (Map.Entry<String, Boolean> entry : BACKUP_BOOLEAN_DEFAULTS.entrySet()) {
-            // 本地专用的界面设置远程里没有：走远程读会拿到默认值，还会把默认值写回本地。
-            boolean value = LOCAL_ONLY_KEYS.contains(entry.getKey())
-                    ? local(context).getBoolean(entry.getKey(), entry.getValue())
-                    : readForUi(context, entry.getKey(), entry.getValue());
-            values.put(entry.getKey(), String.valueOf(value));
-        }
-        for (Map.Entry<String, String> entry : BACKUP_STRING_DEFAULTS.entrySet()) {
-            String key = entry.getKey();
-            String value;
-            if (Constants.KEY_BOTTOM_BAR_STYLE.equals(key)) {
-                // 底栏样式要按旧版两个布尔解析，不能直接读原值。
-                value = readBottomBarStyle(context);
-            } else if (LOCAL_ONLY_KEYS.contains(key)) {
-                value = local(context).getString(key, entry.getValue());
-            } else {
-                value = readStringForUi(context, key, entry.getValue());
-            }
-            values.put(key, value);
-        }
-        return values;
+    public static Map<String, String> exportPreferencesForBackup(@NonNull Context context) {
+        return PreferenceBackup.export(context);
     }
 
-    /**
-     * 把备份里的偏好写回（本地 + 远程双写）。文件里缺的键保持当前值，
-     * 所以旧备份不会清掉新版本新增的键。
-     *
-     * @return 实际写入的键数量
-     */
+    /** 把备份里的偏好写回，返回实际写入的键数量；缺失或非法的键保持当前值。 */
     public static int applyPreferencesFromBackup(
             @NonNull Context context,
             @NonNull Map<String, String> values
     ) {
-        int applied = 0;
-        for (Map.Entry<String, Boolean> entry : BACKUP_BOOLEAN_DEFAULTS.entrySet()) {
-            String raw = values.get(entry.getKey());
-            if (raw == null) continue;
-            String trimmed = raw.trim();
-            boolean value;
-            if ("true".equalsIgnoreCase(trimmed) || "1".equals(trimmed)) {
-                value = true;
-            } else if ("false".equalsIgnoreCase(trimmed) || "0".equals(trimmed)) {
-                value = false;
-            } else {
-                continue; // 不认识的值不写，保持当前设置
-            }
-            if (LOCAL_ONLY_KEYS.contains(entry.getKey())) {
-                local(context).edit().putBoolean(entry.getKey(), value).apply();
-            } else {
-                writeFromUi(context, entry.getKey(), value);
-            }
-            applied++;
-        }
-        for (String key : BACKUP_STRING_DEFAULTS.keySet()) {
-            String normalized = normalizeBackupString(key, values.get(key));
-            if (normalized == null) continue; // 缺失或非法：保持当前设置，不把脏值写进 Hook
-            if (Constants.KEY_BOTTOM_BAR_STYLE.equals(key)) {
-                writeBottomBarStyle(context, normalized);
-            } else if (LOCAL_ONLY_KEYS.contains(key)) {
-                local(context).edit().putString(key, normalized).apply();
-            } else {
-                writeStringFromUi(context, key, normalized);
-            }
-            applied++;
-        }
-        if (!values.containsKey(Constants.KEY_BOTTOM_BAR_STYLE)
-                && (values.containsKey(Constants.KEY_FLOATING_NAV_BAR)
-                    || values.containsKey(Constants.KEY_LIQUID_GLASS))) {
-            writeBottomBarStyle(context,
-                    readFloatingNavBar(context)
-                            ? (readLiquidGlass(context) ? "liquid" : "floating")
-                            : "standard");
-        }
-        return applied;
-    }
-
-    /**
-     * 恢复备份时逐键校验：与 UI 写入同一套规范化口径，非法值返回 null（跳过，保持当前值）。
-     * 备份文件可能被手改或损坏，不能把 1ms 息屏这类脏值原样写进 Hook。
-     */
-    @Nullable
-    static String normalizeBackupString(@NonNull String key, @Nullable String raw) {
-        if (raw == null) return null;
-        String value = raw.trim();
-        switch (key) {
-            case Constants.KEY_BATTERY_COLOR_IDLE:
-            case Constants.KEY_BATTERY_COLOR_CHARGING:
-            case Constants.KEY_BATTERY_COLOR_LOW:
-            case Constants.KEY_BATTERY_PERCENT_COLOR_IDLE:
-            case Constants.KEY_BATTERY_PERCENT_COLOR_CHARGING:
-            case Constants.KEY_BATTERY_PERCENT_COLOR_LOW:
-                return value.isEmpty() || value.matches("#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})") ? value : null;
-            case Constants.KEY_BATTERY_PERCENT_POSITION:
-                return value.equals("off") || value.equals("left") || value.equals("right") ? value : null;
-            case Constants.KEY_BATTERY_RING_TRACK:
-            case Constants.KEY_BATTERY_CHARGE_SWEEP:
-            case Constants.KEY_BATTERY_PERCENT_SHADOW:
-            case Constants.KEY_BATTERY_RING_AOD:
-            case Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING:
-                return value.equals("0") || value.equals("1") ? value : null;
-            case Constants.KEY_BATTERY_MUSIC_COLOR:
-                // 关 / 鲜艳色 / 小米取色，见 BatteryMusicColor。
-                return value.equals("0") || value.equals("1") || value.equals("2") ? value : null;
-            case Constants.KEY_BATTERY_RING_STYLE:
-                return value.equals("contour") || value.equals("twin") ? value : null;
-            case Constants.KEY_REAR_LYRIC_SOURCE:
-                return LyricSourceMode.fromPref(value).getPrefValue().equals(value) ? value : null;
-            case Constants.KEY_REAR_MUSIC_CARD_COLOR:
-                return RearMusicCardColor.fromPref(value).getPrefValue().equals(value) ? value : null;
-            case Constants.KEY_REAR_LYRIC_STYLE: {
-                // 读出来再写回去：未知字段丢掉、越界值夹回范围；整段读不出来时不恢复这一项。
-                LyricStyle style = LyricStyle.decodeOrNull(value);
-                return style == null ? null : LyricStyle.encode(style);
-            }
-            case Constants.KEY_REAR_LYRIC_APPS: {
-                Map<String, LyricAppSetting> apps = LyricAppSettings.decodeOrNull(value);
-                return apps == null ? null : LyricAppSettings.encode(apps);
-            }
-            case Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT:
-            case Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT:
-                // 空串表示「该侧没调过」，是合法值。
-                return value.isEmpty() || value.matches("-?\\d{1,4}") ? value : null;
-            case Constants.KEY_BATTERY_PERCENT_OFFSET_Y:
-            case Constants.KEY_BATTERY_RING_SCALE:
-            case Constants.KEY_BATTERY_RING_STROKE:
-            case Constants.KEY_BATTERY_RING_AOD_STROKE:
-            case Constants.KEY_BATTERY_PERCENT_TEXT_SIZE:
-            case Constants.KEY_BATTERY_PERCENT_TEXT_WEIGHT:
-            case Constants.KEY_BATTERY_LOW_THRESHOLD:
-                // 数值项读取时会再夹进各自区间，这里只挡掉非数字。
-                return value.matches("-?\\d{1,4}") ? value : null;
-            case Constants.KEY_AUTO_WALLPAPER_INTERVAL_MINUTES:
-            case Constants.KEY_REAR_SCREEN_OFF_TIMEOUT:
-                return normalizePanelStringValue(key, value);
-            case Constants.KEY_AUTO_WALLPAPER_ORDER:
-                return AutoWallpaperRotationPolicy.normalizeOrder(value);
-            case Constants.KEY_REAR_SCREEN_SCHEDULE_START:
-            case Constants.KEY_REAR_SCREEN_SCHEDULE_END:
-                return value.matches("\\d{1,2}:\\d{2}")
-                        ? RearScreenSchedule.normalize(value, value)
-                        : null;
-            case Constants.KEY_REAR_SCREEN_SCHEDULE_MODE:
-                return normalizeRearScreenScheduleMode(value);
-            case Constants.KEY_SETTINGS_ENTRY:
-                return normalizeSettingsEntry(value).equals(value) ? value : null;
-            case Constants.KEY_BOTTOM_BAR_STYLE:
-                return "standard".equals(value) || "floating".equals(value)
-                        || "liquid".equals(value) || "glass".equals(value) ? value : null;
-            case Constants.KEY_REAR_RECORD_SHELL_STYLE:
-                return "full".equals(value) || "half".equals(value) ? value : null;
-            case Constants.KEY_REAR_RECORD_SHELL_COLOR:
-                // 空串表示跟随本机背壳颜色；颜色代码是两位大写字母，不认识的代码读取时回退到本机颜色。
-                return value.isEmpty() || value.matches("[A-Z]{2}") ? value : null;
-            case Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES:
-            case Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES:
-            case Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES:
-                // 包名列表：按同一套编码重新规范化，非法项直接丢掉。
-                return hook.HyperBackscreen.common.PackageListCodec.encode(
-                        hook.HyperBackscreen.common.PackageListCodec.parse(value));
-            case Constants.KEY_REAR_DESKTOP_DENSITY:
-                return RearDesktopPolicy.normalizeDensity(value);
-            case Constants.KEY_REAR_APP_WIDGETS:
-                return hook.HyperBackscreen.common.RearWidgetList.encode(
-                        hook.HyperBackscreen.common.RearWidgetList.parse(value));
-            case Constants.KEY_REAR_DESKTOP_FAVORITES:
-                return RearDesktopAppList.encode(
-                        RearDesktopAppList.parse(value, RearDesktopAppList.MAX_FAVORITES),
-                        RearDesktopAppList.MAX_FAVORITES);
-            case Constants.KEY_REAR_DESKTOP_RECENTS:
-                return RearDesktopAppList.encode(
-                        RearDesktopAppList.parse(value, RearDesktopAppList.MAX_RECENTS),
-                        RearDesktopAppList.MAX_RECENTS);
-            default:
-                return null;
-        }
+        return PreferenceBackup.apply(context, values);
     }
 
     public static boolean writeEnable18ProFeaturesFromUi(@NonNull Context context, boolean enabled) {
@@ -1196,10 +879,12 @@ public final class PrefsBridge {
                 .putString(Constants.KEY_APP_CARD_INSTALL_REQUEST_ID, requestId);
         if (saved) {
             editor.remove(PENDING_UI_PREFIX + Constants.KEY_ENABLE_APP_CARD)
-                    .remove(PENDING_UI_PREFIX + Constants.KEY_APP_CARD_INSTALL_REQUEST);
+                    .remove(PENDING_UI_PREFIX + Constants.KEY_APP_CARD_INSTALL_REQUEST)
+                    .remove(PENDING_UI_PREFIX + Constants.KEY_APP_CARD_INSTALL_REQUEST_ID);
         } else {
             editor.putBoolean(PENDING_UI_PREFIX + Constants.KEY_ENABLE_APP_CARD, true)
-                    .putBoolean(PENDING_UI_PREFIX + Constants.KEY_APP_CARD_INSTALL_REQUEST, true);
+                    .putBoolean(PENDING_UI_PREFIX + Constants.KEY_APP_CARD_INSTALL_REQUEST, true)
+                    .putString(PENDING_UI_PREFIX + Constants.KEY_APP_CARD_INSTALL_REQUEST_ID, requestId);
         }
         editor.apply();
         DiagnosticLogStore.recordLocalAsync(context,
@@ -2145,12 +1830,8 @@ public final class PrefsBridge {
     }
 
     static boolean isPanelWritableKey(@Nullable String key) {
-        return Constants.KEY_DISABLE_LONG_PRESS_EDIT.equals(key)
-                || Constants.KEY_REMOVE_WALLPAPER_LIMIT.equals(key)
-                || Constants.KEY_ENABLE_BATTERY_RING.equals(key)
-                || Constants.KEY_REMOVE_APP_CARD_LIMIT.equals(key)
-                || Constants.KEY_ENABLE_REAR_LYRIC.equals(key)
-                || Constants.KEY_REAR_LYRIC_IN_AOD.equals(key);
+        PrefRegistry.Spec spec = PrefRegistry.find(key);
+        return spec != null && spec.panelWritable;
     }
 
     static boolean applyPanelPreference(@NonNull Context context,
@@ -2172,360 +1853,13 @@ public final class PrefsBridge {
         }
     }
 
-    static boolean flushPanelPreference(@NonNull Context context,
-                                        @NonNull String key) {
-        if (!isPanelWritableKey(key)) return false;
-        SharedPreferences localPrefs = local(context);
-        String pendingKey = PENDING_PANEL_PREFIX + key;
-        if (!localPrefs.contains(pendingKey)) return true;
-        XposedService service = ModuleApp.getService();
-        if (service == null) return false;
-        try {
-            boolean value = localPrefs.getBoolean(pendingKey, false);
-            SharedPreferences remotePrefs = service.getRemotePreferences(Constants.PREF_GROUP);
-            if (!remotePrefs.edit().putBoolean(key, value).commit()) return false;
-            if (!localPrefs.edit().putBoolean(key, value).remove(pendingKey).commit()) return false;
-            return true;
-        } catch (Throwable e) {
-            Log.w(TAG, "Failed to flush panel preference " + key, e);
-            return false;
-        }
-    }
-
-    /** 服务就绪时先补交待同步值，再对齐远程、本地和默认值；补交失败的值继续保留。 */
+    /** 服务就绪时先补交待同步值，再同步远程、本地和默认值；补交失败的值继续保留。 */
     public static void syncOnServiceAvailable(@NonNull Context context, @NonNull XposedService service) {
         try {
             SharedPreferences localPrefs = local(context);
             SharedPreferences remotePrefs = service.getRemotePreferences(Constants.PREF_GROUP);
-            flushPanelPreference(context, Constants.KEY_DISABLE_LONG_PRESS_EDIT);
-            flushPanelPreference(context, Constants.KEY_REMOVE_WALLPAPER_LIMIT);
-            flushPanelPreference(context, Constants.KEY_ENABLE_BATTERY_RING);
-            flushPanelPreference(context, Constants.KEY_REMOVE_APP_CARD_LIMIT);
-            flushPanelPreference(context, Constants.KEY_ENABLE_REAR_LYRIC);
-            flushPanelPreference(context, Constants.KEY_REAR_LYRIC_IN_AOD);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_DISABLE_LONG_PRESS_EDIT);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_ENABLE_APP_CARD);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_APP_CARD_INSTALL_REQUEST);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_ENABLE_18_PRO_FEATURES);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_ENABLE_BATTERY_RING);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REMOVE_WALLPAPER_LIMIT);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REMOVE_APP_CARD_LIMIT);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_FIX_REAR_SCREEN_APPLY);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_FACE_ENROLLMENT_COMPAT);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_KEEP_REAR_SCREEN_ON_IN_GAME);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_SCREEN_SCHEDULE_ENABLED);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_DISABLE_REAR_SCREEN_COVER);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_DISABLE_DOUBLE_TAP_WAKE);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_THEME_SETTINGS_SHORTCUT);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_VIDEO_RESUME);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_VIDEO_UNLOCK_LIMITS);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_VIDEO_KEEP_AUDIO);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_ENABLE_REAR_LYRIC);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_PROGRESS);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN);
-            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_AVOID_CAMERA);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES);
-            boolean pendingWidgets = localPrefs.contains(PENDING_UI_PREFIX + Constants.KEY_REAR_APP_WIDGETS);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_APP_WIDGETS);
-            if (pendingWidgets && !localPrefs.contains(PENDING_UI_PREFIX + Constants.KEY_REAR_APP_WIDGETS)) {
-                notifyRearWidgets(context);
-            }
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_DESKTOP_FAVORITES);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_DESKTOP_RECENTS);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_COLOR_IDLE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_COLOR_CHARGING);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_COLOR_LOW);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_COLOR_IDLE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_COLOR_CHARGING);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_COLOR_LOW);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_POSITION);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_SOURCE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_STYLE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_APPS);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_COLOR);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_OFFSET_Y);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_SCALE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_STROKE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_TEXT_SIZE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_TRACK);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_STYLE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_LOW_THRESHOLD);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_CHARGE_SWEEP);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_PERCENT_SHADOW);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_MUSIC_COLOR);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_AOD);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_BATTERY_RING_AOD_STROKE);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_AUTO_WALLPAPER_INTERVAL_MINUTES);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_AUTO_WALLPAPER_ORDER);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_OFF_TIMEOUT);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_SETTINGS_ENTRY);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_START);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_END);
-            flushUiStringPreference(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_MODE);
-            flushUiStringPreference(localPrefs, remotePrefs, Constants.KEY_REAR_DESKTOP_DENSITY);
-            syncSavedStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_DESKTOP_DENSITY);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_DISABLE_LONG_PRESS_EDIT, DEFAULT_DISABLE_LONG_PRESS_EDIT);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REMOVE_WALLPAPER_LIMIT, DEFAULT_REMOVE_WALLPAPER_LIMIT);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REMOVE_APP_CARD_LIMIT, DEFAULT_REMOVE_APP_CARD_LIMIT);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_FIX_REAR_SCREEN_APPLY, DEFAULT_FIX_REAR_SCREEN_APPLY);
-            syncFaceEnrollmentCompatKey(localPrefs, remotePrefs);
-            syncBooleanKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_KEEP_REAR_SCREEN_ON_IN_GAME,
-                    DEFAULT_KEEP_REAR_SCREEN_ON_IN_GAME);
-            syncBooleanKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_ENABLED,
-                    DEFAULT_REAR_SCREEN_SCHEDULE_ENABLED);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_ENABLE_APP_CARD, DEFAULT_ENABLE_APP_CARD);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_APP_CARD_INSTALL_REQUEST, false);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_ENABLE_18_PRO_FEATURES, DEFAULT_ENABLE_18_PRO_FEATURES);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_ENABLE_BATTERY_RING, DEFAULT_ENABLE_BATTERY_RING);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_DISABLE_REAR_SCREEN_COVER, DEFAULT_DISABLE_REAR_SCREEN_COVER);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_DISABLE_DOUBLE_TAP_WAKE, DEFAULT_DISABLE_DOUBLE_TAP_WAKE);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_THEME_SETTINGS_SHORTCUT, DEFAULT_THEME_SETTINGS_SHORTCUT);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_VIDEO_RESUME, DEFAULT_REAR_VIDEO_RESUME);
-            syncBooleanKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_VIDEO_UNLOCK_LIMITS,
-                    DEFAULT_REAR_VIDEO_UNLOCK_LIMITS);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_VIDEO_KEEP_AUDIO, DEFAULT_REAR_VIDEO_KEEP_AUDIO);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_ENABLE_REAR_LYRIC, DEFAULT_ENABLE_REAR_LYRIC);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
-            syncBooleanKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_MUSIC_CARD_PROGRESS,
-                    DEFAULT_REAR_MUSIC_CARD_PROGRESS);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
-            syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_DOUBLE_TAP_WAKE_DISABLED_PACKAGES,
-                    DEFAULT_DOUBLE_TAP_WAKE_DISABLED_PACKAGES);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES,
-                    DEFAULT_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES,
-                    DEFAULT_MUSIC_WIDGET_WHITELIST_PACKAGES);
-            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_APP_WIDGETS, DEFAULT_REAR_APP_WIDGETS);
-            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_DESKTOP_FAVORITES, DEFAULT_REAR_DESKTOP_APPS);
-            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_DESKTOP_RECENTS, DEFAULT_REAR_DESKTOP_APPS);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_COLOR_IDLE,
-                    DEFAULT_BATTERY_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_COLOR_CHARGING,
-                    DEFAULT_BATTERY_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_COLOR_LOW,
-                    DEFAULT_BATTERY_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_COLOR_IDLE,
-                    DEFAULT_BATTERY_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_COLOR_CHARGING,
-                    DEFAULT_BATTERY_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_COLOR_LOW,
-                    DEFAULT_BATTERY_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_POSITION,
-                    DEFAULT_BATTERY_PERCENT_POSITION);
-            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_SOURCE, DEFAULT_REAR_LYRIC_SOURCE);
-            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_STYLE, DEFAULT_REAR_LYRIC_STYLE);
-            syncStringKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_APPS, DEFAULT_REAR_LYRIC_APPS);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_MUSIC_CARD_COLOR,
-                    DEFAULT_REAR_MUSIC_CARD_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_OFFSET_X,
-                    DEFAULT_BATTERY_PERCENT_OFFSET_X);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_OFFSET_X_LEFT,
-                    DEFAULT_BATTERY_PERCENT_OFFSET_X);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_OFFSET_X_RIGHT,
-                    DEFAULT_BATTERY_PERCENT_OFFSET_X);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_OFFSET_Y,
-                    DEFAULT_BATTERY_PERCENT_OFFSET_Y);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_RING_SCALE,
-                    DEFAULT_BATTERY_RING_SCALE);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_RING_STROKE,
-                    DEFAULT_BATTERY_RING_STROKE);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_TEXT_SIZE,
-                    DEFAULT_BATTERY_PERCENT_TEXT_SIZE);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_RING_TRACK,
-                    DEFAULT_BATTERY_RING_TRACK);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_RING_STYLE,
-                    DEFAULT_BATTERY_RING_STYLE);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_LOW_THRESHOLD,
-                    DEFAULT_BATTERY_LOW_THRESHOLD);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_CHARGE_SWEEP,
-                    DEFAULT_BATTERY_CHARGE_SWEEP);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_PERCENT_SHADOW,
-                    DEFAULT_BATTERY_PERCENT_SHADOW);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_MUSIC_COLOR,
-                    DEFAULT_BATTERY_MUSIC_COLOR);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING,
-                    DEFAULT_BATTERY_MUSIC_COLOR_CHARGING);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_RING_AOD,
-                    DEFAULT_BATTERY_RING_AOD);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_BATTERY_RING_AOD_STROKE,
-                    DEFAULT_BATTERY_RING_AOD_STROKE);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_AUTO_WALLPAPER_INTERVAL_MINUTES,
-                    DEFAULT_AUTO_WALLPAPER_INTERVAL_MINUTES);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_AUTO_WALLPAPER_ORDER,
-                    DEFAULT_AUTO_WALLPAPER_ORDER);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_OFF_TIMEOUT,
-                    DEFAULT_REAR_SCREEN_OFF_TIMEOUT);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_SETTINGS_ENTRY,
-                    DEFAULT_SETTINGS_ENTRY);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_START,
-                    DEFAULT_REAR_SCREEN_SCHEDULE_START);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_END,
-                    DEFAULT_REAR_SCREEN_SCHEDULE_END);
-            syncStringKey(
-                    localPrefs,
-                    remotePrefs,
-                    Constants.KEY_REAR_SCREEN_SCHEDULE_MODE,
-                    DEFAULT_REAR_SCREEN_SCHEDULE_MODE);
-            // 兜底：上面的清单是逐键写的，新加的键容易漏（曾漏过数字字重等）。
-            // 这里把所有残留的待同步值按类型补交，再把所有可备份的远程键对齐一遍。
-            for (Map.Entry<String, ?> entry : new java.util.HashMap<>(localPrefs.getAll()).entrySet()) {
-                String pendingKey = entry.getKey();
-                if (!pendingKey.startsWith(PENDING_UI_PREFIX)) continue;
-                String key = pendingKey.substring(PENDING_UI_PREFIX.length());
-                if (entry.getValue() instanceof Boolean) {
-                    flushUiBooleanPreference(localPrefs, remotePrefs, key);
-                } else if (entry.getValue() instanceof String) {
-                    flushUiStringPreference(localPrefs, remotePrefs, key);
-                }
-            }
-            for (Map.Entry<String, String> entry : BACKUP_STRING_DEFAULTS.entrySet()) {
-                if (LOCAL_ONLY_KEYS.contains(entry.getKey())) continue;
-                syncStringKey(localPrefs, remotePrefs, entry.getKey(), entry.getValue());
-            }
+            PreferenceSync.run(localPrefs, remotePrefs, () -> notifyRearWidgets(context),
+                    (key, error) -> Log.w(TAG, "Preference sync failed for " + key, error));
             long pending = localPrefs.getAll().keySet().stream()
                     .filter(key -> key.startsWith(PENDING_UI_PREFIX) || key.startsWith(PENDING_PANEL_PREFIX))
                     .count();
@@ -2533,102 +1867,6 @@ public final class PrefsBridge {
         } catch (Throwable e) {
             Log.w(TAG, "Failed to sync prefs on service available", e);
             DiagnosticLogStore.recordLocalAsync(context, "preference_reconciliation failed error=" + e.getClass().getSimpleName());
-        }
-    }
-
-    private static void flushUiBooleanPreference(@NonNull SharedPreferences localPrefs,
-                                                 @NonNull SharedPreferences remotePrefs,
-                                                 @NonNull String key) {
-        String pendingKey = PENDING_UI_PREFIX + key;
-        if (!localPrefs.contains(pendingKey)) return;
-        boolean value = localPrefs.getBoolean(pendingKey, localPrefs.getBoolean(key, false));
-        if (remotePrefs.edit().putBoolean(key, value).commit()) {
-            localPrefs.edit().putBoolean(key, value).remove(pendingKey).commit();
-        }
-    }
-
-    private static void flushUiStringPreference(@NonNull SharedPreferences localPrefs,
-                                                @NonNull SharedPreferences remotePrefs,
-                                                @NonNull String key) {
-        String pendingKey = PENDING_UI_PREFIX + key;
-        if (!localPrefs.contains(pendingKey)) return;
-        String value = localPrefs.getString(pendingKey, localPrefs.getString(key, ""));
-        if (value == null) value = "";
-        if (remotePrefs.edit().putString(key, value).commit()) {
-            localPrefs.edit().putString(key, value).remove(pendingKey).commit();
-        }
-    }
-
-    /**
-     * 原本只存在本地的键改为同步：已有远程值优先并回写本地；远程没有时只迁移本地实际保存过的值，
-     * 两边都没有时不写默认值（读取方按默认处理）。
-     */
-    static void syncSavedStringKey(@NonNull SharedPreferences localPrefs,
-                                   @NonNull SharedPreferences remotePrefs,
-                                   @NonNull String key) {
-        if (localPrefs.contains(PENDING_UI_PREFIX + key)) return;
-        if (remotePrefs.contains(key)) {
-            localPrefs.edit().putString(key, remotePrefs.getString(key, null)).apply();
-        } else if (localPrefs.contains(key)) {
-            remotePrefs.edit().putString(key, localPrefs.getString(key, null)).apply();
-        }
-    }
-
-    private static void syncBooleanKey(@NonNull SharedPreferences localPrefs,
-                                       @NonNull SharedPreferences remotePrefs,
-                                       @NonNull String key,
-                                       boolean def) {
-        if (localPrefs.contains(PENDING_UI_PREFIX + key)) return;
-        if (remotePrefs.contains(key)) {
-            localPrefs.edit().putBoolean(key, remotePrefs.getBoolean(key, def)).apply();
-        } else if (localPrefs.contains(key)) {
-            remotePrefs.edit().putBoolean(key, localPrefs.getBoolean(key, def)).apply();
-        } else {
-            remotePrefs.edit().putBoolean(key, def).apply();
-            localPrefs.edit().putBoolean(key, def).apply();
-        }
-    }
-
-    /**
-     * 人脸兼容的首次同步：新键从未写过时，把旧开关（fix_rear_screen_apply）的值抄过来。
-     *
-     * <p>不能直接用 {@link #syncBooleanKey}：它在两边都没有键时会写入默认值 false，
-     * 那样「未写过」这个信号就丢了，老用户升级后已开的人脸兼容会被静默关掉。
-     */
-    private static void syncFaceEnrollmentCompatKey(@NonNull SharedPreferences localPrefs,
-                                                    @NonNull SharedPreferences remotePrefs) {
-        String key = Constants.KEY_FACE_ENROLLMENT_COMPAT;
-        if (localPrefs.contains(PENDING_UI_PREFIX + key)) return;
-        if (remotePrefs.contains(key)) {
-            localPrefs.edit()
-                    .putBoolean(key, remotePrefs.getBoolean(key, DEFAULT_FACE_ENROLLMENT_COMPAT))
-                    .apply();
-            return;
-        }
-        boolean migrated = DEFAULT_FACE_ENROLLMENT_COMPAT;
-        if (remotePrefs.contains(Constants.KEY_FIX_REAR_SCREEN_APPLY)) {
-            migrated = remotePrefs.getBoolean(
-                    Constants.KEY_FIX_REAR_SCREEN_APPLY, DEFAULT_FIX_REAR_SCREEN_APPLY);
-        } else if (localPrefs.contains(Constants.KEY_FIX_REAR_SCREEN_APPLY)) {
-            migrated = localPrefs.getBoolean(
-                    Constants.KEY_FIX_REAR_SCREEN_APPLY, DEFAULT_FIX_REAR_SCREEN_APPLY);
-        }
-        remotePrefs.edit().putBoolean(key, migrated).apply();
-        localPrefs.edit().putBoolean(key, migrated).apply();
-    }
-
-    private static void syncStringKey(@NonNull SharedPreferences localPrefs,
-                                      @NonNull SharedPreferences remotePrefs,
-                                      @NonNull String key,
-                                      @NonNull String def) {
-        if (localPrefs.contains(PENDING_UI_PREFIX + key)) return;
-        if (remotePrefs.contains(key)) {
-            localPrefs.edit().putString(key, remotePrefs.getString(key, def)).apply();
-        } else if (localPrefs.contains(key)) {
-            remotePrefs.edit().putString(key, localPrefs.getString(key, def)).apply();
-        } else {
-            remotePrefs.edit().putString(key, def).apply();
-            localPrefs.edit().putString(key, def).apply();
         }
     }
 

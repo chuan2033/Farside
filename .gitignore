@@ -24,6 +24,7 @@ aegis.properties
 # ---- 内部文档（只在本地维护）----
 AGENTS.md
 Farside 交接文档.md
+docs/项目规范.md
 
 # 发行说明只在本地维护，不上传
 docs/release-notes/

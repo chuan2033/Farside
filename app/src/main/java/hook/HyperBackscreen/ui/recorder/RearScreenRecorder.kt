@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import hook.HyperBackscreen.R
 import hook.HyperBackscreen.common.Constants
+import hook.HyperBackscreen.common.RootShell
 import java.io.File
 import java.io.FileDescriptor
 import java.io.FileInputStream

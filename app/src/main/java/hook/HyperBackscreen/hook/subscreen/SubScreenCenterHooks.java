@@ -50,6 +50,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import hook.HyperBackscreen.bridge.PrefsBridge;
+import hook.HyperBackscreen.common.AutoWallpaperRotationPolicy;
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.NativeRearFeatures;
 import hook.HyperBackscreen.panel.RearDesktopPanel;

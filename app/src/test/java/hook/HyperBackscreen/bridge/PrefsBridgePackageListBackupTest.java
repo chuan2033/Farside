@@ -14,8 +14,8 @@ public class PrefsBridgePackageListBackupTest {
                 Constants.KEY_DOUBLE_TAP_SLEEP_DISABLED_PACKAGES,
                 Constants.KEY_MUSIC_WIDGET_WHITELIST_PACKAGES}) {
             assertEquals("com.a.music\ncom.b.player",
-                    PrefsBridge.normalizeBackupString(key, " com.a.music, not a package ;com.b.player "));
-            assertEquals("", PrefsBridge.normalizeBackupString(key, ""));
+                    PrefRegistry.normalizeBackup(key, " com.a.music, not a package ;com.b.player "));
+            assertEquals("", PrefRegistry.normalizeBackup(key, ""));
         }
     }
 }

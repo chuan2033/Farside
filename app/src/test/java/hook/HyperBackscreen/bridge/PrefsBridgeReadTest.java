@@ -1,13 +1,6 @@
 package hook.HyperBackscreen.bridge;
 
-import android.content.SharedPreferences;
 import org.junit.Test;
-
-import java.lang.reflect.Proxy;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.HashSet;
-import java.util.Set;
 
 import hook.HyperBackscreen.common.Constants;
 
@@ -143,64 +136,4 @@ public class PrefsBridgeReadTest {
         assertEquals("cached.package", PrefsBridge.readStringForUi(local.prefs, null, PACKAGES, ""));
     }
 
-    /** Only the read/cache operations under test; unexpected API calls fail the test. */
-    @Test public void rearDesktopDensityMigratesOnlySavedLocalValueAndRemoteWins() {
-        String key = Constants.KEY_REAR_DESKTOP_DENSITY;
-        MemoryPrefs local = new MemoryPrefs();
-        MemoryPrefs remote = new MemoryPrefs();
-        PrefsBridge.syncSavedStringKey(local.prefs, remote.prefs, key);
-        assertFalse("没保存过的档位不写默认值", remote.values.containsKey(key));
-        assertFalse(local.values.containsKey(key));
-
-        local.values.put(key, "240");
-        PrefsBridge.syncSavedStringKey(local.prefs, remote.prefs, key);
-        assertEquals("240", remote.values.get(key));
-
-        MemoryPrefs upgraded = new MemoryPrefs();
-        MemoryPrefs existing = new MemoryPrefs();
-        upgraded.values.put(key, "240");
-        existing.values.put(key, "320");
-        PrefsBridge.syncSavedStringKey(upgraded.prefs, existing.prefs, key);
-        assertEquals("已有远程值优先", "320", existing.values.get(key));
-        assertEquals("320", upgraded.values.get(key));
-
-        MemoryPrefs pendingLocal = new MemoryPrefs();
-        MemoryPrefs pendingRemote = new MemoryPrefs();
-        pendingLocal.values.put(PENDING + key, "0");
-        pendingRemote.values.put(key, "320");
-        PrefsBridge.syncSavedStringKey(pendingLocal.prefs, pendingRemote.prefs, key);
-        assertFalse("待同步值由补交处理，不被远程旧值覆盖", pendingLocal.values.containsKey(key));
-    }
-
-    private static final class MemoryPrefs {
-        boolean commitSucceeds = true;
-        final Map<String, Object> values = new HashMap<>();
-        final SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(
-                SharedPreferences.class.getClassLoader(), new Class<?>[]{SharedPreferences.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "contains" -> values.containsKey(args[0]);
-                    case "getBoolean", "getString" -> values.getOrDefault(args[0], args[1]);
-                    case "edit" -> editor();
-                    default -> throw new AssertionError(method.getName());
-                });
-
-        private SharedPreferences.Editor editor() {
-            Map<String, Object> staged = new HashMap<>();
-            Set<String> removed = new HashSet<>();
-            return (SharedPreferences.Editor) Proxy.newProxyInstance(
-                    SharedPreferences.Editor.class.getClassLoader(), new Class<?>[]{SharedPreferences.Editor.class},
-                    (proxy, method, args) -> switch (method.getName()) {
-                        case "putBoolean", "putString" -> { staged.put((String) args[0], args[1]); yield proxy; }
-                        case "remove" -> { removed.add((String) args[0]); yield proxy; }
-                        case "apply" -> {
-                            removed.forEach(values::remove); values.putAll(staged); yield null;
-                        }
-                        case "commit" -> {
-                            if (commitSucceeds) { removed.forEach(values::remove); values.putAll(staged); }
-                            yield commitSucceeds;
-                        }
-                        default -> throw new AssertionError(method.getName());
-                    });
-        }
-    }
 }

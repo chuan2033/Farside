@@ -12,13 +12,13 @@ public class BottomBarStyleBackupTest {
     public void backupAcceptsEachNavigationStyle() {
         for (String style : new String[]{"standard", "floating", "liquid", "glass"}) {
             assertEquals(style,
-                    PrefsBridge.normalizeBackupString(Constants.KEY_BOTTOM_BAR_STYLE, "  " + style + "  "));
+                    PrefRegistry.normalizeBackup(Constants.KEY_BOTTOM_BAR_STYLE, "  " + style + "  "));
         }
     }
 
     @Test
     public void backupRejectsUnknownNavigationStyle() {
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BOTTOM_BAR_STYLE, "unknown"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_BOTTOM_BAR_STYLE, "unknown"));
     }
 
     @Test

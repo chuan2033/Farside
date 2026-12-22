@@ -20,47 +20,47 @@ public class BatteryDisplayBackupTest {
     @Test
     public void ringAndPercentColorsAcceptHexAndEmpty() {
         for (String key : COLOR_KEYS) {
-            assertEquals(key, "", PrefsBridge.normalizeBackupString(key, "  "));
-            assertEquals(key, "#FFFFFFFF", PrefsBridge.normalizeBackupString(key, " #FFFFFFFF "));
-            assertEquals(key, "#1dcd3a", PrefsBridge.normalizeBackupString(key, "#1dcd3a"));
+            assertEquals(key, "", PrefRegistry.normalizeBackup(key, "  "));
+            assertEquals(key, "#FFFFFFFF", PrefRegistry.normalizeBackup(key, " #FFFFFFFF "));
+            assertEquals(key, "#1dcd3a", PrefRegistry.normalizeBackup(key, "#1dcd3a"));
         }
     }
 
     @Test
     public void ringAndPercentColorsRejectGarbage() {
         for (String key : COLOR_KEYS) {
-            assertNull(key, PrefsBridge.normalizeBackupString(key, "white"));
-            assertNull(key, PrefsBridge.normalizeBackupString(key, "#12345"));
+            assertNull(key, PrefRegistry.normalizeBackup(key, "white"));
+            assertNull(key, PrefRegistry.normalizeBackup(key, "#12345"));
         }
     }
 
     @Test
     public void percentShadowBackupAcceptsOnlyZeroOrOne() {
-        assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_PERCENT_SHADOW, " 1 "));
-        assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_PERCENT_SHADOW, "0"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_PERCENT_SHADOW, "true"));
+        assertEquals("1", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_PERCENT_SHADOW, " 1 "));
+        assertEquals("0", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_PERCENT_SHADOW, "0"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_PERCENT_SHADOW, "true"));
     }
 
     @Test
     public void musicColorBackupAcceptsTheThreeChoices() {
-        assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "1"));
-        assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, " 0 "));
-        assertEquals("2", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "2"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "3"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR, "on"));
+        assertEquals("1", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR, "1"));
+        assertEquals("0", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR, " 0 "));
+        assertEquals("2", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR, "2"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR, "3"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR, "on"));
     }
 
     @Test
     public void musicColorChargingBackupAcceptsOnlyZeroOrOne() {
-        assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "1"));
-        assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "0"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "2"));
+        assertEquals("1", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "1"));
+        assertEquals("0", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "0"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_MUSIC_COLOR_CHARGING, "2"));
     }
 
     @Test
     public void ringAodBackupAcceptsOnlyZeroOrOne() {
-        assertEquals("1", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_RING_AOD, "1"));
-        assertEquals("0", PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_RING_AOD, " 0 "));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_BATTERY_RING_AOD, "off"));
+        assertEquals("1", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_RING_AOD, "1"));
+        assertEquals("0", PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_RING_AOD, " 0 "));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_BATTERY_RING_AOD, "off"));
     }
 }

@@ -8,7 +8,7 @@ import java.lang.reflect.Modifier;
 import java.util.HashSet;
 
 /**
- * 背屏中心音乐控件判定类（当前混淆名 m2.a / A2.a）的方法形状校验。
+ * 背屏中心音乐控件判定类的方法形状校验。
  *
  * <p>DexKit 只按字符串「unified.music」「music」初筛，同时引用这两个常量的类不止一个
  * （调用方 SmartAssistantManager 一带也会用到），所以命中后还要按形状确认：

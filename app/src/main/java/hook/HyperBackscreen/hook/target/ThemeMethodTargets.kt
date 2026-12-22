@@ -143,4 +143,16 @@ internal object ThemeMethodTargets {
         ),
         pickFirstWhenAmbiguous = true,
     )
+
+    val all: List<MethodTarget> = listOf(
+        DEVICE_UTILS_DEVICE,
+        DEVICE_UTILS_MODEL,
+        DEVICE_UTILS_VERSION,
+        ONLINE_SERVICE_VERSION,
+        SETTING_HELPER_CMF,
+        MIUI_UTILS_IS_REAR,
+        DEVICE_UTILS_IS_SUPPORT_REAR,
+        PRESET_REPOSITORY_LIST,
+        REQUEST_URL,
+    )
 }

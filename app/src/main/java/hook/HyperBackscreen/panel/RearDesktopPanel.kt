@@ -75,7 +75,7 @@ internal object RearDesktopPanel {
             } catch (t: Throwable) {
                 Log.w(TAG, "Rear desktop receivers unavailable", t)
             }
-            SwipePanelHost.preloadApps(app)
+            PanelApps.preload(app)
         }
         query(app)
     }
@@ -275,7 +275,7 @@ internal object RearDesktopPanel {
     /** 应用安装、卸载、变更后让面板的应用列表重新加载。 */
     private object PackageReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            SwipePanelHost.invalidateApps(context.applicationContext ?: context)
+            PanelApps.invalidate(context.applicationContext ?: context)
         }
     }
 

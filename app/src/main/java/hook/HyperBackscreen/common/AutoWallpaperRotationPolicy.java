@@ -1,4 +1,4 @@
-package hook.HyperBackscreen.hook.subscreen;
+package hook.HyperBackscreen.common;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;

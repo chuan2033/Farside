@@ -12,8 +12,10 @@ import androidx.annotation.Nullable;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
-import java.util.Set;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 import hook.HyperBackscreen.bridge.PrefsBridge;
 import hook.HyperBackscreen.BuildConfig;
@@ -33,6 +35,7 @@ import hook.HyperBackscreen.hook.system.SystemServerHooks;
 import hook.HyperBackscreen.hook.theme.RearVideoImportHooks;
 import hook.HyperBackscreen.hook.theme.ThemeManagerHooks;
 import hook.HyperBackscreen.hook.theme.ThemeResourceRepair;
+import hook.HyperBackscreen.hook.util.HookSteps;
 
 import io.github.libxposed.api.XposedModule;
 
@@ -55,9 +58,8 @@ import io.github.libxposed.api.XposedModule;
 public class ModuleMain extends XposedModule {
     private final Set<Method> installedMethods = new HashSet<>();
     private final Set<Constructor<?>> installedConstructors = new HashSet<>();
-    private volatile boolean hooksInstalled = false;
-    private volatile boolean themeStoreHooksInstalled = false;
-    private volatile boolean personalAssistantHooksInstalled = false;
+    /** 本进程里各宿主包的安装步骤，键为包名。 */
+    private final Map<String, HookSteps> packageHooks = new HashMap<>();
 
     // 各作用域的 Hook 实现，随本实例各建一份（LSPosed 每进程一个 ModuleMain）。
     private final SystemServerHooks systemServerHooks = new SystemServerHooks(this);
@@ -119,98 +121,80 @@ public class ModuleMain extends XposedModule {
             return;
         }
 
-        if (Constants.PERSONAL_ASSISTANT_PACKAGE.equals(packageName)) {
-            if (personalAssistantHooksInstalled) return;
-            synchronized (this) {
-                if (personalAssistantHooksInstalled) return;
-                try {
-                    installTargetResolver(packageName);
-                    personalAssistantHooks.installPersonalAssistantStoreHooks(param.getClassLoader());
-                    personalAssistantHooksInstalled = true;
-                    log(Log.INFO, Constants.LOG_TAG, "Personal assistant hooks installed");
-                    logNative18ProFeatures();
-                } catch (Throwable throwable) {
-                    log(Log.ERROR, Constants.LOG_TAG,
-                            "Failed to install personal assistant hooks", throwable);
-                }
-            }
-            return;
-        }
-
         if (Constants.SYSTEM_PACKAGE.equals(packageName)) {
             systemServerHooks.installSystemHooksOnce(param.getClassLoader());
             return;
         }
 
-        if (Constants.TARGET_PACKAGE.equals(packageName)) {
-            if (hooksInstalled) return;
-            synchronized (this) {
-                if (hooksInstalled) return;
-                try {
-                    SwipePanelHost.setLoadedModuleApkPath(getModuleApplicationInfo().sourceDir);
-                    installTargetResolver(packageName);
-                    subScreenCenterHooks.installLongPressHooks(param.getClassLoader());
-                    subScreenCenterHooks.installSubscreenAppWidgetGateHooks(param.getClassLoader());
-                    subScreenCenterHooks.installAppCardLimitHook(param.getClassLoader());
-                    subScreenCenterHooks.installModuleEntryClickHook(param.getClassLoader());
-                    subScreenCenterHooks.installQuickPanelDispatchHook(param.getClassLoader());
-                    subScreenCenterHooks.installRearScreenSelectionSyncHook(param.getClassLoader());
-                    subScreenCenterHooks.installAutoWallpaperRotationHooks(param.getClassLoader());
-                    subScreenCenterHooks.installMusicWidgetWhitelistHooks(param.getClassLoader());
-                    // 以下几项各自吞掉异常，失败只影响自己。
-                    rearVideoHooks.install(param.getClassLoader());
-                    rearLyricHooks.install(param.getClassLoader());
-                    miPaletteHooks.install(param.getClassLoader());
-                    rearAppWidgetHooks.install(param.getClassLoader());
-                    subScreenCenterHooks.setLauncherTouchObserver(rearAppWidgetHooks::onLauncherTouch);
-                    hooksInstalled = true;
-                    log(Log.INFO, Constants.LOG_TAG, "Hooks installed for " + Constants.TARGET_PACKAGE);
-                    logNative18ProFeatures();
-                } catch (Throwable throwable) {
-                    log(Log.ERROR, Constants.LOG_TAG, "Failed to install hooks", throwable);
-                }
-            }
-            return;
-        }
-
-        if (Constants.THEME_STORE_PACKAGE.equals(packageName)) {
-            if (themeStoreHooksInstalled) return;
-            synchronized (this) {
-                if (themeStoreHooksInstalled) return;
-                try {
-                    installTargetResolver(packageName);
-                    boolean native18Pro = NativeRearFeatures.isNative();
-                    themeManagerHooks.installWallpaperLimitHook(param.getClassLoader());
-                    // 18 Pro 系列背屏功能的解锁：系统已原生支持时整组不装，交给系统。
-                    if (!native18Pro) {
-                        themeManagerHooks.installThemeDeviceIdentityHooks(param.getClassLoader());
-                        themeManagerHooks.installThemeNetworkDeviceSpoofHook(param.getClassLoader());
-                        themeManagerHooks.installThemeLegacyDownloadHook(param.getClassLoader());
-                        themeManagerHooks.installRearScreenPersonalizationPresetHook(param.getClassLoader());
-                        themeManagerHooks.installThemeAiAppIndexSyncHooks(param.getClassLoader());
-                        themeManagerHooks.installThemeSettingsAiVisibilityHooks(param.getClassLoader());
-                        // 人脸录入数：原生支持的系统能自己读到录入数，AI 伙伴的人脸检查不需要模块补。
-                        themeManagerHooks.installThemeFaceEnrollmentHook(param.getClassLoader());
-                    }
-                    themeResourceRepair.installRearScreenApplyFixHook(param.getClassLoader());
-                    themeManagerHooks.installAiCompanionReuseApplyHook(param.getClassLoader());
-                    themeManagerHooks.installThemeSettingsSelectionSyncHook(param.getClassLoader());
-                    themeManagerHooks.installThemeSettingsShortcutHook(param.getClassLoader());
-                    rearVideoImportHooks.install(param.getClassLoader());
-                    themeStoreHooksInstalled = true;
-                    log(Log.INFO, Constants.LOG_TAG, "Theme store hooks installed");
-                    logNative18ProFeatures();
-                } catch (Throwable throwable) {
-                    log(Log.ERROR, Constants.LOG_TAG, "Failed to install theme store hooks", throwable);
-                }
-            }
-        }
-
+        installPackageHooks(packageName, param.getClassLoader());
     }
 
-    /**
-     * 给背屏中心进程装上目标定位器：DexKit 桥、按宿主版本缓存、判据失配时回退到旧类名。
-     */
+    /** 装上 [packageName] 的全部 Hook；同一进程里重复回调时只补装还没装好的步骤。 */
+    private synchronized void installPackageHooks(@NonNull String packageName, @NonNull ClassLoader classLoader) {
+        HookSteps steps = packageHooks.get(packageName);
+        if (steps == null) {
+            steps = createPackageHooks(packageName);
+            if (steps == null) return;
+            packageHooks.put(packageName, steps);
+        }
+        if (steps.isDone()) return;
+        steps.run(classLoader, (name, error) ->
+                log(Log.ERROR, Constants.LOG_TAG, "Hook step failed: " + packageName + " / " + name, error));
+        log(Log.INFO, Constants.LOG_TAG, steps.isDone()
+                ? "Hooks installed for " + packageName
+                : "Hooks installed for " + packageName + " except: " + steps.pendingNames());
+        log(Log.INFO, Constants.LOG_TAG, "18 Pro rear features native=" + NativeRearFeatures.isNative());
+    }
+
+    /** 各作用域的安装步骤，按顺序执行、互不影响；不认识的包返回 null。目标定位器必须排在用到它的步骤前面。 */
+    @Nullable
+    private HookSteps createPackageHooks(@NonNull String packageName) {
+        HookSteps steps = new HookSteps().add("target resolver", loader -> installTargetResolver(packageName));
+        return switch (packageName) {
+            case Constants.PERSONAL_ASSISTANT_PACKAGE -> steps
+                    .add("widget store", personalAssistantHooks::installPersonalAssistantStoreHooks);
+            case Constants.TARGET_PACKAGE -> steps
+                    .add("module apk path", loader ->
+                            SwipePanelHost.setLoadedModuleApkPath(getModuleApplicationInfo().sourceDir))
+                    .add("long press", subScreenCenterHooks::installLongPressHooks)
+                    .add("app widget gate", subScreenCenterHooks::installSubscreenAppWidgetGateHooks)
+                    .add("app card limit", subScreenCenterHooks::installAppCardLimitHook)
+                    .add("module entry click", subScreenCenterHooks::installModuleEntryClickHook)
+                    .add("quick panel", subScreenCenterHooks::installQuickPanelDispatchHook)
+                    .add("selection sync", subScreenCenterHooks::installRearScreenSelectionSyncHook)
+                    .add("auto wallpaper", subScreenCenterHooks::installAutoWallpaperRotationHooks)
+                    .add("music whitelist", subScreenCenterHooks::installMusicWidgetWhitelistHooks)
+                    .add("rear video", rearVideoHooks::install)
+                    .add("rear lyric", rearLyricHooks::install)
+                    .add("mi palette", miPaletteHooks::install)
+                    .add("rear app widgets", rearAppWidgetHooks::install)
+                    .add("launcher touch observer", loader ->
+                            subScreenCenterHooks.setLauncherTouchObserver(rearAppWidgetHooks::onLauncherTouch));
+            case Constants.THEME_STORE_PACKAGE -> {
+                steps.add("wallpaper limit", themeManagerHooks::installWallpaperLimitHook);
+                // 18 Pro 系列背屏功能的解锁：系统已原生支持时整组不装，交给系统。
+                if (!NativeRearFeatures.isNative()) {
+                    steps.add("device identity", themeManagerHooks::installThemeDeviceIdentityHooks)
+                            .add("network device", themeManagerHooks::installThemeNetworkDeviceSpoofHook)
+                            .add("legacy download", themeManagerHooks::installThemeLegacyDownloadHook)
+                            .add("personalization preset", themeManagerHooks::installRearScreenPersonalizationPresetHook)
+                            .add("AI app index sync", themeManagerHooks::installThemeAiAppIndexSyncHooks)
+                            .add("AI visibility", themeManagerHooks::installThemeSettingsAiVisibilityHooks)
+                            // 人脸录入数：原生支持的系统能自己读到录入数，AI 伙伴的人脸检查不需要模块补。
+                            .add("face enrollment", themeManagerHooks::installThemeFaceEnrollmentHook);
+                }
+                yield steps
+                        .add("apply fix", themeResourceRepair::installRearScreenApplyFixHook)
+                        .add("AI companion reuse", themeManagerHooks::installAiCompanionReuseApplyHook)
+                        .add("settings selection sync", themeManagerHooks::installThemeSettingsSelectionSyncHook)
+                        .add("settings shortcut", themeManagerHooks::installThemeSettingsShortcutHook)
+                        .add("video import", rearVideoImportHooks::install);
+            }
+            default -> null;
+        };
+    }
+
+    /** 给宿主进程装上目标定位器：DexKit 桥与按宿主版本保存的定位缓存。 */
     private void installTargetResolver(@NonNull String packageName) {
         Context context = null;
         String apkPath = null;
@@ -247,11 +231,6 @@ public class ModuleMain extends XposedModule {
         log(Log.INFO, Constants.LOG_TAG,
                 "Target resolver: " + TargetResolver.state() + ", host version " + versionCode
                         + ", apk " + apkPath);
-    }
-
-    /** 系统已原生支持 18 Pro 系列背屏功能时，本进程的解锁 hook 全部跳过。 */
-    private void logNative18ProFeatures() {
-        log(Log.INFO, Constants.LOG_TAG, "18 Pro rear features native=" + NativeRearFeatures.isNative());
     }
 
     public boolean hookMethodIfPresent(

@@ -1,4 +1,4 @@
-package hook.HyperBackscreen.hook.subscreen;
+package hook.HyperBackscreen.common;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;

@@ -12,23 +12,23 @@ public class RearLyricSourceBackupTest {
     public void backupAcceptsEachLyricSource() {
         for (String source : new String[]{"auto", "superlyric", "lyricon"}) {
             assertEquals(source,
-                    PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_SOURCE, " " + source + " "));
+                    PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_SOURCE, " " + source + " "));
         }
     }
 
     @Test
     public void backupRejectsUnknownLyricSource() {
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_SOURCE, "SuperLyric"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_SOURCE, ""));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_SOURCE, "SuperLyric"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_SOURCE, ""));
     }
 
     @Test
     public void backupNormalizesLyricStyleAndAppSettings() {
         assertEquals("{\"align\":\"center\"}",
-                PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_STYLE, "{\"align\":\"center\",\"x\":1}"));
+                PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_STYLE, "{\"align\":\"center\",\"x\":1}"));
         assertEquals("{\"com.salt.music\":{\"offsetMs\":350}}",
-                PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_APPS, "{\"com.salt.music\":{\"offsetMs\":340}}"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_STYLE, "broken"));
-        assertNull(PrefsBridge.normalizeBackupString(Constants.KEY_REAR_LYRIC_APPS, "[]"));
+                PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_APPS, "{\"com.salt.music\":{\"offsetMs\":340}}"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_STYLE, "broken"));
+        assertNull(PrefRegistry.normalizeBackup(Constants.KEY_REAR_LYRIC_APPS, "[]"));
     }
 }

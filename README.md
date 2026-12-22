@@ -130,7 +130,7 @@
 
 ## 构建
 
-JDK 21、Android SDK 37、Build Tools 37.0.0、Gradle 9.6.0（Wrapper）。配置 `JAVA_HOME` 与 `local.properties` 的 `sdk.dir`：
+JDK 21、Android SDK 37、Build Tools 37.0.0、Gradle 9.9.1（Wrapper）。配置 `JAVA_HOME` 与 `local.properties` 的 `sdk.dir`：
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --offline --console=plain
@@ -149,7 +149,7 @@ Linux / macOS 用 `./gradlew` 代替 `.\gradlew.bat`，参数相同。
 app/                         LSPosed 模块（App + Hook，同一个 APK）
   src/main/java/hook/HyperBackscreen/
     app/                     Application：绑定 Xposed 服务、启动时对齐偏好
-    bridge/                  偏好桥接（App ↔ 各作用域）、Provider、诊断日志
+    bridge/                  偏好登记表、桥接与同步（App ↔ 各作用域）、Provider、诊断日志
     common/                  常量与纯逻辑，App 和 Hook 共用
     model/                   偏好取值类型（息屏时间、换壁纸间隔 / 顺序、定时关屏）
     hook/                    Hook 入口 ModuleMain（只做分发）
@@ -160,8 +160,8 @@ app/                         LSPosed 模块（App + Hook，同一个 APK）
       assistant/             智能助理：背屏应用卡商店
       settings/              系统设置：首页 Farside 入口
       target/                DexKit 结构定位（混淆名随宿主版本变化）
-      util/                  反射与文件工具
-    panel/                   注入背屏中心的快捷面板（原生 View）
+      util/                  反射工具与 Hook 安装步骤
+    panel/                   注入背屏中心的快捷面板（原生 View）：挂载与触摸、应用区、设置卡片、动画、预览图
     batteryring/             背屏电量环：几何 / 布局 / 配色与注入的 View
     lyric/                   背屏实时歌词：SuperLyric 订阅（3.x / 4.x）、词幕订阅、音乐卡片歌手行写入与沉浸式歌词页送词
     rearmusic/               Farside 音乐卡片：背景、歌词排版与动画、触摸

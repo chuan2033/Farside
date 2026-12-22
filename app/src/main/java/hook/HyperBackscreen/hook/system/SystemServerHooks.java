@@ -13,12 +13,14 @@ import androidx.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
+import java.util.function.UnaryOperator;
 
 import hook.HyperBackscreen.bridge.PrefsBridge;
 import hook.HyperBackscreen.common.Constants;
 import hook.HyperBackscreen.common.RearScreenSleepPolicy;
 import hook.HyperBackscreen.common.RearScreenWakeMatcher;
 import hook.HyperBackscreen.hook.ModuleMain;
+import hook.HyperBackscreen.hook.util.HookSteps;
 
 /**
  * system_server 进程里的 Hook：背屏封面显示开关、背屏双击 / 定时关闭期间的唤醒拦截、
@@ -33,7 +35,16 @@ public final class SystemServerHooks {
     private final ModuleMain module;
 
     private static final long REAR_WAKE_DECISION_LOG_INTERVAL_MS = 5_000L;
-    private volatile boolean systemHooksInstalled = false;
+    /** 每个功能一步，按各自需要的系统类判断能否安装，互不影响。 */
+    private final HookSteps steps = new HookSteps()
+            .add("preferences warm-up", this::warmUpPreferences)
+            .addWhenReady("rear cover", this::installCoverHook)
+            .addWhenReady("rear wake", this::installWakeHook)
+            .addWhenReady("screen off timeout", this::installScreenOffTimeoutHooks)
+            .addWhenReady("game mode", this::installGameModeHook)
+            .addWhenReady("double tap sleep filter", this::installDoubleTapSleepFilterHook)
+            .addWhenReady("rear desktop", this::installRearDesktopHooks)
+            .addWhenReady("camera avoidance", this::installCameraAvoidance);
     private volatile long lastRearWakeDecisionLoggedAtElapsed;
     /** 背屏息屏超时覆盖最近一次生效值，只在变化时记日志（该方法每次电源状态刷新都会调）。 */
     private volatile long lastRearScreenOffTimeoutAppliedMs = Long.MIN_VALUE;
@@ -77,9 +88,8 @@ public final class SystemServerHooks {
     }
 
     public void installSystemHooksOnce(@NonNull ClassLoader classLoader) {
-        if (systemHooksInstalled) return;
         synchronized (module) {
-            if (systemHooksInstalled) return;
+            if (steps.isDone()) return;
             long startedAt = SystemClock.elapsedRealtime();
             // 应用投放到背屏：与下面的 Hook 互不依赖，自带 try/catch 与安装去重，
             // 失败只让投放不可用，不影响其它 Hook 的安装结果。
@@ -87,31 +97,37 @@ public final class SystemServerHooks {
             // 背屏中心比 SuperLyric 服务先启动时，由这里转交服务 Binder；同样自带 try/catch。
             SuperLyricRelay.install(module, classLoader);
             QqRearDisplayDensity.install(module, classLoader);
-            try {
-                if (installSystemHooks(classLoader)) {
-                    systemHooksInstalled = true;
-                    module.log(Log.INFO, Constants.LOG_TAG,
-                            "System hooks installed in "
-                                    + (SystemClock.elapsedRealtime() - startedAt) + " ms");
-                }
-            } catch (Throwable throwable) {
-                module.log(Log.ERROR, Constants.LOG_TAG, "Failed to install system hooks", throwable);
-            }
+            steps.run(classLoader, (name, error) ->
+                    module.log(Log.ERROR, Constants.LOG_TAG, "System hook step failed: " + name, error));
+            module.log(Log.INFO, Constants.LOG_TAG, "System hooks installed in "
+                    + (SystemClock.elapsedRealtime() - startedAt) + " ms"
+                    + (steps.isDone() ? "" : ", waiting: " + steps.pendingNames()));
         }
     }
 
-    private boolean installSystemHooks(@NonNull ClassLoader classLoader) {
-        Class<?> coverManagerClass = findClass(Constants.SYSTEM_DUAL_SCREEN_COVER_MANAGER_CLASS, classLoader);
-        if (coverManagerClass == null) {
-            module.log(Log.WARN, Constants.LOG_TAG,
-                    "System hook target missing: " + Constants.SYSTEM_DUAL_SCREEN_COVER_MANAGER_CLASS);
-            return false;
+    /** 查找系统类；找不到时记 WARN，调用方据此把这一步留到下一次回调。 */
+    @Nullable
+    private Class<?> findSystemClass(@NonNull String className, @NonNull ClassLoader classLoader) {
+        Class<?> found = findClass(className, classLoader);
+        if (found == null) {
+            module.log(Log.WARN, Constants.LOG_TAG, "System hook target missing: " + className);
         }
-        Class<?> powerManagerServiceImplClass = findClass(
-                Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS,
-                classLoader);
+        return found;
+    }
 
-        boolean coverHookInstalled = module.hookMethodIfPresent(
+    /** 预热远程偏好：首次 getRemotePreferences 可能走 Binder，别让它发生在 PMS 锁内或焦点回调里。 */
+    private void warmUpPreferences(@NonNull ClassLoader classLoader) {
+        PrefsBridge.readRearScreenOffTimeoutMillis(module);
+        PrefsBridge.shouldKeepRearScreenOnInGame(module);
+        PrefsBridge.isRearScreenScheduleActiveNow(module);
+        PrefsBridge.shouldSkipDoubleTapSleepForPackage(module, Constants.MODULE_PACKAGE);
+    }
+
+    /** 关闭背屏封面显示。 */
+    private boolean installCoverHook(@NonNull ClassLoader classLoader) {
+        Class<?> coverManagerClass = findSystemClass(Constants.SYSTEM_DUAL_SCREEN_COVER_MANAGER_CLASS, classLoader);
+        if (coverManagerClass == null) return false;
+        module.hookMethodIfPresent(
                 coverManagerClass,
                 Constants.SYSTEM_SHOW_COVER_VIEW_METHOD,
                 new Class[]{int.class},
@@ -129,177 +145,153 @@ public final class SystemServerHooks {
                 }
         );
 
-        boolean powerWakeHookInstalled = module.hookMethodIfPresent(
-                powerManagerServiceImplClass == null
-                        ? null
-                        : findDeclaredMethod(
-                                powerManagerServiceImplClass,
-                                Constants.SYSTEM_IS_SCREEN_SKIPPED_WAKEUP_METHOD,
-                                int.class,
-                                String.class,
-                                int.class),
-                Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS + "#"
-                        + Constants.SYSTEM_IS_SCREEN_SKIPPED_WAKEUP_METHOD,
-                chain -> {
-                    Object groupIdValue = chain.getArgs().get(0);
-                    Object detailsValue = chain.getArgs().get(1);
-                    notifyRearWake(groupIdValue);
-                    if (RearScreenScheduleHost.shouldBlockRearWake(module, groupIdValue)) {
-                        module.log(Log.DEBUG, Constants.LOG_TAG,
-                                "Rear screen wake skipped by schedule: " + detailsValue);
-                        return true;
-                    }
-                    if (groupIdValue instanceof Integer
-                            && RearScreenWakeMatcher.isRearDoubleTapWake(
-                                    (Integer) groupIdValue,
-                                    detailsValue)
-                            && PrefsBridge.shouldDisableDoubleTapWake(module)) {
-                        String[] packageNames = resolveForegroundPackages(chain.getThisObject());
-                        boolean skipped = PrefsBridge.shouldSkipDoubleTapWakeForPackages(module, packageNames);
-                        logRearWakeDecision((Integer) groupIdValue, detailsValue, packageNames, skipped);
-                        if (skipped) {
-                            module.log(Log.DEBUG, Constants.LOG_TAG,
-                                    "Rear screen double tap wake skipped for "
-                                            + joinPackageNames(packageNames));
-                            return true;
-                        }
-                    }
-                    return chain.proceed();
-                }
-        );
+        return true;
+    }
 
-        // On this ROM the power service delegates to the cover manager. Do not inspect
-        // the same wake twice; install the cover hook only when the primary target is absent.
-        boolean coverWakeHookInstalled = !powerWakeHookInstalled && module.hookMethodIfPresent(
-                coverManagerClass,
-                Constants.SYSTEM_IS_SCREEN_SKIPPED_WAKEUP_METHOD,
-                new Class[]{int.class, String.class, int.class},
-                Constants.SYSTEM_DUAL_SCREEN_COVER_MANAGER_CLASS + "#"
-                        + Constants.SYSTEM_IS_SCREEN_SKIPPED_WAKEUP_METHOD,
-                chain -> {
-                    Object groupIdValue = chain.getArgs().get(0);
-                    Object detailsValue = chain.getArgs().get(1);
-                    notifyRearWake(groupIdValue);
-                    if (RearScreenScheduleHost.shouldBlockRearWake(module, groupIdValue)) {
-                        module.log(Log.DEBUG, Constants.LOG_TAG,
-                                "Rear screen wake skipped by schedule: " + detailsValue);
-                        return true;
-                    }
-                    if (groupIdValue instanceof Integer
-                            && RearScreenWakeMatcher.isRearDoubleTapWake(
-                                    (Integer) groupIdValue,
-                                    detailsValue)
-                            && PrefsBridge.shouldDisableDoubleTapWake(module)) {
-                        String[] packageNames = resolveForegroundPackages(getFieldValue(
-                                chain.getThisObject(),
-                                Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_FIELD));
-                        if (packageNames.length == 0) {
-                            String packageName = resolveForegroundPackage(chain.getThisObject());
-                            if (packageName != null) {
-                                packageNames = new String[]{packageName};
-                            }
-                        }
-                        boolean skipped = PrefsBridge.shouldSkipDoubleTapWakeForPackages(module, packageNames);
-                        logRearWakeDecision((Integer) groupIdValue, detailsValue, packageNames, skipped);
-                        if (skipped) {
-                            module.log(Log.DEBUG, Constants.LOG_TAG,
-                                    "Rear screen double tap wake skipped for "
-                                            + joinPackageNames(packageNames));
-                            return true;
-                        }
-                    }
-                    return chain.proceed();
-                }
-        );
-        // 背屏息屏超时：系统给背屏（display group 1）的倒计时只来自 subscreen_display_time
-        // （默认 10 秒，游戏模式还会改写），这里按模块偏好覆盖返回值。UI 侧同时把档位写进
-        // 该设置项作兜底，两层指向同一档位；偏好为「跟随系统」时不覆盖、原样放行。
-        Class<?> powerGroupClass = findClass(Constants.SYSTEM_POWER_GROUP_CLASS, classLoader);
-        if (powerGroupClass == null) {
-            module.log(Log.WARN, Constants.LOG_TAG,
-                    "System hook target missing: " + Constants.SYSTEM_POWER_GROUP_CLASS);
-        } else {
-            module.hookMethodIfPresent(
-                    powerManagerServiceImplClass,
-                    Constants.SYSTEM_ADJUST_SCREEN_OFF_TIMEOUT_METHOD,
-                    new Class[]{powerGroupClass, long.class},
-                    Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS + "#"
-                            + Constants.SYSTEM_ADJUST_SCREEN_OFF_TIMEOUT_METHOD,
-                    chain -> {
-                        RearScreenScheduleHost.onPowerManagerService(chain.getThisObject());
-                        Integer groupIdValue = readPowerGroupId(chain.getArgs().get(0));
-                        boolean rearGroup = groupIdValue != null
-                                && groupIdValue == Constants.SYSTEM_SECONDARY_DISPLAY_GROUP_ID;
-                        // 这条路径在 PMS mLock 内、随用户活动高频触发：主屏组直接放行，不读任何偏好。
-                        if (!rearGroup) {
-                            return chain.proceed();
-                        }
-                        // 定时关闭背屏优先于其它档位：窗口内把超时压到 1 秒，
-                        // 背屏按系统自己的熄灭流程关掉，之后靠 isScreenSkippedWakeup 挡住唤醒。
-                        if (rearGroup && PrefsBridge.isRearScreenScheduleActiveNow(module)) {
-                            return (long) Constants.REAR_SCREEN_SCHEDULE_OFF_TIMEOUT_MS;
-                        }
-                        long overrideMillis = PrefsBridge.readRearScreenOffTimeoutMillis(module);
-                        // 游戏（主屏高负载）期间如果开了「保持背屏亮」，强制按「一直亮屏」处理：
-                        // 游戏模式会把 subscreen_display_time 改写成 30 秒，只抬设置值挡不住。
-                        if (overrideMillis <= 0L
-                                && RearScreenGameModeState.isActive()
-                                && PrefsBridge.shouldKeepRearScreenOnInGame(module)) {
-                            overrideMillis = Constants.REAR_SCREEN_OFF_TIMEOUT_ALWAYS_MS;
-                        }
-                        if (overrideMillis <= 0L) {
-                            return chain.proceed();
-                        }
-                        if (overrideMillis != lastRearScreenOffTimeoutAppliedMs) {
-                            lastRearScreenOffTimeoutAppliedMs = overrideMillis;
-                            module.log(Log.INFO, Constants.LOG_TAG,
-                                    "Rear screen off timeout override: " + overrideMillis + " ms");
-                        }
-                        return overrideMillis;
-                    }
-            );
-            // 电源键熄屏时背屏跟随：系统先让主屏 doze，再按这个方法的返回值决定背屏是否一起 doze。
-            // 原方法已经检查过背屏组、电源键原因和背屏亮屏状态，这里只把它的 true 改成 false。
-            module.hookMethodIfPresent(
-                    powerManagerServiceImplClass,
-                    Constants.SYSTEM_SHOULD_SUB_SCREEN_GO_TO_SLEEP_METHOD,
-                    new Class[]{powerGroupClass, int.class},
-                    Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS + "#"
-                            + Constants.SYSTEM_SHOULD_SUB_SCREEN_GO_TO_SLEEP_METHOD,
-                    chain -> {
-                        Object result = chain.proceed();
-                        if (!Boolean.TRUE.equals(result)
-                                || chain.getArgs().size() < 2
-                                || !(chain.getArgs().get(1) instanceof Integer)) {
-                            return result;
-                        }
-                        int reason = (Integer) chain.getArgs().get(1);
-                        if (RearScreenSleepPolicy.keepsRearAwakeOnPowerButton(
-                                reason,
-                                PrefsBridge.readRearScreenOffTimeoutMillis(module),
-                                PrefsBridge.isRearScreenScheduleActiveNow(module))) {
-                            module.log(Log.INFO, Constants.LOG_TAG,
-                                    "Rear screen kept awake on power button sleep");
-                            return false;
-                        }
-                        return result;
-                    }
-            );
-            // 预热远程偏好：首次 getRemotePreferences 可能走 Binder，别让它发生在 PMS 锁内。
-            try {
-                PrefsBridge.readRearScreenOffTimeoutMillis(module);
-                PrefsBridge.shouldKeepRearScreenOnInGame(module);
-                PrefsBridge.isRearScreenScheduleActiveNow(module);
-            } catch (Throwable ignored) {
-            }
+    /**
+     * 定时关闭期间与双击唤醒名单的唤醒拦截。
+     *
+     * <p>电源服务的 isScreenSkippedWakeup 会转调封面管理器的同名方法：前者存在时只装前者，
+     * 同一次唤醒不判断两遍。
+     */
+    private boolean installWakeHook(@NonNull ClassLoader classLoader) {
+        Class<?> powerServiceClass = findSystemClass(Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS, classLoader);
+        Class<?> coverManagerClass = findSystemClass(Constants.SYSTEM_DUAL_SCREEN_COVER_MANAGER_CLASS, classLoader);
+        if (powerServiceClass == null && coverManagerClass == null) return false;
+        boolean installed = powerServiceClass != null
+                && hookSkippedWakeup(powerServiceClass, powerService -> powerService);
+        if (!installed && coverManagerClass != null) {
+            hookSkippedWakeup(coverManagerClass, coverManager ->
+                    getFieldValue(coverManager, Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_FIELD));
         }
         // 时间窗边界没人会触发电源状态重算，交给这个低频线程；只在跨边界时动作。
         RearScreenScheduleHost.install(module);
-        // 游戏时保持背屏亮：DualScreenCoverManager.updateHighLoadSceneMode(int, boolean) 在主屏
-        // 进入高负载（横屏大型游戏）时直接调用 goToSleepSecondaryDisplay(..., "mainScreen:highLoadGameMode", 0)
-        // 关掉背屏，日志原文 "Secondary screen turned OFF, Main screen keep ON"。这条路径不走超时，
-        // 只能在这里拦；开关开启时整段跳过，连 mScreenStates 也不更新 —— 否则状态会记成
-        // 「背屏已关」而实际还亮着，后续双击唤醒/电源键判断都会错。
+        return true;
+    }
+
+    /** [powerServiceOf] 从被 Hook 的对象取得电源服务实例，前台包名从它的字段里读。 */
+    private boolean hookSkippedWakeup(@NonNull Class<?> owner, @NonNull UnaryOperator<Object> powerServiceOf) {
+        return module.hookMethodIfPresent(
+                owner,
+                Constants.SYSTEM_IS_SCREEN_SKIPPED_WAKEUP_METHOD,
+                new Class[]{int.class, String.class, int.class},
+                owner.getName() + "#" + Constants.SYSTEM_IS_SCREEN_SKIPPED_WAKEUP_METHOD,
+                chain -> {
+                    Object groupIdValue = chain.getArgs().get(0);
+                    Object detailsValue = chain.getArgs().get(1);
+                    notifyRearWake(groupIdValue);
+                    if (RearScreenScheduleHost.shouldBlockRearWake(module, groupIdValue)) {
+                        module.log(Log.DEBUG, Constants.LOG_TAG,
+                                "Rear screen wake skipped by schedule: " + detailsValue);
+                        return true;
+                    }
+                    if (groupIdValue instanceof Integer
+                            && RearScreenWakeMatcher.isRearDoubleTapWake(
+                                    (Integer) groupIdValue,
+                                    detailsValue)
+                            && PrefsBridge.shouldDisableDoubleTapWake(module)) {
+                        String[] packageNames =
+                                resolveForegroundPackages(powerServiceOf.apply(chain.getThisObject()));
+                        boolean skipped = PrefsBridge.shouldSkipDoubleTapWakeForPackages(module, packageNames);
+                        logRearWakeDecision((Integer) groupIdValue, detailsValue, packageNames, skipped);
+                        if (skipped) {
+                            module.log(Log.DEBUG, Constants.LOG_TAG,
+                                    "Rear screen double tap wake skipped for "
+                                            + joinPackageNames(packageNames));
+                            return true;
+                        }
+                    }
+                    return chain.proceed();
+                }
+        );
+    }
+
+    /**
+     * 背屏息屏超时：系统给背屏（display group 1）的倒计时只来自 subscreen_display_time
+     * （默认 10 秒，游戏模式还会改写），这里按模块偏好覆盖返回值。UI 侧同时把档位写进
+     * 该设置项作兜底，两层指向同一档位；偏好为「跟随系统」时不覆盖、原样放行。
+     */
+    private boolean installScreenOffTimeoutHooks(@NonNull ClassLoader classLoader) {
+        Class<?> powerServiceClass = findSystemClass(Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS, classLoader);
+        Class<?> powerGroupClass = findSystemClass(Constants.SYSTEM_POWER_GROUP_CLASS, classLoader);
+        if (powerServiceClass == null || powerGroupClass == null) return false;
+        module.hookMethodIfPresent(
+                powerServiceClass,
+                Constants.SYSTEM_ADJUST_SCREEN_OFF_TIMEOUT_METHOD,
+                new Class[]{powerGroupClass, long.class},
+                Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS + "#"
+                        + Constants.SYSTEM_ADJUST_SCREEN_OFF_TIMEOUT_METHOD,
+                chain -> {
+                    RearScreenScheduleHost.onPowerManagerService(chain.getThisObject());
+                    Integer groupIdValue = readPowerGroupId(chain.getArgs().get(0));
+                    // 这条路径在 PMS mLock 内、随用户活动高频触发：主屏组直接放行，不读任何偏好。
+                    if (groupIdValue == null || groupIdValue != Constants.SYSTEM_SECONDARY_DISPLAY_GROUP_ID) {
+                        return chain.proceed();
+                    }
+                    // 定时关闭背屏优先于其它档位：窗口内把超时压到 1 秒，
+                    // 背屏按系统自己的熄灭流程关掉，之后靠 isScreenSkippedWakeup 挡住唤醒。
+                    if (PrefsBridge.isRearScreenScheduleActiveNow(module)) {
+                        return (long) Constants.REAR_SCREEN_SCHEDULE_OFF_TIMEOUT_MS;
+                    }
+                    long overrideMillis = PrefsBridge.readRearScreenOffTimeoutMillis(module);
+                    // 游戏（主屏高负载）期间如果开了「保持背屏亮」，强制按「一直亮屏」处理：
+                    // 游戏模式会把 subscreen_display_time 改写成 30 秒，只抬设置值挡不住。
+                    if (overrideMillis <= 0L
+                            && RearScreenGameModeState.isActive()
+                            && PrefsBridge.shouldKeepRearScreenOnInGame(module)) {
+                        overrideMillis = Constants.REAR_SCREEN_OFF_TIMEOUT_ALWAYS_MS;
+                    }
+                    if (overrideMillis <= 0L) {
+                        return chain.proceed();
+                    }
+                    if (overrideMillis != lastRearScreenOffTimeoutAppliedMs) {
+                        lastRearScreenOffTimeoutAppliedMs = overrideMillis;
+                        module.log(Log.INFO, Constants.LOG_TAG,
+                                "Rear screen off timeout override: " + overrideMillis + " ms");
+                    }
+                    return overrideMillis;
+                }
+        );
+        // 电源键熄屏时背屏跟随：系统先让主屏 doze，再按这个方法的返回值决定背屏是否一起 doze。
+        // 原方法已经检查过背屏组、电源键原因和背屏亮屏状态，这里只把它的 true 改成 false。
+        module.hookMethodIfPresent(
+                powerServiceClass,
+                Constants.SYSTEM_SHOULD_SUB_SCREEN_GO_TO_SLEEP_METHOD,
+                new Class[]{powerGroupClass, int.class},
+                Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_CLASS + "#"
+                        + Constants.SYSTEM_SHOULD_SUB_SCREEN_GO_TO_SLEEP_METHOD,
+                chain -> {
+                    Object result = chain.proceed();
+                    if (!Boolean.TRUE.equals(result)
+                            || chain.getArgs().size() < 2
+                            || !(chain.getArgs().get(1) instanceof Integer)) {
+                        return result;
+                    }
+                    int reason = (Integer) chain.getArgs().get(1);
+                    if (RearScreenSleepPolicy.keepsRearAwakeOnPowerButton(
+                            reason,
+                            PrefsBridge.readRearScreenOffTimeoutMillis(module),
+                            PrefsBridge.isRearScreenScheduleActiveNow(module))) {
+                        module.log(Log.INFO, Constants.LOG_TAG,
+                                "Rear screen kept awake on power button sleep");
+                        return false;
+                    }
+                    return result;
+                }
+        );
+        return true;
+    }
+
+    /**
+     * 游戏时保持背屏亮：DualScreenCoverManager.updateHighLoadSceneMode(int, boolean) 在主屏
+     * 进入高负载（横屏大型游戏）时直接调用 goToSleepSecondaryDisplay(..., "mainScreen:highLoadGameMode", 0)
+     * 关掉背屏，日志原文 "Secondary screen turned OFF, Main screen keep ON"。这条路径不走超时，
+     * 只能在这里拦；开关开启时整段跳过，连 mScreenStates 也不更新 —— 否则状态会记成
+     * 「背屏已关」而实际还亮着，后续双击唤醒/电源键判断都会错。
+     */
+    private boolean installGameModeHook(@NonNull ClassLoader classLoader) {
+        Class<?> coverManagerClass = findSystemClass(Constants.SYSTEM_DUAL_SCREEN_COVER_MANAGER_CLASS, classLoader);
+        if (coverManagerClass == null) return false;
         module.hookMethodIfPresent(
                 coverManagerClass,
                 Constants.SYSTEM_UPDATE_HIGH_LOAD_SCENE_METHOD,
@@ -325,13 +317,14 @@ public final class SystemServerHooks {
                     return chain.proceed();
                 }
         );
-        // 按应用禁用双击熄屏：与上面的 Hook 互不依赖，类缺失只记 WARN，不影响返回值。
-        installDoubleTapSleepFilterHook(classLoader);
-        // 背屏桌面：ROM 启动判定诊断与任务变化通知。同样互不依赖。
-        installRearDesktopHooks(classLoader);
-        // 背屏应用避开摄像头：布局前改写背屏应用窗口的 cutout 设置，开关在回调里现读。
+        return true;
+    }
+
+    /** 背屏应用避开摄像头：布局前改写背屏应用窗口的 cutout 设置，开关在回调里现读。 */
+    private boolean installCameraAvoidance(@NonNull ClassLoader classLoader) {
+        if (findSystemClass(Constants.SYSTEM_DISPLAY_POLICY_CLASS, classLoader) == null) return false;
         RearCameraAvoidance.install(module, classLoader);
-        return coverHookInstalled && (powerWakeHookInstalled || coverWakeHookInstalled);
+        return true;
     }
 
     /**
@@ -348,12 +341,10 @@ public final class SystemServerHooks {
      *
      * <p>这些回调都可能在 WindowManager 全局锁内：只读写 volatile 值与投递 Handler 消息。
      */
-    private void installRearDesktopHooks(@NonNull ClassLoader classLoader) {
-        Class<?> starterClass = findClass(Constants.SYSTEM_ACTIVITY_STARTER_IMPL_CLASS, classLoader);
-        if (starterClass == null) {
-            module.log(Log.WARN, Constants.LOG_TAG,
-                    "System hook target missing: " + Constants.SYSTEM_ACTIVITY_STARTER_IMPL_CLASS);
-        } else {
+    private boolean installRearDesktopHooks(@NonNull ClassLoader classLoader) {
+        Class<?> starterClass = findSystemClass(Constants.SYSTEM_ACTIVITY_STARTER_IMPL_CLASS, classLoader);
+        Class<?> notifierClass = findSystemClass(Constants.SYSTEM_TASK_CHANGE_NOTIFICATION_CLASS, classLoader);
+        if (starterClass != null) {
             module.hookMethodIfPresent(
                     starterClass,
                     Constants.SYSTEM_SHOULD_SHOW_ON_REAR_METHOD,
@@ -385,12 +376,8 @@ public final class SystemServerHooks {
                     }
             );
         }
-        Class<?> notifierClass = findClass(Constants.SYSTEM_TASK_CHANGE_NOTIFICATION_CLASS, classLoader);
         int installed = 0;
-        if (notifierClass == null) {
-            module.log(Log.WARN, Constants.LOG_TAG,
-                    "System hook target missing: " + Constants.SYSTEM_TASK_CHANGE_NOTIFICATION_CLASS);
-        } else {
+        if (notifierClass != null) {
             for (String name : Constants.SYSTEM_TASK_CHANGE_NOTIFY_METHODS) {
                 Method method = uniqueDeclaredMethod(notifierClass, name, -1);
                 if (module.hookMethodIfPresent(
@@ -408,6 +395,7 @@ public final class SystemServerHooks {
         RearDesktopHost.setTaskEventsAvailable(installed > 0);
         module.log(Log.INFO, Constants.LOG_TAG, "Rear desktop: task change hooks " + installed + "/"
                 + Constants.SYSTEM_TASK_CHANGE_NOTIFY_METHODS.length);
+        return starterClass != null || notifierClass != null;
     }
 
     /** 背屏（display group 1）的唤醒请求转给投放核对；在 PMS 锁内，只投递 Handler 消息。 */
@@ -455,55 +443,38 @@ public final class SystemServerHooks {
      *
      * <p>system_server 敏感：回调里只做字段读写与一次进程内偏好读取，所有异常吞掉只记日志。
      */
-    private void installDoubleTapSleepFilterHook(@NonNull ClassLoader classLoader) {
-        try {
-            Class<?> gestureClass = findClass(Constants.SYSTEM_SUBSCREEN_DOUBLE_TAP_GESTURE_CLASS, classLoader);
-            if (gestureClass == null) {
-                module.log(Log.WARN, Constants.LOG_TAG,
-                        "System hook target missing: " + Constants.SYSTEM_SUBSCREEN_DOUBLE_TAP_GESTURE_CLASS);
-                return;
-            }
-            Method focusChanged = null;
-            for (Method method : gestureClass.getDeclaredMethods()) {
-                if (Constants.SYSTEM_ON_FOCUSED_WINDOW_CHANGED_METHOD.equals(method.getName())
-                        && method.getParameterTypes().length == 2) {
-                    focusChanged = method;
-                    break;
-                }
-            }
-            module.hookMethodIfPresent(
-                    focusChanged,
-                    Constants.SYSTEM_SUBSCREEN_DOUBLE_TAP_GESTURE_CLASS + "#"
-                            + Constants.SYSTEM_ON_FOCUSED_WINDOW_CHANGED_METHOD,
-                    chain -> {
-                        Object result = chain.proceed();
-                        try {
-                            Object newFocus = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
-                            String packageName = owningPackage(newFocus);
-                            if (packageName != null
-                                    && PrefsBridge.shouldSkipDoubleTapSleepForPackage(module, packageName)
-                                    && disableGesture(chain.getThisObject())) {
-                                // 同一个应用里焦点来回切（弹窗、输入法）会反复触发，只在包名变化时记一次。
-                                if (!packageName.equals(lastDoubleTapSleepBlockedPackage)) {
-                                    lastDoubleTapSleepBlockedPackage = packageName;
-                                    module.log(Log.INFO, Constants.LOG_TAG,
-                                            "Rear screen double tap sleep disabled for " + packageName);
-                                }
-                            } else if (packageName != null) {
-                                lastDoubleTapSleepBlockedPackage = null;
+    private boolean installDoubleTapSleepFilterHook(@NonNull ClassLoader classLoader) {
+        Class<?> gestureClass = findSystemClass(Constants.SYSTEM_SUBSCREEN_DOUBLE_TAP_GESTURE_CLASS, classLoader);
+        if (gestureClass == null) return false;
+        module.hookMethodIfPresent(
+                uniqueDeclaredMethod(gestureClass, Constants.SYSTEM_ON_FOCUSED_WINDOW_CHANGED_METHOD, 2),
+                Constants.SYSTEM_SUBSCREEN_DOUBLE_TAP_GESTURE_CLASS + "#"
+                        + Constants.SYSTEM_ON_FOCUSED_WINDOW_CHANGED_METHOD,
+                chain -> {
+                    Object result = chain.proceed();
+                    try {
+                        Object newFocus = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
+                        String packageName = owningPackage(newFocus);
+                        if (packageName != null
+                                && PrefsBridge.shouldSkipDoubleTapSleepForPackage(module, packageName)
+                                && disableGesture(chain.getThisObject())) {
+                            // 同一个应用里焦点来回切（弹窗、输入法）会反复触发，只在包名变化时记一次。
+                            if (!packageName.equals(lastDoubleTapSleepBlockedPackage)) {
+                                lastDoubleTapSleepBlockedPackage = packageName;
+                                module.log(Log.INFO, Constants.LOG_TAG,
+                                        "Rear screen double tap sleep disabled for " + packageName);
                             }
-                        } catch (Throwable error) {
-                            module.log(Log.WARN, Constants.LOG_TAG,
-                                    "Double tap sleep filter failed: " + error);
+                        } else if (packageName != null) {
+                            lastDoubleTapSleepBlockedPackage = null;
                         }
-                        return result;
+                    } catch (Throwable error) {
+                        module.log(Log.WARN, Constants.LOG_TAG,
+                                "Double tap sleep filter failed: " + error);
                     }
-            );
-            // 预热远程偏好：首次读取可能走 Binder，不要放到焦点回调里。
-            PrefsBridge.shouldSkipDoubleTapSleepForPackage(module, Constants.MODULE_PACKAGE);
-        } catch (Throwable throwable) {
-            module.log(Log.WARN, Constants.LOG_TAG, "Double tap sleep filter hook failed: " + throwable);
-        }
+                    return result;
+                }
+        );
+        return true;
     }
 
     /** WindowState#getOwningPackage()；按类缓存 Method，回调里不重复反射查找。 */
@@ -563,17 +534,6 @@ public final class SystemServerHooks {
         } catch (Throwable ignored) {
             return false;
         }
-    }
-
-    @Nullable
-    private static String resolveForegroundPackage(@Nullable Object coverManager) {
-        Object powerManagerServiceImpl = getFieldValue(
-                coverManager,
-                Constants.SYSTEM_POWER_MANAGER_SERVICE_IMPL_FIELD);
-        Object packageName = getFieldValue(
-                powerManagerServiceImpl,
-                Constants.SYSTEM_FOREGROUND_APP_PACKAGE_FIELD);
-        return packageName instanceof String ? (String) packageName : null;
     }
 
     /**

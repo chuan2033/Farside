@@ -7,7 +7,7 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.Log
 import hook.HyperBackscreen.common.Constants
-import hook.HyperBackscreen.ui.recorder.RootShell
+import hook.HyperBackscreen.common.RootShell
 
 /** 由模块进程执行背屏快捷面板的网络开关。 */
 internal object RearNetworkControl {

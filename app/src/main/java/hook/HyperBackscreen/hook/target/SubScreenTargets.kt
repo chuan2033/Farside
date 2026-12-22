@@ -19,7 +19,7 @@ internal class ClassTarget(
     val exactStrings: Boolean = false,
     /**
      * 可选的结构校验：类加载出来后再按方法形状确认一次。字符串命中多个时用它挑出唯一一个；
-     * 缓存 / 兜底名字加载出来的类同样要过这一关，不满足视为失配。
+     * 从缓存里的名字加载出来的类同样要过这一关，不满足视为失配。
      */
     val shape: ((Class<*>) -> Boolean)? = null,
 )
@@ -27,9 +27,9 @@ internal class ClassTarget(
 /**
  * 背屏中心（com.xiaomi.subscreencenter）里的混淆类与混淆方法。
  *
- * 全部按字符串、签名等特征定位，不写混淆名。判据来自 `dexdump -d`，在 17 Pro Max
- * `426091816`、`426110614` 与 18 Pro Max `426092316` 三个版本的完整 dex 上逐条验证过唯一性
- * （`HostDexAnalysisTest`）。
+ * 全部按字符串、签名等特征定位，不写混淆名。单测 `HostTargetsTest` 在 17 Pro Max
+ * `426091816`、`426110614`、`426121015` 与 18 Pro Max `426092316` 的完整 dex 上逐条验证唯一性；
+ * 新增目标要加进 [all]。
  */
 internal object SubScreenTargets {
     /** 应用卡列表管理器（单例）：保存、取列表、分发给上滑面板。 */

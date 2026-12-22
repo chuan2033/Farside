@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import hook.HyperBackscreen.R
+import hook.HyperBackscreen.bridge.HostSync
 import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.Constants
 import hook.HyperBackscreen.lyric.LyricAlign
@@ -41,7 +42,6 @@ import hook.HyperBackscreen.ui.components.LocalUiFeedback
 import hook.HyperBackscreen.ui.components.SectionTitle
 import hook.HyperBackscreen.ui.search.SearchTarget
 import hook.HyperBackscreen.ui.search.searchAnchor
-import hook.HyperBackscreen.ui.sendRearLyricStringSync
 import hook.HyperBackscreen.ui.theme.HomeUiTokens
 import java.util.Locale
 import kotlin.math.abs
@@ -88,7 +88,7 @@ internal fun RearLyricDisplayPage(
         val encoded = LyricStyle.encode(next)
         scope.launch {
             val saved = withContext(Dispatchers.IO) { PrefsBridge.writeRearLyricStyleFromUi(context, encoded) }
-            if (saved) sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_STYLE, encoded)
+            if (saved) HostSync.rearLyric(context, Constants.KEY_REAR_LYRIC_STYLE, encoded)
             else feedback?.show(savedPending)
         }
     }
@@ -251,7 +251,7 @@ internal class LyricAppsState(
         value = next
         scope.launch {
             val saved = withContext(Dispatchers.IO) { PrefsBridge.writeRearLyricAppsFromUi(context, next) }
-            if (saved) sendRearLyricStringSync(context, Constants.KEY_REAR_LYRIC_APPS, next)
+            if (saved) HostSync.rearLyric(context, Constants.KEY_REAR_LYRIC_APPS, next)
             else onSaveFailed()
         }
     }
