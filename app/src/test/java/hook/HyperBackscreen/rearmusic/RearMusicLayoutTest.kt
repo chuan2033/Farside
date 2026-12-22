@@ -113,6 +113,28 @@ class RearMusicLayoutTest {
         assertTrue(!g.hitsCoverProgress(g.contentLeft - 100f, center))
     }
 
+    @Test fun hidingTheProgressBarFreesItsSpaceAndTouchArea() {
+        val shown = RearMusicGeometry.of(976f, 596f)!!
+        val hidden = RearMusicGeometry.of(976f, 596f, showProgress = false)!!
+        val mid = (hidden.contentLeft + hidden.contentRight) / 2f
+        var y = 0f
+        while (y <= hidden.height) {
+            assertTrue(!hidden.hitsCoverProgress(mid, y))
+            y += 5f
+        }
+        // 歌词区往下延伸，仍在卡片内。
+        assertTrue(hidden.lyricBottom > shown.lyricBottom)
+        assertTrue(hidden.lyricBottom < hidden.height)
+        // 封面与按钮不重叠，按钮的触控区在卡片内，图标上下的留白接近。
+        val coverBottom = hidden.coverTop + hidden.coverSize
+        assertTrue(hidden.buttonCenterY - hidden.buttonSize / 2f > coverBottom)
+        assertTrue(hidden.buttonCenterY + hidden.buttonSize / 2f <= hidden.height)
+        val iconHalf = hidden.buttonSize / 4f
+        val above = hidden.buttonCenterY - iconHalf - coverBottom
+        val below = hidden.height - hidden.buttonCenterY - iconHalf
+        assertTrue(kotlin.math.abs(above - below) < 40f)
+    }
+
     @Test fun scrubFractionFollowsTheBarAndClamps() {
         val g = RearMusicGeometry.of(976f, 596f)!!
         val right = g.progressRight(g.coverProgressTop)

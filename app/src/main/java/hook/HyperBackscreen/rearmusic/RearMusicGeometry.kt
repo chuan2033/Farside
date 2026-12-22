@@ -18,6 +18,8 @@ internal class RearMusicGeometry private constructor(
     private val bottomRightCorner: Corner?,
     /** 歌词字号倍数（设置里的歌词字号），作用于歌词、副行、行距和息屏歌词。 */
     private val lyricScale: Float,
+    /** 显示进度条；不显示时歌词区往下延伸，封面和按钮在卡片里重新分布，填上进度条的位置。 */
+    val showProgress: Boolean,
 ) {
     /** 圆角的圆心与半径。 */
     data class Corner(val centerX: Float, val centerY: Float, val radius: Float)
@@ -37,7 +39,7 @@ internal class RearMusicGeometry private constructor(
     val headerTitleSize: Float = 30f * unit
     val headerArtistSize: Float = 23f * unit
     val lyricTop: Float get() = headerTop + headerCoverSize + 30f * unit
-    val lyricBottom: Float = height - 52f * unit
+    val lyricBottom: Float = height - (if (showProgress) 52f else 36f) * unit
     val lyricFontSize: Float = 50f * unit * lyricScale
     val lyricLineGap: Float = 22f * unit * lyricScale
     val translationFontSize: Float = 26f * unit * lyricScale
@@ -63,7 +65,7 @@ internal class RearMusicGeometry private constructor(
 
     // ---- 封面模式 ----
     val coverSize: Float = 240f * unit
-    val coverTop: Float = 48f * unit
+    val coverTop: Float = (if (showProgress) 48f else 80f) * unit
     val coverRadius: Float = 30f * unit
     val coverTextLeft: Float get() = contentLeft + coverSize + 36f * unit
     val coverTitleSize: Float = 42f * unit
@@ -76,8 +78,12 @@ internal class RearMusicGeometry private constructor(
     /** 拖动进度条时进度条加粗到这个高度。 */
     val scrubProgressHeight: Float = 12f * unit
 
-    /** ([x], [y]) 是否按在封面模式的进度条上：上下各放宽 [PROGRESS_TOUCH_SLOP]，左右各放宽一半。 */
+    /**
+     * ([x], [y]) 是否按在封面模式的进度条上：上下各放宽 [PROGRESS_TOUCH_SLOP]，左右各放宽一半。
+     * 不显示进度条时始终为 false。
+     */
     fun hitsCoverProgress(x: Float, y: Float): Boolean {
+        if (!showProgress) return false
         val slop = PROGRESS_TOUCH_SLOP * unit
         val center = coverProgressTop + progressHeight / 2f
         if (abs(y - center) > slop) return false
@@ -93,7 +99,7 @@ internal class RearMusicGeometry private constructor(
     }
     /** 按钮的触控区边长；图标按它的一半左右绘制。 */
     val buttonSize: Float = 128f * unit
-    val buttonCenterY: Float = height - 116f * unit
+    val buttonCenterY: Float = height - (if (showProgress) 116f else 124f) * unit
 
     /** 三个按钮（上一首、播放暂停、下一首）的中心 x，在内容区里均分。 */
     fun buttonCenterX(index: Int): Float {
@@ -142,10 +148,11 @@ internal class RearMusicGeometry private constructor(
             height: Float,
             bottomRightCorner: Corner? = null,
             lyricScale: Float = 1f,
+            showProgress: Boolean = true,
         ): RearMusicGeometry? {
             if (width <= 0f || height <= 0f) return null
             val scale = if (lyricScale.isFinite() && lyricScale > 0f) lyricScale else 1f
-            return RearMusicGeometry(width, height, bottomRightCorner?.takeIf { it.radius > 0f }, scale)
+            return RearMusicGeometry(width, height, bottomRightCorner?.takeIf { it.radius > 0f }, scale, showProgress)
         }
 
         /** 左侧镜头留白占卡片宽度的比例，与宿主音乐卡片模板的 isQ200 判断一致。 */

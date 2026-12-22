@@ -309,6 +309,8 @@ internal object FeedbackLogExporter {
         appendLine("rear_lyric_style=${PrefsBridge.readRearLyricStyleForUi(context)}")
         appendLine("rear_lyric_apps=${PrefsBridge.readRearLyricAppsForUi(context)}")
         appendLine("rear_music_card=${PrefsBridge.readRearMusicCardForUi(context)}")
+        appendLine("rear_music_card_cover_color=${PrefsBridge.readRearMusicCardCoverColorForUi(context)}")
+        appendLine("rear_music_card_progress=${PrefsBridge.readRearMusicCardProgressForUi(context)}")
         appendLine("rear_desktop_density=${PrefsBridge.readRearDesktopDensityForUi(context)}")
         appendLine("rear_cast_density=${PrefsBridge.readRearCastDensityForUi(context)}")
         appendLine("rear_cast_sleep_main=${PrefsBridge.readRearCastSleepMainForUi(context)}")

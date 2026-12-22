@@ -201,6 +201,10 @@ public final class PrefsBridge {
     public static final String DEFAULT_REAR_LYRIC_APPS = "{}";
     /** Farside 音乐卡片默认开：不依赖其它模块，宿主找不到挂载点时自动保留原卡片。 */
     public static final boolean DEFAULT_REAR_MUSIC_CARD = true;
+    /** Farside 音乐卡片的背景默认跟随封面颜色。 */
+    public static final boolean DEFAULT_REAR_MUSIC_CARD_COVER_COLOR = true;
+    /** Farside 音乐卡片的进度条默认不显示。 */
+    public static final boolean DEFAULT_REAR_MUSIC_CARD_PROGRESS = false;
     /** 投到背屏的应用也调整背屏密度：默认开，与背屏桌面启动的应用一致。 */
     public static final boolean DEFAULT_REAR_CAST_DENSITY = true;
     /** 投到背屏后主屏熄屏默认关：熄屏会让手机锁屏，由用户自己选择。 */
@@ -240,6 +244,10 @@ public final class PrefsBridge {
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_ENABLE_REAR_LYRIC, DEFAULT_ENABLE_REAR_LYRIC);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
+        BACKUP_BOOLEAN_DEFAULTS.put(
+                Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR,
+                DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
+        BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_MUSIC_CARD_PROGRESS, DEFAULT_REAR_MUSIC_CARD_PROGRESS);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
         BACKUP_BOOLEAN_DEFAULTS.put(Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);
@@ -1431,6 +1439,24 @@ public final class PrefsBridge {
         return writeFromUiCommitted(context, Constants.KEY_REAR_MUSIC_CARD, enabled);
     }
 
+    public static boolean readRearMusicCardCoverColorForUi(@NonNull Context context) {
+        return readForUi(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
+    }
+
+    /** 同 {@link #writeEnableRearLyricFromUi}：同步提交，成功后才发同步广播。 */
+    public static boolean writeRearMusicCardCoverColorFromUi(@NonNull Context context, boolean enabled) {
+        return writeFromUiCommitted(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, enabled);
+    }
+
+    public static boolean readRearMusicCardProgressForUi(@NonNull Context context) {
+        return readForUi(context, Constants.KEY_REAR_MUSIC_CARD_PROGRESS, DEFAULT_REAR_MUSIC_CARD_PROGRESS);
+    }
+
+    /** 同 {@link #writeEnableRearLyricFromUi}：同步提交，成功后才发同步广播。 */
+    public static boolean writeRearMusicCardProgressFromUi(@NonNull Context context, boolean enabled) {
+        return writeFromUiCommitted(context, Constants.KEY_REAR_MUSIC_CARD_PROGRESS, enabled);
+    }
+
     /** 纯 UI 外观项，Hook 端不消费，只存本地。 */
     public static boolean readFloatingNavBar(@NonNull Context context) {
         return local(context).getBoolean(Constants.KEY_FLOATING_NAV_BAR, DEFAULT_FLOATING_NAV_BAR);
@@ -1778,6 +1804,22 @@ public final class PrefsBridge {
         return override instanceof Boolean
                 ? (Boolean) override
                 : readForHook(module, Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
+    }
+
+    /** 背屏中心读 Farside 音乐卡片的「封面取色」：同步广播刚送到的值优先。 */
+    public static boolean shouldUseRearMusicCardCoverColor(@NonNull XposedModule module) {
+        Object override = liveOverride(sRemoteBooleanOverrides, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR);
+        return override instanceof Boolean
+                ? (Boolean) override
+                : readForHook(module, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
+    }
+
+    /** 背屏中心读 Farside 音乐卡片的「进度条」：同步广播刚送到的值优先。 */
+    public static boolean shouldShowRearMusicCardProgress(@NonNull XposedModule module) {
+        Object override = liveOverride(sRemoteBooleanOverrides, Constants.KEY_REAR_MUSIC_CARD_PROGRESS);
+        return override instanceof Boolean
+                ? (Boolean) override
+                : readForHook(module, Constants.KEY_REAR_MUSIC_CARD_PROGRESS, DEFAULT_REAR_MUSIC_CARD_PROGRESS);
     }
 
     public static boolean shouldShowThemeSettingsShortcut(@NonNull XposedModule module) {
@@ -2179,6 +2221,8 @@ public final class PrefsBridge {
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_ENABLE_REAR_LYRIC);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD);
+            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR);
+            flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD_PROGRESS);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN);
             flushUiBooleanPreference(localPrefs, remotePrefs, Constants.KEY_REAR_AVOID_CAMERA);
@@ -2280,6 +2324,16 @@ public final class PrefsBridge {
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_ENABLE_REAR_LYRIC, DEFAULT_ENABLE_REAR_LYRIC);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_LYRIC_IN_AOD, DEFAULT_REAR_LYRIC_IN_AOD);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_MUSIC_CARD, DEFAULT_REAR_MUSIC_CARD);
+            syncBooleanKey(
+                    localPrefs,
+                    remotePrefs,
+                    Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR,
+                    DEFAULT_REAR_MUSIC_CARD_COVER_COLOR);
+            syncBooleanKey(
+                    localPrefs,
+                    remotePrefs,
+                    Constants.KEY_REAR_MUSIC_CARD_PROGRESS,
+                    DEFAULT_REAR_MUSIC_CARD_PROGRESS);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_DENSITY, DEFAULT_REAR_CAST_DENSITY);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_CAST_SLEEP_MAIN, DEFAULT_REAR_CAST_SLEEP_MAIN);
             syncBooleanKey(localPrefs, remotePrefs, Constants.KEY_REAR_AVOID_CAMERA, DEFAULT_REAR_AVOID_CAMERA);

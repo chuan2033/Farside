@@ -27,6 +27,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import hook.HyperBackscreen.bridge.PrefsBridge
 import hook.HyperBackscreen.common.ModuleStrings
 import hook.HyperBackscreen.lyric.LyricAlign
 import hook.HyperBackscreen.lyric.LyricDocument
@@ -118,6 +119,12 @@ internal class RearMusicCardView(
     private var style = LyricStyle()
     /** 歌词开关打开：没有歌词时按 [LyricStyle.empty] 显示提示。 */
     private var lyricEnabled = false
+    /** 背景颜色从封面取；关掉时用固定的默认配色。 */
+    private var coverColor = PrefsBridge.DEFAULT_REAR_MUSIC_CARD_COVER_COLOR
+    /** 正在用封面取色：背屏电量环据此和卡片同色。 */
+    val followsCover: Boolean get() = coverColor
+    /** 显示进度条（封面模式连同时长标签），封面模式可以拖动它跳转。 */
+    private var progressBar = PrefsBridge.DEFAULT_REAR_MUSIC_CARD_PROGRESS
     private val noLyricText: String by lazy {
         ModuleStrings.get(context, "rear_music_card_no_lyrics", "暂无歌词", "No lyrics")
     }
@@ -268,7 +275,7 @@ internal class RearMusicCardView(
         // 播放器回传的状态和预期一致：以真实状态为准。
         if (optimisticPlaying == next.playing) optimisticPlaying = null
         if (previous?.artwork !== next.artwork) {
-            RearMusicCardHost.prepareBackdrop(this, next.artwork, animate = previous != null)
+            refreshBackdrop(animate = previous != null)
         }
         contentDescription = listOfNotNull(next.title, next.artist).joinToString(" - ")
         updateLoop()
@@ -291,6 +298,23 @@ internal class RearMusicCardView(
         updateLoop()
         invalidate()
         if (aod) scheduleAodRefresh()
+    }
+
+    /** 「封面取色」开关：换背景配色，亮屏时淡入淡出。 */
+    fun setCoverColor(enabled: Boolean) {
+        if (coverColor == enabled) return
+        coverColor = enabled
+        refreshBackdrop(animate = true)
+    }
+
+    /** 「进度条」开关：显示与否版面不同，要重新排版。 */
+    fun setProgressBar(enabled: Boolean) {
+        if (progressBar == enabled) return
+        progressBar = enabled
+        if (!enabled) cancelScrub()
+        rebuildGeometry()
+        updateLoop()
+        invalidate()
     }
 
     fun setLyrics(next: Lyrics?) {
@@ -346,9 +370,17 @@ internal class RearMusicCardView(
         invalidate()
     }
 
-    /** 背景素材在后台线程准备好之后由宿主侧回调。 */
+    private fun refreshBackdrop(animate: Boolean) {
+        if (coverColor) RearMusicCardHost.prepareBackdrop(this, track?.artwork, animate) else showBackdrop(null, animate)
+    }
+
+    /** 背景配色在后台线程取好之后由宿主侧回调；期间换了封面或关掉封面取色时作废。 */
     fun applyBackdrop(artwork: Bitmap?, assets: RearMusicBackdrop.Assets?, animate: Boolean) {
-        if (track?.artwork !== artwork) return
+        if (!coverColor || track?.artwork !== artwork) return
+        showBackdrop(assets, animate)
+    }
+
+    private fun showBackdrop(assets: RearMusicBackdrop.Assets?, animate: Boolean) {
         backdrop.setAssets(assets, animate && isShown && !aod)
         updateLoop()
         invalidate()
@@ -392,7 +424,7 @@ internal class RearMusicCardView(
 
     private fun rebuildGeometry() {
         val corner = bottomRightCorner()
-        geometry = RearMusicGeometry.of(width.toFloat(), height.toFloat(), corner, style.sizeScale)
+        geometry = RearMusicGeometry.of(width.toFloat(), height.toFloat(), corner, style.sizeScale, progressBar)
         if (hook.HyperBackscreen.BuildConfig.DEBUG && width > 0) {
             android.util.Log.i(
                 hook.HyperBackscreen.common.Constants.LOG_TAG,
@@ -682,8 +714,10 @@ internal class RearMusicCardView(
     /** [alpha] 是封面 / 歌词两种模式之间的切换，[fade] 是进息屏时的淡出。 */
     private fun drawCoverMode(canvas: Canvas, g: RearMusicGeometry, alpha: Float, fade: Float, skipInfo: Boolean) {
         if (!skipInfo) drawInfo(canvas, coverInfo(g), alpha * fade)
-        drawProgress(canvas, g, g.coverProgressTop, alpha * fade, grow = easeOut(scrubAmount))
-        drawTimeLabels(canvas, g, alpha * fade)
+        if (g.showProgress) {
+            drawProgress(canvas, g, g.coverProgressTop, alpha * fade, grow = easeOut(scrubAmount))
+            drawTimeLabels(canvas, g, alpha * fade)
+        }
         drawButtons(canvas, g, alpha * fade)
     }
 
@@ -915,7 +949,7 @@ internal class RearMusicCardView(
         canvas: Canvas, g: RearMusicGeometry, alpha: Float, fade: Float, skipHeader: Boolean, skipCurrent: Boolean,
     ) {
         if (!skipHeader) drawInfo(canvas, headerInfo(g), alpha * fade)
-        drawProgress(canvas, g, g.progressTop, alpha * fade * 0.8f)
+        if (g.showProgress) drawProgress(canvas, g, g.progressTop, alpha * fade * 0.8f)
 
         val value = usableLyrics()
         if (value == null) {

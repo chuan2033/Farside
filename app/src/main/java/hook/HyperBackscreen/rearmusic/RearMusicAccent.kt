@@ -6,10 +6,17 @@ package hook.HyperBackscreen.rearmusic
  */
 internal object RearMusicAccent {
     /**
-     * 一张封面的两种取色：[vivid] 是封面里最鲜艳的颜色（亮度拉满），[miPalette] 是小米取色
-     * （[HostMiPalette]）；小米取色只在有订阅者要它时才算，算好之前、或者宿主没有 MiPalette 时为 null。
+     * 和音乐卡片配套的一套颜色：[base] 是深色底（底轨），线条从 [main] 渐变到 [second]，
+     * [highlight] 是亮色（电量数字和充电流光）。
      */
-    data class Colors(val vivid: Int, val miPalette: Int? = null)
+    data class Palette(val base: Int, val main: Int, val second: Int, val highlight: Int)
+
+    /**
+     * 一张封面取出的颜色：[vivid] 是封面里最鲜艳的颜色（亮度拉满）；[miPalette] 是自带音乐卡片的小米取色
+     * （[HostMiPalette]），只在有订阅者要它时才算，算好之前、或者宿主没有 MiPalette 时为 null；
+     * [card] 是 Farside 音乐卡片的配色（[BackdropColors.ring]），显示自带卡片、或者关掉卡片的封面取色时为 null。
+     */
+    data class Colors(val vivid: Int, val miPalette: Palette? = null, val card: Palette? = null)
 
     fun interface Listener {
         fun onAccentChanged(colors: Colors?)

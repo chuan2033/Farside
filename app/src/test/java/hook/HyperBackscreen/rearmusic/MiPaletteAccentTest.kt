@@ -50,6 +50,36 @@ class MiPaletteAccentTest {
         assertEquals(0xFF000000.toInt(), MiPaletteAccent.averageColor(IntArray(0)))
     }
 
+    /** 把方案和档位编进颜色，看取的是哪几档。 */
+    private fun code(scheme: Int, tone: Int) = scheme * 0x100 + tone
+
+    @Test fun paletteUsesTheStockCardTones() {
+        val sources = mutableSetOf<Int>()
+        val palette = MiPaletteAccent.palette(0xFF681828.toInt(), gray = false) { color, scheme, tone ->
+            sources += color
+            code(scheme, tone)
+        }
+        val expected = RearMusicAccent.Palette(
+            base = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_PRIMARY, 7)),
+            main = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_PRIMARY, 11)),
+            second = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_TERTIARY, 12)),
+            highlight = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_PRIMARY, 13)),
+        )
+        assertEquals(expected, palette)
+        assertEquals(setOf(0xFF681828.toInt()), sources)
+    }
+
+    @Test fun grayCoverUsesOnlyTheNeutralScheme() {
+        val palette = MiPaletteAccent.palette(0xFF808080.toInt(), gray = true) { _, scheme, tone -> code(scheme, tone) }
+        val expected = RearMusicAccent.Palette(
+            base = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_NEUTRAL, 7)),
+            main = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_NEUTRAL, 12)),
+            second = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_NEUTRAL, 13)),
+            highlight = MiPaletteAccent.opaque(code(MiPaletteAccent.SCHEME_NEUTRAL, 13)),
+        )
+        assertEquals(expected, palette)
+    }
+
     @Test fun opaqueAddsFullAlpha() {
         assertEquals(0xFFFF8983.toInt(), MiPaletteAccent.opaque(0x00FF8983))
     }

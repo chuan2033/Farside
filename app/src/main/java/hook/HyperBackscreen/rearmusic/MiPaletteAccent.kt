@@ -8,21 +8,42 @@ import kotlin.math.sqrt
  *
  * 宿主的 MiPalette 有两个问题，模块的处理：
  * - 封面接近黑白（灰、黑白、白、米色等色彩很淡的封面）时取不出主色，原样返回内置的默认蓝 `#407EBF`，
- *   整套配色变成蓝色。认出这个默认值后按黑白封面处理：自带卡片改用封面平均色的 [NEUTRAL_SCHEME] 色调板，
- *   电量环用和「鲜艳色」一样的浅灰 [GRAY]。
+ *   整套配色变成蓝色。认出这个默认值后按黑白封面处理：自带卡片和电量环都改用封面平均色的
+ *   [NEUTRAL_SCHEME] 色调板。
  * - 原生取色不能并发：同一张封面并行取色也有约 1.5% 的结果不对（宿主五个取色任务同时跑）。
  *   宿主和模块的取色都放进同一把锁（[HostMiPalette.LOCK]）；锁的 Hook 没装上时，
  *   电量环取色多算几次，有两次结果一致才采用（[agreed]）。
  */
 internal object MiPaletteAccent {
-    /** 宿主 `getPaletteColor` 的配色方案下标：primary。 */
+    /** 宿主 `getPaletteColor` 的配色方案下标。 */
     const val SCHEME_PRIMARY = 0
-    /** 电量环用的色调档位：primary 第 12 档，亮而不发白（红封面 #FF8983、蓝 #97A5FF、绿 #22C54D）。 */
-    const val RING_TONE = 12
+    const val SCHEME_TERTIARY = 2
+    const val SCHEME_NEUTRAL = 3
     /** 宿主取色前把封面缩到的最大面积（`MiPalette.MAX_AREA`）。 */
     const val MAX_AREA = 12544
-    /** 黑白封面的电量环颜色，和「鲜艳色」的黑白封面一致（HSV 亮度 0.94）。 */
-    const val GRAY = 0xFFF0F0F0.toInt()
+
+    /**
+     * 按自带卡片用的方案和档位取一套配色：深色作底、主色渐变到邻近色、歌词的亮色。[tone] 是宿主的 `getPaletteColor(颜色, 方案下标, 档位)`。
+     * [gray] 是黑白封面：[color] 传封面平均色，全部用 neutral 方案；它没有第二种色相，线条用较亮的 12、13 两档，
+     * 细线在壁纸上也看得清。
+     */
+    inline fun palette(color: Int, gray: Boolean, tone: (color: Int, scheme: Int, tone: Int) -> Int): RearMusicAccent.Palette =
+        if (gray) {
+            RearMusicAccent.Palette(
+                base = opaque(tone(color, SCHEME_NEUTRAL, 7)),
+                main = opaque(tone(color, SCHEME_NEUTRAL, 12)),
+                second = opaque(tone(color, SCHEME_NEUTRAL, 13)),
+                highlight = opaque(tone(color, SCHEME_NEUTRAL, 13)),
+            )
+        } else {
+            RearMusicAccent.Palette(
+                base = opaque(tone(color, SCHEME_PRIMARY, 7)),
+                main = opaque(tone(color, SCHEME_PRIMARY, 11)),
+                second = opaque(tone(color, SCHEME_TERTIARY, 12)),
+                highlight = opaque(tone(color, SCHEME_PRIMARY, 13)),
+            )
+        }
+
     /** 最多取几次主色。 */
     const val MAX_SAMPLES = 5
 

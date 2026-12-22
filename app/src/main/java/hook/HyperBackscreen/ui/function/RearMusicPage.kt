@@ -52,6 +52,24 @@ internal fun LazyListScope.rearMusicSettings(
                 title = stringResource(R.string.rear_music_card_title),
                 summary = stringResource(R.string.rear_music_card_summary)
             )
+            AnimatedPreferenceVisibility(visible = rearMedia.rearMusicCard) {
+                Column {
+                    SwitchPreference(
+                        modifier = Modifier.searchAnchor(SearchTarget.MUSIC_CARD_COVER_COLOR),
+                        checked = rearMedia.musicCardCoverColor,
+                        onCheckedChange = { onRearMediaChange(RearMediaSwitch.MUSIC_CARD_COVER_COLOR, it) },
+                        title = stringResource(R.string.rear_music_card_cover_color_title),
+                        summary = stringResource(R.string.rear_music_card_cover_color_summary)
+                    )
+                    SwitchPreference(
+                        modifier = Modifier.searchAnchor(SearchTarget.MUSIC_CARD_PROGRESS),
+                        checked = rearMedia.musicCardProgress,
+                        onCheckedChange = { onRearMediaChange(RearMediaSwitch.MUSIC_CARD_PROGRESS, it) },
+                        title = stringResource(R.string.rear_music_card_progress_title),
+                        summary = stringResource(R.string.rear_music_card_progress_summary)
+                    )
+                }
+            }
             ArrowPreference(
                 modifier = Modifier.searchAnchor(SearchTarget.MUSIC_WHITELIST),
                 title = stringResource(R.string.music_widget_whitelist_title),

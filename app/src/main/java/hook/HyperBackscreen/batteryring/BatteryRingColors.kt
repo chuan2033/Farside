@@ -1,5 +1,7 @@
 package hook.HyperBackscreen.batteryring
 
+import hook.HyperBackscreen.rearmusic.RearMusicAccent
+
 /**
  * 背屏电量显示某一部分（电量环或百分比数字）的三态颜色覆盖值。
  *
@@ -60,4 +62,34 @@ internal fun formatBatteryColor(argb: Int): String = String.format("#%08X", argb
 internal fun trackColorOf(argb: Int): Int {
     val alpha = ((argb ushr 24) * BatteryRingLayout.RING_TRACK_ALPHA_SCALE).toInt()
     return (argb and 0x00FFFFFF) or (alpha shl 24)
+}
+
+/**
+ * 画一帧电量环用到的全部颜色。线条从 [start]（每个环的左上）渐变到 [end]（右下），两者相同就是单色；
+ * [track] 是底轨，[text] 是没有单独设颜色时的电量数字，[sweep] 是充电流光。
+ */
+internal data class RingColors(val start: Int, val end: Int, val track: Int, val text: Int, val sweep: Int) {
+    /** 每个颜色各自变换，用于 AOD 压暗和淡出。 */
+    inline fun map(transform: (Int) -> Int) =
+        RingColors(transform(start), transform(end), transform(track), transform(text), transform(sweep))
+
+    /** 和 [other] 逐个颜色合成，用于换歌、进出 AOD 的过渡。 */
+    inline fun zip(other: RingColors, combine: (Int, Int) -> Int) = RingColors(
+        combine(start, other.start), combine(end, other.end), combine(track, other.track),
+        combine(text, other.text), combine(sweep, other.sweep),
+    )
+
+    companion object {
+        /** 单色线条：底轨、数字和流光都从 [argb] 派生。 */
+        fun solid(argb: Int) = RingColors(argb, argb, trackColorOf(argb), argb, chargeSweepColor(argb))
+
+        /** 和音乐卡片配套的一套颜色：深色作底、线条渐变、亮色给数字和流光。 */
+        fun of(palette: RearMusicAccent.Palette) = RingColors(
+            start = palette.main,
+            end = palette.second,
+            track = palette.base,
+            text = palette.highlight,
+            sweep = chargeSweepColor(palette.highlight),
+        )
+    }
 }

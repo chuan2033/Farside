@@ -451,6 +451,12 @@ internal fun RearScreenApp() {
         if (after.rearMusicCard != before.rearMusicCard) {
             sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD, after.rearMusicCard)
         }
+        if (after.rearMusicCardCoverColor != before.rearMusicCardCoverColor) {
+            sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, after.rearMusicCardCoverColor)
+        }
+        if (after.rearMusicCardProgress != before.rearMusicCardProgress) {
+            sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_PROGRESS, after.rearMusicCardProgress)
+        }
         val scopes = linkedSetOf<String>()
         if (after.enable18ProFeatures != before.enable18ProFeatures) {
             scopes += listOf(
@@ -928,6 +934,36 @@ internal fun RearScreenApp() {
                             }
                         }
                     }
+                    RearMediaSwitch.MUSIC_CARD_COVER_COLOR -> if (!savingRearLyric) {
+                        savingRearLyric = true
+                        rearMedia = rearMedia.copy(musicCardCoverColor = newValue)
+                        scope.launch {
+                            try {
+                                val saved = withContext(Dispatchers.IO) {
+                                    PrefsBridge.writeRearMusicCardCoverColorFromUi(context, newValue)
+                                }
+                                if (saved) sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, newValue)
+                                else feedback.show(savedPending)
+                            } finally {
+                                savingRearLyric = false
+                            }
+                        }
+                    }
+                    RearMediaSwitch.MUSIC_CARD_PROGRESS -> if (!savingRearLyric) {
+                        savingRearLyric = true
+                        rearMedia = rearMedia.copy(musicCardProgress = newValue)
+                        scope.launch {
+                            try {
+                                val saved = withContext(Dispatchers.IO) {
+                                    PrefsBridge.writeRearMusicCardProgressFromUi(context, newValue)
+                                }
+                                if (saved) sendRearLyricSync(context, Constants.KEY_REAR_MUSIC_CARD_PROGRESS, newValue)
+                                else feedback.show(savedPending)
+                            } finally {
+                                savingRearLyric = false
+                            }
+                        }
+                    }
                 }
             },
             onRearLyricSourceChange = { mode ->
@@ -1106,6 +1142,8 @@ private fun rearMediaOf(values: ModulePreferencesSnapshot) = RearMediaSwitches(
     rearLyricInAod = values.rearLyricInAod,
     rearLyricSource = LyricSourceMode.fromPref(values.rearLyricSource),
     rearMusicCard = values.rearMusicCard,
+    musicCardCoverColor = values.rearMusicCardCoverColor,
+    musicCardProgress = values.rearMusicCardProgress,
 )
 
 private fun sendAutoWallpaperSync(context: Context, interval: Int) {

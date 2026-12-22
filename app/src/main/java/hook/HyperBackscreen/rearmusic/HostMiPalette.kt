@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - 主色是默认蓝（取不出颜色的黑白封面）时，这个线程接下来的 `getPaletteColor` 改用封面平均色的
  *   neutral 色调板（[paletteArgs]），整套配色是灰色系。
  *
- * 电量环（[ringColor]）：类和方法通过宿主的类加载器反射取得（JNI 方法名不会被混淆，不用混淆过的模式枚举）；
+ * 电量环（[ringPalette]）：类和方法通过宿主的类加载器反射取得（JNI 方法名不会被混淆，不用混淆过的模式枚举）；
  * 初始化走宿主 `MiPaletteBinder` 的同一个锁和标记（`sInitLock` / `sGlobalInitialized`）。宿主没有这套库
  * 或者签名变了时返回 null，电量环退回「鲜艳色」。
  */
@@ -100,10 +100,10 @@ internal object HostMiPalette {
     // ================= 电量环 =================
 
     /**
-     * [artwork] 的电量环颜色（primary 第 [MiPaletteAccent.RING_TONE] 档），黑白封面给 [MiPaletteAccent.GRAY]。
+     * [artwork] 的电量环配色，和自带卡片同一套档位；黑白封面用封面平均色的灰色系。
      * 取不了色返回 null。后台线程调用。
      */
-    fun ringColor(artwork: Bitmap): Int? {
+    fun ringPalette(artwork: Bitmap): RearMusicAccent.Palette? {
         val api = resolve() ?: return null
         if (!ensureInit(api)) return null
         val pixels = pixelsOf(artwork) ?: return null
@@ -115,12 +115,12 @@ internal object HostMiPalette {
                 samples += api.mainColor.invoke(null, pixels.data, pixels.width, pixels.height) as Int
                 main = if (hostSerialized) samples.first() else MiPaletteAccent.agreed(samples)
             }
-            when {
-                main == null -> null
-                MiPaletteAccent.isFallback(main, api.defaultColor) -> MiPaletteAccent.GRAY
-                else -> MiPaletteAccent.opaque(
-                    api.paletteColor.invoke(null, main, MiPaletteAccent.SCHEME_PRIMARY, MiPaletteAccent.RING_TONE) as Int,
-                )
+            main?.let {
+                val gray = MiPaletteAccent.isFallback(it, api.defaultColor)
+                val color = if (gray) MiPaletteAccent.averageColor(pixels.data) else it
+                MiPaletteAccent.palette(color, gray) { source, scheme, tone ->
+                    api.paletteColor.invoke(null, source, scheme, tone) as Int
+                }
             }
         }
     }

@@ -182,7 +182,9 @@ dependencies {
     implementation 'com.github.HChenX:SuperLyricApi:4.0'
     // 背屏实时歌词的第二个来源：词幕（Lyricon）订阅端，Apache-2.0。中心服务在 SystemUI 里，订阅端用广播交换 Binder。
     implementation 'io.github.proify.lyricon:subscriber:0.1.85'
-    // Farside 音乐卡片：从封面取流动背景的配色。
+    // Farside 音乐卡片：用 HCT 色彩空间从封面取背景的主色，Apache-2.0。版本与 Miuix 依赖的一致。
+    implementation 'com.materialkolor:material-color-utilities:6.1.0'
+    // 背屏电量环的「鲜艳色」：从封面挑最鲜艳的颜色。
     implementation 'androidx.palette:palette:1.0.0'
     // 公告、检查更新、版本历史走 Aegis 发布中心，见 libs/aegis-sdk/README.md。
     implementation project(':aegis-sdk')

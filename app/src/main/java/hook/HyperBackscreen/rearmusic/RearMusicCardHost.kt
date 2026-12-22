@@ -211,7 +211,25 @@ internal object RearMusicCardHost {
             // 用户重新打开开关：允许再试一次。
             if (enabled) suspended = false
             candidates.values.toList().forEach { if (enabled) attach(it) else detach(it) }
+            refreshCardAccent()
         }
+    }
+
+    /** 「封面取色」变化（同步广播）。 */
+    fun setCoverColor(enabled: Boolean) {
+        PrefsBridge.setRemoteBooleanOverride(Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR, enabled)
+        report("music_card.cover_color", enabled.toString())
+        runOnMain {
+            forEachCard { it.setCoverColor(enabled) }
+            refreshCardAccent()
+        }
+    }
+
+    /** 「进度条」变化（同步广播）。 */
+    fun setProgressBar(enabled: Boolean) {
+        PrefsBridge.setRemoteBooleanOverride(Constants.KEY_REAR_MUSIC_CARD_PROGRESS, enabled)
+        report("music_card.progress", enabled.toString())
+        runOnMain { forEachCard { it.setProgressBar(enabled) } }
     }
 
     /** 这个 MusicControl 元素所在的卡片是否已被接管（RearLyricHost 据此不再改写原卡片的文字）。 */
@@ -228,6 +246,7 @@ internal object RearMusicCardHost {
         report("music_card.attach", "suspended after draw failure: ${error.javaClass.simpleName}")
         suspended = true
         candidates.values.filter { it.card === card }.forEach(::detach)
+        refreshCardAccent()
     }
 
     /** 本进程里绘制出过错：不再自动挂载。 */
@@ -254,6 +273,7 @@ internal object RearMusicCardHost {
             refl.selfPause(root)
             card.setAod(aod, lyricInAod, animate = false)
             card.setStyle(lyricStyle, lyricEnabled)
+            applyDisplayOptions(card)
             card.setActive(launcherResumed && group.isShown)
             pushTrack(candidate)
             pushLyrics(candidate, card)
@@ -377,7 +397,7 @@ internal object RearMusicCardHost {
     /** 调试日志去重：同一份歌词只记一次。 */
     private var lastLoggedDocument: Any? = null
 
-    /** 封面缩小与取色放后台线程，结果回到主线程交给视图。 */
+    /** 封面取色放后台线程，结果回到主线程交给视图。 */
     fun prepareBackdrop(card: RearMusicCardView, artwork: Bitmap?, animate: Boolean) {
         if (artwork == null) {
             card.applyBackdrop(null, null, animate)
@@ -442,9 +462,12 @@ internal object RearMusicCardHost {
     /** 决定电量环颜色的那张音乐卡片（正在播放的那张）。 */
     private var accentElement: WeakReference<Any>? = null
     private var accentArtwork = WeakReference<Bitmap>(null)
+    /** 那张卡片的封面取色结果。 */
+    private var accentAssets: RearMusicBackdrop.Assets? = null
     private val clearAccent = Runnable {
         accentElement = null
         accentArtwork = WeakReference(null)
+        accentAssets = null
         miPaletteArtwork = WeakReference(null)
         RearMusicAccent.publish(null)
         if (hook.HyperBackscreen.BuildConfig.DEBUG) log(Log.INFO, "Rear music accent cleared")
@@ -469,19 +492,46 @@ internal object RearMusicCardHost {
         main.removeCallbacks(clearAccent)
         accentElement = WeakReference(element)
         val artwork = runCatching { refl.metadata(element)?.let(::artworkOf) }.getOrNull() ?: return
-        if (RearMusicAccent.colors != null && sameArtwork(accentArtwork.get(), artwork)) return
+        if (RearMusicAccent.colors != null && sameArtwork(accentArtwork.get(), artwork)) {
+            refreshCardAccent()
+            return
+        }
         accentArtwork = WeakReference(artwork)
         assetsFor(artwork) { assets ->
             // 计算期间又换了封面或停止播放：以后来的为准。
             if (accentArtwork.get() === artwork && accentElement != null) {
-                RearMusicAccent.publish(assets?.let { RearMusicAccent.Colors(it.vivid) })
+                accentAssets = assets
+                val card = cardAccent()
+                RearMusicAccent.publish(assets?.let { RearMusicAccent.Colors(it.vivid, card = card) })
                 if (hook.HyperBackscreen.BuildConfig.DEBUG) {
-                    log(Log.INFO, "Rear music accent: ${assets?.vivid?.let { String.format("#%08X", it) }}")
+                    log(Log.INFO, "Rear music accent: vivid=${hex(assets?.vivid)} card=${describe(card)}")
                 }
                 requestMiPalette()
             }
         }
     }
+
+    /** 正在播放的那张卡片由 Farside 接管、并且开着封面取色时，和它配套的电量环颜色；否则为 null。 */
+    private fun cardAccent(): RearMusicAccent.Palette? {
+        val element = accentElement?.get() ?: return null
+        val card = candidates.values.firstOrNull { it.card != null && it.element.get() === element }?.card ?: return null
+        return if (card.followsCover) accentAssets?.colors?.ring else null
+    }
+
+    /** 卡片挂载、摘下或封面取色开关变化后，让电量环改用（或不再用）卡片的配色。 */
+    private fun refreshCardAccent() {
+        val colors = RearMusicAccent.colors ?: return
+        val card = cardAccent()
+        if (colors.card == card) return
+        RearMusicAccent.publish(colors.copy(card = card))
+        if (hook.HyperBackscreen.BuildConfig.DEBUG) log(Log.INFO, "Rear music accent: card=${describe(card)}")
+    }
+
+    private fun describe(palette: RearMusicAccent.Palette?): String = palette?.let {
+        "base=${hex(it.base)} main=${hex(it.main)} second=${hex(it.second)} highlight=${hex(it.highlight)}"
+    } ?: "none"
+
+    private fun hex(color: Int?): String = color?.let { String.format("#%08X", it) } ?: "none"
 
     /**
      * 有订阅者要小米取色时，给当前封面算一次（[HostMiPalette]）。原生库不能并发：宿主取色已经放进同一把锁时马上算；
@@ -497,25 +547,25 @@ internal object RearMusicCardHost {
             if (accentArtwork.get() !== artwork) return@postDelayed
             runCatching {
                 BackgroundTasks.execute {
-                    val color = runCatching { HostMiPalette.ringColor(artwork) }
+                    val palette = runCatching { HostMiPalette.ringPalette(artwork) }
                         .onFailure { log(Log.DEBUG, "MiPalette accent failed: $it") }
                         .getOrNull()
-                    main.post { finishMiPalette(artwork, color) }
+                    main.post { finishMiPalette(artwork, palette) }
                 }
             }
         }, if (HostMiPalette.hostSerialized) 0L else MIPALETTE_SETTLE_MS)
     }
 
-    private fun finishMiPalette(artwork: Bitmap, color: Int?) {
+    private fun finishMiPalette(artwork: Bitmap, palette: RearMusicAccent.Palette?) {
         val colors = RearMusicAccent.colors
         if (accentArtwork.get() !== artwork || colors == null) return
-        if (color == null) {
+        if (palette == null) {
             // 算不出来：允许下次再试。
             miPaletteArtwork = WeakReference(null)
             return
         }
-        RearMusicAccent.publish(colors.copy(miPalette = color))
-        if (hook.HyperBackscreen.BuildConfig.DEBUG) log(Log.INFO, "Rear music accent MiPalette: ${String.format("#%08X", color)}")
+        RearMusicAccent.publish(colors.copy(miPalette = palette))
+        if (hook.HyperBackscreen.BuildConfig.DEBUG) log(Log.INFO, "Rear music accent MiPalette: ${describe(palette)}")
     }
 
     /** 已经开始算小米取色的那张封面（同一张封面只算一次）。 */
@@ -552,6 +602,19 @@ internal object RearMusicCardHost {
     private fun isEnabled(): Boolean {
         val current = module ?: return false
         return runCatching { PrefsBridge.shouldUseRearMusicCard(current) }.getOrDefault(false)
+    }
+
+    /** 挂载时按偏好设置封面取色和进度条；读不到时保持卡片自己的默认值。 */
+    private fun applyDisplayOptions(card: RearMusicCardView) {
+        val current = module ?: return
+        runCatching {
+            val coverColor = PrefsBridge.shouldUseRearMusicCardCoverColor(current)
+            val progressBar = PrefsBridge.shouldShowRearMusicCardProgress(current)
+            card.setCoverColor(coverColor)
+            card.setProgressBar(progressBar)
+            report("music_card.cover_color", coverColor.toString())
+            report("music_card.progress", progressBar.toString())
+        }.onFailure { log(Log.DEBUG, "Rear music card options failed: $it") }
     }
 
     private inline fun forEachCard(action: (RearMusicCardView) -> Unit) {

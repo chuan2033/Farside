@@ -47,6 +47,8 @@ internal enum class SearchTarget(
     DISABLE_REAR_COVER(listOf(RearContent), R.string.config_disable_rear_cover_title),
     FACE_ENROLLMENT_COMPAT(listOf(RearContent), R.string.face_enrollment_compat_title, R.string.face_enrollment_compat_summary),
     MUSIC_CARD(listOf(RearContent), R.string.rear_music_card_title, R.string.rear_music_card_summary),
+    MUSIC_CARD_COVER_COLOR(listOf(RearContent), R.string.rear_music_card_cover_color_title, R.string.rear_music_card_cover_color_summary),
+    MUSIC_CARD_PROGRESS(listOf(RearContent), R.string.rear_music_card_progress_title, R.string.rear_music_card_progress_summary),
     MUSIC_WHITELIST(listOf(RearContent), R.string.music_widget_whitelist_title),
     REAR_LYRIC(listOf(RearContent), R.string.rear_lyric_title, R.string.rear_lyric_summary),
     LYRIC_SOURCE(listOf(RearContent), R.string.rear_lyric_source_title),
@@ -94,10 +96,11 @@ internal enum class SearchTarget(
     val page: HomeRoute get() = path.lastOrNull() ?: HomeRoute.Main
 
     /**
-     * 这一行只在某个开关打开时出现（歌词开关、Monet 开关下的子选项）：找不到它时改为高亮这个开关。
+     * 这一行只在某个开关打开时出现（音乐卡片、歌词、Monet 开关下的子选项）：找不到它时改为高亮这个开关。
      */
     val fallback: SearchTarget?
         get() = when (this) {
+            MUSIC_CARD_COVER_COLOR, MUSIC_CARD_PROGRESS -> MUSIC_CARD
             LYRIC_SOURCE, LYRIC_IN_AOD -> REAR_LYRIC
             KEY_COLOR -> MONET
             else -> null

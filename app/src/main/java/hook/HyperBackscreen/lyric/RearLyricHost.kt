@@ -669,6 +669,8 @@ internal object RearLyricHost {
                     when (key) {
                         Constants.KEY_REAR_LYRIC_IN_AOD -> setShowInAod(value)
                         Constants.KEY_REAR_MUSIC_CARD -> RearMusicCardHost.setEnabled(value)
+                        Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR -> RearMusicCardHost.setCoverColor(value)
+                        Constants.KEY_REAR_MUSIC_CARD_PROGRESS -> RearMusicCardHost.setProgressBar(value)
                         // 旧版模块 App 不带键名：就是总开关。
                         null, Constants.KEY_ENABLE_REAR_LYRIC -> setEnabled(value)
                     }

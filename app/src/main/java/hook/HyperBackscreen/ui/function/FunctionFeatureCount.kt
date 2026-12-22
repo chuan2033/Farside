@@ -57,6 +57,10 @@ internal data class RearMediaSwitches(
     /** 歌词的子选项，不计入开启数。 */
     val rearLyricSource: LyricSourceMode = LyricSourceMode.AUTO,
     val rearMusicCard: Boolean = false,
+    /** 音乐卡片的子选项，不计入开启数。 */
+    val musicCardCoverColor: Boolean = false,
+    /** 音乐卡片的子选项，不计入开启数。 */
+    val musicCardProgress: Boolean = false,
 )
 
 /** [RearMediaSwitches] 里的单项，用于开关回调。 */
@@ -67,4 +71,6 @@ internal enum class RearMediaSwitch {
     REAR_LYRIC,
     REAR_LYRIC_IN_AOD,
     REAR_MUSIC_CARD,
+    MUSIC_CARD_COVER_COLOR,
+    MUSIC_CARD_PROGRESS,
 }

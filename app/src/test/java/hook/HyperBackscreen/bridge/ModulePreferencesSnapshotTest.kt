@@ -87,6 +87,19 @@ class ModulePreferencesSnapshotTest {
         assertEquals(expected, ModulePreferencesSnapshot.read(cache.preferences))
     }
 
+    @Test fun musicCardOptionsDefaultToCoverColorsWithoutProgressAndFollowTheirKeys() {
+        val cache = Cache()
+        val defaults = ModulePreferencesSnapshot.read(cache.preferences)
+        assertTrue(defaults.rearMusicCardCoverColor)
+        assertFalse(defaults.rearMusicCardProgress)
+
+        cache.values[Constants.KEY_REAR_MUSIC_CARD_COVER_COLOR] = false
+        cache.values[Constants.KEY_REAR_MUSIC_CARD_PROGRESS] = true
+        val changed = ModulePreferencesSnapshot.read(cache.preferences)
+        assertFalse(changed.rearMusicCardCoverColor)
+        assertTrue(changed.rearMusicCardProgress)
+    }
+
     @Test fun faceEnrollmentFallsBackToLegacySwitchUntilIndependentKeyIsWritten() {
         val cache = Cache()
         cache.values[Constants.KEY_FIX_REAR_SCREEN_APPLY] = true

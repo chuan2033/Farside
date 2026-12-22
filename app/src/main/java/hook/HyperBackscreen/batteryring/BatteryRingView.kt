@@ -8,9 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.BatteryManager
 import android.view.View
@@ -38,7 +42,12 @@ internal class BatteryRingView(
     private val ringPaths = geometry.ringPaths(layout.ringStyle, layout.ringScalePercent)
     private val ringMeasures = ringPaths.map { PathMeasure(it, true) }
     private val ringLengths = ringMeasures.map { it.length }
+    /** 每条轨道的外框，渐变按它从左上铺到右下。 */
+    private val ringBounds = ringPaths.map { path -> RectF().also { path.computeBounds(it, true) } }
     private val progress = Path()
+    /** 每条轨道的渐变，只在颜色变化时重建；[gradientColors] 是它们现在的两端颜色。 */
+    private var gradients: List<LinearGradient> = emptyList()
+    private var gradientColors: Pair<Int, Int>? = null
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         textAlign = Paint.Align.CENTER
@@ -69,29 +78,20 @@ internal class BatteryRingView(
         override fun onReceive(context: Context, intent: Intent) { update(intent) }
     }
 
-    /** 正在播放的歌曲封面颜色（[RearMusicAccent]），按「取色方式」选好；没有在听歌时为 null。 */
-    private var musicAccent: Int? = null
+    /** 正在播放的歌曲封面颜色（[RearMusicAccent]），按 [ringAccent] 选好；没有在听歌时为 null。 */
+    private var musicAccent: RingColors? = null
     private val accentListener = RearMusicAccent.Listener { colors ->
         musicAccent = accentOf(colors)
         invalidate()
     }
 
-    /**
-     * 小米取色要等宿主卡片取完色再算（约 2.5 秒）：换歌时先保持上一首的颜色，算好再换，不在中间闪一下鲜艳色。
-     * 宿主没有小米取色库时用鲜艳色。
-     */
-    private fun accentOf(colors: RearMusicAccent.Colors?): Int? = when {
-        colors == null -> null
-        layout.musicColor == BatteryMusicColor.MIPALETTE ->
-            colors.miPalette ?: musicAccent.takeIf { HostMiPalette.available } ?: colors.vivid
-        else -> colors.vivid
-    }
+    private fun accentOf(colors: RearMusicAccent.Colors?): RingColors? =
+        ringAccent(colors, layout.musicColor, musicAccent, HostMiPalette.available)
 
-    /** 线条颜色变化（换歌、开始 / 停止听歌、充电状态变化）时从旧颜色渐变到新颜色。 */
-    private var colorFrom = 0
-    private var colorTo = 0
+    /** 颜色变化（换歌、开始 / 停止听歌、充电状态变化）时从旧颜色渐变到新颜色；第一帧之前为 null。 */
+    private var colorFrom: RingColors? = null
+    private var colorTo: RingColors? = null
     private var colorFraction = 1f
-    private var colorReady = false
     private var colorAnimator: ValueAnimator? = null
     private val argbEvaluator = ArgbEvaluator()
 
@@ -307,15 +307,14 @@ internal class BatteryRingView(
         }
     }
 
-    /** 本帧的线条颜色：[target] 变了就从当前显示的颜色渐变过去；看不见时直接换。 */
-    private fun animatedColor(target: Int): Int {
-        if (!colorReady) {
-            colorReady = true
-            colorFrom = target
+    /** 本帧的颜色：[target] 变了就从当前显示的颜色渐变过去；看不见时直接换。 */
+    private fun animatedColors(target: RingColors): RingColors {
+        val shown = blendedColors()
+        if (shown == null) {
             colorTo = target
             colorFraction = 1f
         } else if (target != colorTo) {
-            colorFrom = blendedColor()
+            colorFrom = shown
             colorTo = target
             colorAnimator?.cancel()
             if (isAttachedToWindow && windowVisibility == VISIBLE) {
@@ -330,11 +329,36 @@ internal class BatteryRingView(
                 colorFraction = 1f
             }
         }
-        return blendedColor()
+        return blendedColors() ?: target
     }
 
-    private fun blendedColor(): Int =
-        if (colorFraction >= 1f) colorTo else argbEvaluator.evaluate(colorFraction, colorFrom, colorTo) as Int
+    private fun blendedColors(): RingColors? {
+        val to = colorTo ?: return null
+        val from = colorFrom ?: return to
+        if (colorFraction >= 1f) return to
+        return from.zip(to) { a, b -> argbEvaluator.evaluate(colorFraction, a, b) as Int }
+    }
+
+    /** 画第 [index] 条轨道上的线条 [path]：两端颜色相同就用单色，不同时用沿外框对角线的渐变。 */
+    private fun drawLine(canvas: Canvas, index: Int, path: Path, colors: RingColors) {
+        if (colors.start == colors.end) {
+            paint.color = colors.start
+            canvas.drawPath(path, paint)
+            return
+        }
+        val ends = colors.start to colors.end
+        if (gradientColors != ends) {
+            gradientColors = ends
+            gradients = ringBounds.map {
+                LinearGradient(it.left, it.top, it.right, it.bottom, colors.start, colors.end, Shader.TileMode.CLAMP)
+            }
+        }
+        // 透明度已经在渐变的两端颜色里。
+        paint.color = Color.BLACK
+        paint.shader = gradients[index]
+        canvas.drawPath(path, paint)
+        paint.shader = null
+    }
 
     private fun stopSweep() {
         sweepAnimator?.cancel()
@@ -349,7 +373,7 @@ internal class BatteryRingView(
         if (pieces.isEmpty()) return
         sweepPath.reset()
         pieces.forEach { (index, from, to) -> ringMeasures[index].getSegment(from, to, sweepPath, true) }
-        sweepPaint.color = BatteryRingAod.fade(chargeSweepColor(color), 1f - aod)
+        sweepPaint.color = BatteryRingAod.fade(color, 1f - aod)
         sweepPaint.strokeWidth = strokeWidth
         canvas.drawPath(sweepPath, sweepPaint)
     }
@@ -380,50 +404,51 @@ internal class BatteryRingView(
                 if (id == 0) current.fallbackColor else resources.getColor(id, null)
             }.getOrDefault(current.fallbackColor)
         }
-        // 听歌时按「取色方式」改用封面颜色，规则见 ringLineColor；充电流光随线条颜色一起变。
-        // AOD 与亮屏用同一个颜色，进出 AOD 时只按过渡进度压暗。
+        // 听歌时按「取色方式」改用封面颜色，规则见 ringColors；底轨、数字和充电流光随线条颜色一起变。
+        // AOD 与亮屏用同一套颜色，进出 AOD 时只按过渡进度压暗。
         val aod = aodAmount
-        val awakeColor = animatedColor(
-            ringLineColor(stateColor, musicAccent, layout.musicColor, layout.musicColorWhileCharging, current),
+        val awakeColors = animatedColors(
+            ringColors(stateColor, musicAccent, layout.musicColor, layout.musicColorWhileCharging, current),
         )
         // 「AOD 显示电量环」关着时，进 AOD 的过渡里整个淡出。
         val visibility = if (layout.aodVisible) 1f else 1f - aod
-        val color = BatteryRingAod.fade(
-            BatteryRingAod.blend(awakeColor, BatteryRingAod.dimmed(awakeColor), aod), visibility,
-        )
+        val frameColors = awakeColors.map {
+            BatteryRingAod.fade(BatteryRingAod.blend(it, BatteryRingAod.dimmed(it), aod), visibility)
+        }
         val strokeWidth = BatteryRingAod.strokeAt(layout.ringStrokeWidth, layout.aodStrokeWidth, aod)
         // 底轨先铺满整圈，已充部分随后盖在上面。放在电量判断之外：0% 时更要画，
         // 否则电量见底反而整圈消失，看起来像功能坏了。AOD 下按用户设置照画，
-        // 颜色从已压暗的线条色派生、随画布一起平移。
+        // 和线条一起压暗、随画布一起平移。
         if (layout.ringTrackVisible) {
-            paint.color = trackColorOf(color)
+            paint.color = frameColors.track
             paint.strokeWidth = strokeWidth
             ringPaths.forEach { canvas.drawPath(it, paint) }
         }
         if (displayedPercent > 0f) {
-            paint.color = color
             paint.strokeWidth = strokeWidth
             if (displayedPercent >= 100f) {
                 // 满电直接画整条轨道：省掉分段拼接，闭合处也不会留一道接缝。
-                ringPaths.forEach { canvas.drawPath(it, paint) }
+                ringPaths.forEachIndexed { index, path -> drawLine(canvas, index, path, frameColors) }
             } else {
-                progress.reset()
                 // 双环时进度按各段长度分配：下环绕满才从上环起笔。
                 val stops = ringProgressStops(displayedPercent, ringLengths)
                 ringMeasures.forEachIndexed { index, measure ->
                     val stop = stops[index]
-                    if (stop > 0f) measure.getSegment(0f, stop, progress, true)
+                    if (stop > 0f) {
+                        progress.reset()
+                        measure.getSegment(0f, stop, progress, true)
+                        drawLine(canvas, index, progress, frameColors)
+                    }
                 }
-                canvas.drawPath(progress, paint)
             }
-            if (current.charging && sweepAnimator != null) drawSweep(canvas, color, strokeWidth, aod)
+            if (current.charging && sweepAnimator != null) drawSweep(canvas, frameColors.sweep, strokeWidth, aod)
         }
         geometry.percentTextAnchor(
             percentPosition,
             layout.percentOffsetXPercent,
             layout.percentOffsetYPercent,
         )?.let { anchor ->
-            val awakeText = percentOverrides.resolve(current, awakeColor)
+            val awakeText = percentOverrides.resolve(current, awakeColors.text)
             val aodText = BatteryRingAod.dimmed(awakeText)
             textPaint.color = BatteryRingAod.fade(BatteryRingAod.blend(awakeText, aodText, aod), visibility)
             // 投影只在亮屏画，进出 AOD 时随过渡淡出淡入。

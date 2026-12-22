@@ -1,5 +1,6 @@
 package hook.HyperBackscreen.batteryring
 
+import hook.HyperBackscreen.rearmusic.RearMusicAccent
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -59,23 +60,69 @@ class BatteryRingColorsTest {
 
     private val cover = 0xFF8844CC.toInt()
 
+    private val green = RingColors.solid(ringGreen)
+    private val solidCover = RingColors.solid(cover)
+    /** 设备上一张深红封面取到的自带卡片配色。 */
+    private val palette = RearMusicAccent.Palette(
+        base = 0xFF650620.toInt(), main = 0xFFE36A7B.toInt(), second = 0xFFCBA575.toInt(), highlight = 0xFFFFB2B9.toInt(),
+    )
+
     @Test fun chargingFollowsCoverOnlyWhenAllowed() {
-        assertEquals(ringGreen, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = false, state = charging))
-        assertEquals(cover, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = true, state = charging))
-        assertEquals(cover, ringLineColor(ringGreen, cover, BatteryMusicColor.MIPALETTE, whileCharging = true, state = charging))
+        assertEquals(green, ringColors(ringGreen, solidCover, BatteryMusicColor.VIVID, whileCharging = false, state = charging))
+        assertEquals(solidCover, ringColors(ringGreen, solidCover, BatteryMusicColor.VIVID, whileCharging = true, state = charging))
+        assertEquals(solidCover, ringColors(ringGreen, solidCover, BatteryMusicColor.MIPALETTE, whileCharging = true, state = charging))
     }
 
     @Test fun lowBatteryAndOffKeepStateColor() {
-        assertEquals(ringGreen, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = true, state = low))
-        assertEquals(ringGreen, ringLineColor(ringGreen, cover, BatteryMusicColor.OFF, whileCharging = true, state = idle))
-        assertEquals(ringGreen, ringLineColor(ringGreen, null, BatteryMusicColor.VIVID, whileCharging = true, state = charging))
-        assertEquals(cover, ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = false, state = idle))
+        assertEquals(green, ringColors(ringGreen, solidCover, BatteryMusicColor.VIVID, whileCharging = true, state = low))
+        assertEquals(green, ringColors(ringGreen, solidCover, BatteryMusicColor.OFF, whileCharging = true, state = idle))
+        assertEquals(green, ringColors(ringGreen, null, BatteryMusicColor.VIVID, whileCharging = true, state = charging))
+        assertEquals(solidCover, ringColors(ringGreen, solidCover, BatteryMusicColor.VIVID, whileCharging = false, state = idle))
     }
 
-    @Test fun aodDimsTheSameColorItShowsAwake() {
-        val line = ringLineColor(ringGreen, cover, BatteryMusicColor.VIVID, whileCharging = true, state = charging)
-        val aod = BatteryRingAod.blend(line, BatteryRingAod.dimmed(line), 1f)
-        assertEquals(cover and 0x00FFFFFF, aod and 0x00FFFFFF)
-        assertEquals(((cover ushr 24) * BatteryRingAod.ALPHA_SCALE).toInt(), aod ushr 24)
+    @Test fun solidRingDerivesEveryColorFromTheLine() {
+        assertEquals(RingColors(cover, cover, trackColorOf(cover), cover, chargeSweepColor(cover)), solidCover)
+    }
+
+    @Test fun cardPaletteColorsEveryPartOfTheRing() {
+        val colors = RingColors.of(palette)
+        assertEquals(palette.main, colors.start)
+        assertEquals(palette.second, colors.end)
+        assertEquals(palette.base, colors.track)
+        assertEquals(palette.highlight, colors.text)
+        assertEquals(chargeSweepColor(palette.highlight), colors.sweep)
+    }
+
+    @Test fun ringMatchesTheFarsideMusicCardWhileItIsShown() {
+        val card = RearMusicAccent.Palette(
+            base = 0xFF5E2A1C.toInt(), main = 0xFFD8907C.toInt(), second = 0xFFAE6B59.toInt(), highlight = 0xFFFFB4A0.toInt(),
+        )
+        val colors = RearMusicAccent.Colors(vivid = cover, miPalette = palette, card = card)
+        for (mode in listOf(BatteryMusicColor.VIVID, BatteryMusicColor.MIPALETTE)) {
+            assertEquals(RingColors.of(card), ringAccent(colors, mode, previous = null, miPaletteAvailable = true))
+        }
+        val off = ringAccent(colors, BatteryMusicColor.OFF, previous = null, miPaletteAvailable = true)
+        assertEquals(green, ringColors(ringGreen, off, BatteryMusicColor.OFF, whileCharging = true, state = idle))
+    }
+
+    @Test fun ringUsesTheChosenColorWithTheStockMusicCard() {
+        val previous = RingColors.solid(0xFF010203.toInt())
+        val vividOnly = RearMusicAccent.Colors(vivid = cover)
+        val both = vividOnly.copy(miPalette = palette)
+        assertNull(ringAccent(null, BatteryMusicColor.VIVID, previous, miPaletteAvailable = true))
+        assertEquals(solidCover, ringAccent(both, BatteryMusicColor.VIVID, previous, miPaletteAvailable = true))
+        assertEquals(RingColors.of(palette), ringAccent(both, BatteryMusicColor.MIPALETTE, previous, miPaletteAvailable = true))
+        assertEquals(previous, ringAccent(vividOnly, BatteryMusicColor.MIPALETTE, previous, miPaletteAvailable = true))
+        assertEquals(solidCover, ringAccent(vividOnly, BatteryMusicColor.MIPALETTE, previous, miPaletteAvailable = false))
+    }
+
+    @Test fun aodDimsTheSameColorsItShowsAwake() {
+        val awake = ringColors(ringGreen, RingColors.of(palette), BatteryMusicColor.MIPALETTE, whileCharging = true, state = charging)
+        val aod = awake.map { BatteryRingAod.blend(it, BatteryRingAod.dimmed(it), 1f) }
+        awake.zip(aod) { before, after ->
+            assertEquals(before and 0x00FFFFFF, after and 0x00FFFFFF)
+            assertEquals(((before ushr 24) * BatteryRingAod.ALPHA_SCALE).toInt(), after ushr 24)
+            after
+        }
     }
 }

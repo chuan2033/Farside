@@ -62,7 +62,7 @@
     <string name="battery_ring_aod_summary">Dimmer and shifted every 2 minutes to reduce burn-in; at line width 6 or less no pixel stays lit the whole time. Applies after re-entering the rear desktop</string>
     <string name="battery_ring_aod_stroke_title">AOD line width</string>
     <string name="battery_music_color_title">Match album art while playing</string>
-    <string name="battery_music_color_summary">While music plays, the ring takes its color from the album art; low battery keeps its own color, and charging follows the switch below. Vivid picks the most vivid color in the art; Xiaomi palette uses the same colors as the stock rear music card, with light gray for black-and-white art. Applies after re-entering the rear desktop</string>
+    <string name="battery_music_color_summary">While music plays, the ring takes its color from the album art; low battery keeps its own color, and charging follows the switch below. When the Farside music card takes its colors from the cover, the ring matches the card automatically; otherwise your choice here applies: Vivid picks the most vivid color in the art; Xiaomi palette uses the full color scheme of the stock rear music card: the line blends from the main color to a neighboring one, the track is dark and the number is light, with grays for black-and-white art. Applies after re-entering the rear desktop</string>
     <string name="battery_music_color_off">Off</string>
     <string name="battery_music_color_vivid">Vivid</string>
     <string name="battery_music_color_mipalette">Xiaomi palette</string>
@@ -457,7 +457,11 @@
     <string name="rear_lyric_in_aod_title">Show lyrics on rear AOD</string>
     <string name="rear_lyric_in_aod_summary">Uses slightly more battery</string>
     <string name="rear_music_card_title">Farside music card</string>
-    <string name="rear_music_card_summary">Blurred artwork backdrop, flowing colors and word-by-word lyrics on the rear music card</string>
+    <string name="rear_music_card_summary">A backdrop of flowing light and shade, and word-by-word lyrics on the rear music card</string>
+    <string name="rear_music_card_cover_color_title">Colors from cover</string>
+    <string name="rear_music_card_cover_color_summary">The backdrop uses the main color of the song cover, and a battery ring that matches album art uses the same color; when off, the backdrop uses fixed colors</string>
+    <string name="rear_music_card_progress_title">Show progress bar</string>
+    <string name="rear_music_card_progress_summary">Tap the cover for cover mode, then drag the bar to seek</string>
     <string name="rear_lyric_status_checking">Checking…</string>
     <string name="rear_lyric_status_v4">Connected · 4.x</string>
     <string name="rear_lyric_status_legacy">Connected · 3.x</string>
