@@ -62,7 +62,7 @@
     <string name="battery_ring_aod_summary">颜色变淡、每 2 分钟微移位置以减少烧屏；线条粗细不超过 6 时不会一直点亮同一处像素。重新进入背屏桌面后生效</string>
     <string name="battery_ring_aod_stroke_title">AOD 线条粗细</string>
     <string name="battery_music_color_title">听歌时跟随封面取色</string>
-    <string name="battery_music_color_summary">播放音乐时电量环改用歌曲封面的颜色，低电量仍用低电量颜色，充电时按下面的开关。Farside 音乐卡片打开封面取色时，电量环自动和卡片同色；其它情况按这里的选择：鲜艳色挑封面里最鲜艳的颜色，小米取色照用背屏自带音乐卡片的整套配色，线条从主色渐变到邻近色，底轨用深色，数字用亮色，黑白封面用灰色系。重新进入背屏桌面后生效</string>
+    <string name="battery_music_color_summary">使用 Farside 音乐卡片时，电量环始终和卡片同色，这里的选择用于背屏自带音乐卡片：播放音乐时电量环改用歌曲封面的颜色，低电量仍用低电量颜色，充电时按下面的开关。鲜艳色挑封面里最鲜艳的颜色，小米取色照用背屏自带音乐卡片的整套配色，线条从主色渐变到邻近色，底轨用深色，数字用亮色，黑白封面用灰色系。重新进入背屏桌面后生效</string>
     <string name="battery_music_color_off">关</string>
     <string name="battery_music_color_vivid">鲜艳色</string>
     <string name="battery_music_color_mipalette">小米取色</string>
@@ -450,7 +450,7 @@
     <string name="rear_music_card_title">Farside 音乐卡片</string>
     <string name="rear_music_card_summary">背屏音乐卡片改用明暗流动的背景和逐字歌词</string>
     <string name="rear_music_card_cover_color_title">封面取色</string>
-    <string name="rear_music_card_cover_color_summary">背景使用歌曲封面的主色，听歌时跟随封面取色的电量环也用同一颜色；关闭后背景使用固定配色</string>
+    <string name="rear_music_card_cover_color_summary">卡片背景使用歌曲封面的主色，每首歌不同；关闭后固定使用蓝灰色。电量环始终和卡片同色</string>
     <string name="rear_music_card_progress_title">显示进度条</string>
     <string name="rear_music_card_progress_summary">点封面切到封面模式后可拖动进度条跳转</string>
     <string name="rear_lyric_status_v4">已连接 · 4.x</string>

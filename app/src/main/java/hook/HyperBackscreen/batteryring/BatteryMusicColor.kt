@@ -5,7 +5,7 @@ import hook.HyperBackscreen.R
 import hook.HyperBackscreen.rearmusic.RearMusicAccent
 
 /**
- * 听歌时电量环的封面取色方式；用 Farside 音乐卡片时改和卡片同色，见 [ringAccent]。偏好值沿用原来的开关键（`battery_music_color`）：
+ * 听歌时电量环的封面取色方式；用 Farside 音乐卡片时始终和卡片同色，见 [ringColors]。偏好值沿用原来的开关键（`battery_music_color`）：
  * 旧版本存的 "0" / "1" 分别落在 [OFF] / [VIVID]，升级后观感不变。
  *
  * - [VIVID]：从封面里挑最鲜艳的颜色，亮度拉满（`RearMusicBackdrop.vivid`）。
@@ -30,8 +30,7 @@ internal enum class BatteryMusicColor(
 }
 
 /**
- * 听歌时电量环用哪个封面颜色：正在用 Farside 音乐卡片（[RearMusicAccent.Colors.card] 不为 null）时用卡片背景的配色，
- * 其它情况按「取色方式」。
+ * 没有用 Farside 音乐卡片时，听歌的电量环用哪个封面颜色：按「取色方式」。
  *
  * 小米取色要等宿主卡片取完色再算（约 2.5 秒）：换歌时先保持上一首的颜色（[previous]），算好再换，不在中间闪一下
  * 鲜艳色。宿主没有小米取色库（[miPaletteAvailable] 为 false）时用鲜艳色。
@@ -43,24 +42,29 @@ internal fun ringAccent(
     miPaletteAvailable: Boolean,
 ): RingColors? = when {
     colors == null -> null
-    colors.card != null -> RingColors.of(colors.card)
     musicColor == BatteryMusicColor.MIPALETTE ->
         colors.miPalette?.let(RingColors::of) ?: previous.takeIf { miPaletteAvailable } ?: RingColors.solid(colors.vivid)
     else -> RingColors.solid(colors.vivid)
 }
 
 /**
- * 电量环的颜色：听歌时（[accent] 不为 null）普通状态改用封面颜色；低电量始终用状态色；
- * 充电时只有打开「充电时也跟随」（[whileCharging]）才用封面颜色。亮屏与 AOD 共用这条规则，AOD 在此基础上压暗。
+ * 电量环的颜色，亮屏与 AOD 共用这条规则，AOD 在此基础上压暗：
+ * 1. 低电量始终用状态色；
+ * 2. 正在用 Farside 音乐卡片（[card] 不为 null）时始终和卡片同色，不看 [musicColor] 和 [whileCharging]；
+ * 3. 听歌时（[accent] 不为 null）用封面颜色，充电时只有打开「充电时也跟随」（[whileCharging]）才用；
+ * 4. 其余用状态色。
  */
 internal fun ringColors(
     stateColor: Int,
+    card: RingColors?,
     accent: RingColors?,
     musicColor: BatteryMusicColor,
     whileCharging: Boolean,
     state: BatteryRingState,
-): RingColors {
-    if (accent == null || musicColor == BatteryMusicColor.OFF || state.isLow) return RingColors.solid(stateColor)
-    if (state.charging && !whileCharging) return RingColors.solid(stateColor)
-    return accent
+): RingColors = when {
+    state.isLow -> RingColors.solid(stateColor)
+    card != null -> card
+    accent == null || musicColor == BatteryMusicColor.OFF -> RingColors.solid(stateColor)
+    state.charging && !whileCharging -> RingColors.solid(stateColor)
+    else -> accent
 }

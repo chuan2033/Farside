@@ -1,8 +1,10 @@
 package hook.HyperBackscreen.rearmusic
 
 /**
- * 背屏中心进程里「正在播放的歌曲封面」取出的颜色，由 [RearMusicCardHost] 按背屏自带音乐卡片的播放状态
- * 更新，背屏电量环订阅它。没有在播放、或者封面取不出颜色时为 null。只在背屏中心主线程读写。
+ * 背屏中心进程里给电量环用的音乐颜色，由 [RearMusicCardHost] 更新，背屏电量环订阅它。只在背屏中心主线程读写。
+ *
+ * - [card]：正在用 Farside 音乐卡片时，和卡片此刻的背景配套的颜色；没有用这张卡片时为 null。
+ * - [colors]：正在播放的歌曲封面取出的颜色，按背屏自带音乐卡片的播放状态更新；没有在播放、或者封面取不出颜色时为 null。
  */
 internal object RearMusicAccent {
     /**
@@ -13,16 +15,19 @@ internal object RearMusicAccent {
 
     /**
      * 一张封面取出的颜色：[vivid] 是封面里最鲜艳的颜色（亮度拉满）；[miPalette] 是自带音乐卡片的小米取色
-     * （[HostMiPalette]），只在有订阅者要它时才算，算好之前、或者宿主没有 MiPalette 时为 null；
-     * [card] 是 Farside 音乐卡片的配色（[BackdropColors.ring]），显示自带卡片、或者关掉卡片的封面取色时为 null。
+     * （[HostMiPalette]），只在有订阅者要它时才算，算好之前、或者宿主没有 MiPalette 时为 null。
      */
-    data class Colors(val vivid: Int, val miPalette: Palette? = null, val card: Palette? = null)
+    data class Colors(val vivid: Int, val miPalette: Palette? = null)
 
     fun interface Listener {
-        fun onAccentChanged(colors: Colors?)
+        /** [card] 或 [colors] 变了。 */
+        fun onAccentChanged()
     }
 
     private val listeners = LinkedHashMap<Listener, Boolean>()
+
+    var card: Palette? = null
+        private set
 
     var colors: Colors? = null
         private set
@@ -47,8 +52,16 @@ internal object RearMusicAccent {
     fun publish(next: Colors?) {
         if (next == colors) return
         colors = next
-        listeners.keys.toList().forEach { listener ->
-            runCatching { listener.onAccentChanged(next) }
-        }
+        notifyListeners()
+    }
+
+    fun publishCard(next: Palette?) {
+        if (next == card) return
+        card = next
+        notifyListeners()
+    }
+
+    private fun notifyListeners() {
+        listeners.keys.toList().forEach { listener -> runCatching { listener.onAccentChanged() } }
     }
 }

@@ -33,6 +33,9 @@ internal class RearMusicBackdrop {
     /** 进度条用的强调色：和背景同色相的亮色。 */
     val accentColor: Int get() = current.colors.accent
 
+    /** 和现在的背景配套的电量环颜色，固定配色时也有。 */
+    val ringPalette: RearMusicAccent.Palette get() = current.colors.ring
+
     fun setAssets(assets: Assets?, animate: Boolean) {
         val next = assets ?: DEFAULT_ASSETS
         if (next === current) return

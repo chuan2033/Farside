@@ -121,8 +121,8 @@ internal class RearMusicCardView(
     private var lyricEnabled = false
     /** 背景颜色从封面取；关掉时用固定的默认配色。 */
     private var coverColor = PrefsBridge.DEFAULT_REAR_MUSIC_CARD_COVER_COLOR
-    /** 正在用封面取色：背屏电量环据此和卡片同色。 */
-    val followsCover: Boolean get() = coverColor
+    /** 和卡片现在的背景配套的电量环颜色。 */
+    val ringPalette: RearMusicAccent.Palette get() = backdrop.ringPalette
     /** 显示进度条（封面模式连同时长标签），封面模式可以拖动它跳转。 */
     private var progressBar = PrefsBridge.DEFAULT_REAR_MUSIC_CARD_PROGRESS
     private val noLyricText: String by lazy {
@@ -382,6 +382,7 @@ internal class RearMusicCardView(
 
     private fun showBackdrop(assets: RearMusicBackdrop.Assets?, animate: Boolean) {
         backdrop.setAssets(assets, animate && isShown && !aod)
+        RearMusicCardHost.onCardPresenceChanged()
         updateLoop()
         invalidate()
     }
@@ -391,6 +392,7 @@ internal class RearMusicCardView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         updateLoop()
+        RearMusicCardHost.onCardPresenceChanged()
     }
 
     override fun onDetachedFromWindow() {
@@ -405,6 +407,7 @@ internal class RearMusicCardView(
         cancelScrub()
         cancelLyricGesture()
         stopBrowsing(animate = false)
+        RearMusicCardHost.onCardPresenceChanged()
         super.onDetachedFromWindow()
     }
 

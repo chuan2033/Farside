@@ -80,13 +80,17 @@ internal class BatteryRingView(
 
     /** 正在播放的歌曲封面颜色（[RearMusicAccent]），按 [ringAccent] 选好；没有在听歌时为 null。 */
     private var musicAccent: RingColors? = null
-    private val accentListener = RearMusicAccent.Listener { colors ->
-        musicAccent = accentOf(colors)
+    /** 正在用的 Farside 音乐卡片的颜色；没有用它时为 null。 */
+    private var cardColors: RingColors? = null
+    private val accentListener = RearMusicAccent.Listener {
+        readAccent()
         invalidate()
     }
 
-    private fun accentOf(colors: RearMusicAccent.Colors?): RingColors? =
-        ringAccent(colors, layout.musicColor, musicAccent, HostMiPalette.available)
+    private fun readAccent() {
+        cardColors = RearMusicAccent.card?.let(RingColors::of)
+        musicAccent = ringAccent(RearMusicAccent.colors, layout.musicColor, musicAccent, HostMiPalette.available)
+    }
 
     /** 颜色变化（换歌、开始 / 停止听歌、充电状态变化）时从旧颜色渐变到新颜色；第一帧之前为 null。 */
     private var colorFrom: RingColors? = null
@@ -121,10 +125,8 @@ internal class BatteryRingView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (layout.musicColor != BatteryMusicColor.OFF) {
-            musicAccent = accentOf(RearMusicAccent.colors)
-            RearMusicAccent.addListener(accentListener, wantsMiPalette = layout.musicColor == BatteryMusicColor.MIPALETTE)
-        }
+        readAccent()
+        RearMusicAccent.addListener(accentListener, wantsMiPalette = layout.musicColor == BatteryMusicColor.MIPALETTE)
         runCatching {
             val battery = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
                 Context.RECEIVER_EXPORTED)
@@ -404,11 +406,11 @@ internal class BatteryRingView(
                 if (id == 0) current.fallbackColor else resources.getColor(id, null)
             }.getOrDefault(current.fallbackColor)
         }
-        // 听歌时按「取色方式」改用封面颜色，规则见 ringColors；底轨、数字和充电流光随线条颜色一起变。
+        // 用 Farside 音乐卡片时和卡片同色，听歌时按「取色方式」用封面颜色，规则见 ringColors；底轨、数字和充电流光随线条颜色一起变。
         // AOD 与亮屏用同一套颜色，进出 AOD 时只按过渡进度压暗。
         val aod = aodAmount
         val awakeColors = animatedColors(
-            ringColors(stateColor, musicAccent, layout.musicColor, layout.musicColorWhileCharging, current),
+            ringColors(stateColor, cardColors, musicAccent, layout.musicColor, layout.musicColorWhileCharging, current),
         )
         // 「AOD 显示电量环」关着时，进 AOD 的过渡里整个淡出。
         val visibility = if (layout.aodVisible) 1f else 1f - aod
